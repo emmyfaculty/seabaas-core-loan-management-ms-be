@@ -104,9 +104,9 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getCurrentTimestamp;
  **/
 @Service
 public class LoanRepaymentScheduleService {
-//    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
-    @Autowired
-    private LoggerUtil log;
+    private final static Logger log = LoggerFactory.getLogger(LoanRepaymentScheduleService.class);
+//    @Autowired
+//    private LoggerUtil log;
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -1269,7 +1269,7 @@ public class LoanRepaymentScheduleService {
 
     public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation,
             Boolean isLoanModification) {
-        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
+//        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
         int tenorInRepaymentFrequencyTerms;
 
         if (isPartialLiquidation && !isLoanModification) {
@@ -1346,7 +1346,7 @@ public class LoanRepaymentScheduleService {
     }
 
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
-        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
+//        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
         int gracePeriod = 0;
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null &&

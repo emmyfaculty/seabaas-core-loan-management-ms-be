@@ -83,9 +83,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  **/
 @Service
 public class EODLoanRepaymentService {
-//        private final Logger log = LoggerFactory.getLogger(this.getClass());
-        @Autowired
-        private LoggerUtil log;
+        private final Logger log = LoggerFactory.getLogger(this.getClass());
+//        @Autowired
+//        private LoggerUtil log;
         private final EODRepaymentRecordRepository eodRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanDisbursementService loanDisbursementService;
@@ -1212,9 +1212,9 @@ public class EODLoanRepaymentService {
         }
 
         public void logEODActivity(EODLogDataDto eodLogDataDto, boolean hasActivityRunEnded) {
+                EODLogDto eodLogDto = new EODLogDto();
 
                 try {
-                        EODLogDto eodLogDto = new EODLogDto();
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 
@@ -1223,6 +1223,15 @@ public class EODLoanRepaymentService {
                         
                        // Run notification if Activity has ended 
                         if(hasActivityRunEnded){
+                                eodLogDataDto.setTotalCount(1);
+                                eodLogDataDto.setTotalSuccessful(1);
+                                eodLogDataDto.setTotalFailed(0);
+                                eodLogDataDto.setHasActivityRunEnded(true);
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                eodLogDto.setLogData(List.of(eodLogDataDto));
+                                eodLogDataDto.setLogMessage("No loan is due for repayment at this time");
+                                eodActivityLoggingClient.logEODActivity(eodLogDto);
+
                                 EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
                                         .ActivityRunId(eodLogDataDto.getEocRunId())
                                         .Status(true)

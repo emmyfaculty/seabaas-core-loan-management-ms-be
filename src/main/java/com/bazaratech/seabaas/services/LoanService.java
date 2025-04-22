@@ -81,6 +81,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Service class responsible for managing loan operations.
@@ -90,7 +91,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -134,8 +135,8 @@ public class LoanService {
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final ProductRepository productRepository;
 
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository,

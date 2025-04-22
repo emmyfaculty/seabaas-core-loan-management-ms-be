@@ -64,7 +64,7 @@ import jakarta.validation.Valid;
 public class EODController {
     private final EODService eodService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
-//    private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final LoanRepository loanRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EODLoanRepaymentService eodLoanRepaymentService;
@@ -78,8 +78,8 @@ public class EODController {
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
     private final CommonUtil commonUtil;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Qualifier("eodAsyncExecutor")
     private final AsyncTaskExecutor eodAsyncExecutor;

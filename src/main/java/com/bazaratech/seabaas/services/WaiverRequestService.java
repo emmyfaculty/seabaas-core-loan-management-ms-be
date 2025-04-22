@@ -17,13 +17,13 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-//@Slf4j
+@Slf4j
 public class WaiverRequestService {
 
     private final WaiverRequestRepository waiverRequestRepository;
     private final ModelMapper modelMapper;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public ResponseBodyWrapperDto<WaiverRequestResponseDto> fetchByRequestId(UUID requestId) {
 

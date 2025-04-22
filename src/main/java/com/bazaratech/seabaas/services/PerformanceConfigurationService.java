@@ -26,10 +26,10 @@ import static com.bazaratech.seabaas.util.Constants.*;
 
 @Service
 public class PerformanceConfigurationService {
-//    private final static Logger log = LoggerFactory.getLogger(PerformanceConfigurationService.class);
+    private final static Logger log = LoggerFactory.getLogger(PerformanceConfigurationService.class);
 
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
     private final ObjectMapper objectMapper;
     private final String branchCode = "HQ";
     private final String SYSTEM_NAME = "loan management service";

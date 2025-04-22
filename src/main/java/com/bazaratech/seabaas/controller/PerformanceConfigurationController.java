@@ -47,9 +47,9 @@ public class PerformanceConfigurationController {
 
     private final PerformanceConfigurationService performanceConfigurationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
-//    private final Logger log = LoggerFactory.getLogger(this.getClass());
-    @Autowired
-    private LoggerUtil log;
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
+//    @Autowired
+//    private LoggerUtil log;
     public PerformanceConfigurationController(PerformanceConfigurationService performanceConfigurationService,RetrieveUserDetailsService retrieveUserDetailsService) {
         this.performanceConfigurationService = performanceConfigurationService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
