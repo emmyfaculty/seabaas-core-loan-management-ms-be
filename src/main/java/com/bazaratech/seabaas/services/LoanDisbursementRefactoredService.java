@@ -323,7 +323,7 @@ public class LoanDisbursementRefactoredService {
                                             customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
                                 } catch (Exception exception) {
                                     handlePersistenceException(exception, successfulJournalTransactionIds, loanRequest,
-                                            journalStatusResponse, customerJournalRequestString);
+                                            journalStatusResponse, customerJournalRequestString, journalPostingModel.getTransactionType());
                                 }
                             } else {
                                 handleJournalPostingFailure(loanRequest, journalStatusResponse);
@@ -412,12 +412,13 @@ public class LoanDisbursementRefactoredService {
                     AccountEventEnum.PrincipalRepayment.name(), null);
 
             // Process charges and taxes if needed
+            JournalPostingModel journalPostingModel = null;
             if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
                 Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
                         .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name());
 
                 if (journalPostingModelOptional.isPresent()) {
-                    JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
+                    journalPostingModel = journalPostingModelOptional.get();
                     // Check status
                     ResponseEntity<String> response = getActualStatus(journalPostingModel.getRequestId());
                     SingleInquiryResp.Value singleInquiryResp = handleStatusCheckResponse(response, journalPostingModel);
@@ -452,8 +453,9 @@ public class LoanDisbursementRefactoredService {
                             loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
                             customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
                 } catch (Exception exception) {
+                    assert journalPostingModel != null;
                     handlePersistenceException(exception, successfulJournalTransactionIds, loanRequest,
-                            journalStatusResponse, customerJournalRequestString);
+                            journalStatusResponse, customerJournalRequestString, journalPostingModel.getTransactionType());
                 }
             } else {
                 handleJournalPostingFailure(loanRequest, journalStatusResponse);
@@ -501,13 +503,13 @@ public class LoanDisbursementRefactoredService {
     // Helper method to handle persistence exceptions
     private void handlePersistenceException(Exception exception, List<String> successfulJournalTransactionIds, LoanRequestModel loanRequest,
                                             JournalResponseStatus journalResponseStatus,
-                                            String customerJournalRequestString) throws JsonProcessingException {
+                                            String customerJournalRequestString, String transactionType) throws JsonProcessingException {
 
-        TransactionJournalDto dto= objectMapper.readValue(customerJournalRequestString, TransactionJournalDto.class);
+        TransactionJournalDto dto = objectMapper.readValue(customerJournalRequestString, TransactionJournalDto.class);
         log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
                 exception.getLocalizedMessage());
         saveJournalPostingRequest(dto, journalResponseStatus,
-                AccountEventEnum.ChargesAndTaxes.name(), null);
+                transactionType, null);
 
         int index = 0;
         if (successfulJournalTransactionIds != null && successfulJournalTransactionIds.size() > 0) {
@@ -1314,10 +1316,13 @@ public class LoanDisbursementRefactoredService {
             String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
             String value = journalResponseNode.has("Value") ? "Value" : "value";
             String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
+            String responseCode = journalResponseNode.has("responseCode") ? "responseCode" : "ResponseCode";
             String journalTransactionId;
+            String journalResponseCode;
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
+                journalResponseCode = journalResponseNode.get(responseCode).asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
             } else {
                 // Addresses the issue where CAMs actually executes the transaction successfully but then returns an error in the response.
@@ -1348,6 +1353,7 @@ public class LoanDisbursementRefactoredService {
                     .transactionId(journalTransactionId)
                     .is_posting_success(journalResponseNode.get(isSuccessLabel).asBoolean())
                     .journal_response_body(journalResponseNode.toString())
+                    .responseCode(journalResponseCode)
                     .error_message(errors)
                     .build();
 
@@ -1584,6 +1590,7 @@ public class LoanDisbursementRefactoredService {
         journal.setResponseMessage(journalResponseJson);
         journal.setTransactionId(responseStatus.getTransactionId());
         journal.setRequestDescription(journalRequestJson);
+        journal.setResponseCode(responseStatus.getResponseCode());
         journal.setPaymentStatus(responseStatus.is_posting_success() ? "SUCCESSFUL" : "FAILED");
         journal.setValueDate(dto.getValueDate());
 
@@ -1639,6 +1646,7 @@ public class LoanDisbursementRefactoredService {
                             JournalResponseStatus responseStatus = JournalResponseStatus.builder()
                                     .transactionId(item.getTransactionId())
                                     .is_posting_success(true)
+                                    .responseCode(jPResp.getResponseCode())
                                     .build();
                             saveJournalPostingRequest(dto, responseStatus,
                                     trans.getTransactionType(), trans);
@@ -1650,6 +1658,7 @@ public class LoanDisbursementRefactoredService {
                             TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
                             JournalResponseStatus responseStatus = JournalResponseStatus.builder()
                                     .is_posting_success(false)
+                                    .responseCode(jPResp.getResponseCode())
                                     .build();
                             saveJournalPostingRequest(dto, responseStatus,
                                     trans.getTransactionType(), trans);
@@ -1664,6 +1673,7 @@ public class LoanDisbursementRefactoredService {
                 TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
                 JournalResponseStatus responseStatus = JournalResponseStatus.builder()
                         .is_posting_success(false)
+                        .responseCode(jPResp.getResponseCode())
                         .build();
                 saveJournalPostingRequest(dto, responseStatus,
                         trans.getTransactionType(), trans);
