@@ -33,7 +33,7 @@ public class JournalPostingModel implements Serializable {
     private String transactionId;
 
     @Basic(optional = true)
-    @Column(name = "transaction_type")
+    @Column(name = "lm_transaction_type")
     private String transactionType;
 
     @Basic(optional = true)
@@ -99,7 +99,7 @@ public class JournalPostingModel implements Serializable {
     @Column(name = "lm_value_date")
     private String valueDate;
 
-    @Column(name = "created_at")
+    @Column(name = "lm_created_at")
     private LocalDateTime createdAt;
 
     @Column(name = "lm_updated_at")
