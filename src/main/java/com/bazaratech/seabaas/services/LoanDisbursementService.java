@@ -54,18 +54,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
-
-import javax.print.attribute.standard.JobHoldUntil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -115,19 +113,13 @@ public class LoanDisbursementService {
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
-    private final JournalPostingRepository journalPostingRepository;
-
-    @Value("${client.integrations.transaction-status-query-uri}")
-    private String getStatusByRequestId;
-    @Value("${client.integrations.transaction-enquiries-endpoint}")
-    private String transactionBaseUrl;
     @Autowired
     private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
 
-        UserProfileDto userProfile = getCurrentUserProfile();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
 
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
@@ -159,7 +151,7 @@ public class LoanDisbursementService {
             } else {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
 
-                JournalResponseStatus journalStatusResponse = null;
+                JournalResponseStatus journalStatusResponse;
                 ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(loanRequest.getProductId());
 
                 LoanDto loanDto = modelMapper.map(loanRequest, LoanDto.class);
@@ -240,7 +232,6 @@ public class LoanDisbursementService {
                                 // calculate and apply upfront charge deductions on loanRequest
                                 applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
                                 // calculate and apply upfront tax deductions on loanRequest
-                                assert productResponseDto != null;
                                 applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
                             }
                         });
@@ -253,30 +244,35 @@ public class LoanDisbursementService {
                             loanRequest.getInterestValueScheduledDate() != null) {
                         txnValueDate = getUTCDateTimeStamp(loanRequest.getInterestValueScheduledDate());
                     }
-                    //collect charges and texes first
-                    //check if the transaction exist using loan account and transaction type
-                    //if transaction exist re-query and check status with request Id saved on the table.
-                    //if the re-query returns 000 update the payment status to successful and if it is 003, then post the journal again
-                    //if the transaction does not exist, post journal and save the request and response to the table.
-                    if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
-                        Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
-                                .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name());
 
-                        if(journalPostingModelOptional.isPresent()){
-                            JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
-                            //check status
-                            ResponseEntity<String> response = getActualStatus(journalPostingModel.getRequestId());
-                            SingleInquiryResp.Value singleInquiryResp =  handleStatusCheckResponse(response, journalPostingModel);
-                            if (singleInquiryResp != null && singleInquiryResp.getTransactionId() != null) {
-                                successfulJournalTransactionIds.add(singleInquiryResp.getTransactionId());
-                            }else{
-                                log.info("No transaction found for this request id: " + journalPostingModel.getRequestId());
-                            }
-                        }else{
-                            //post charges journal
-                            String requestId = UUID.randomUUID().toString();
-                            TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                                    .requestId(requestId)
+                    TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
+                            .requestId(UUID.randomUUID().toString())
+                            .initiatedBy(loanRequest.getCreatedBy())
+                            .approvedBy(loanRequest.getReviewedBy())
+                            .transactionCategory(TRANSACTION_CATEGORY)
+                            .transactionSource(TRANSACTION_SOURCE)
+                            .transactionSubSource(loanRequest.getTransactionSubSource())
+                            .initiatedByBranchCode(loanRequest.getInitiatorBranch())
+                            .approvedByBranchCode(loanRequest.getReviewerBranch())
+                            .thirdPartySource(SYSTEM_NAME)
+                            .initiatedDate(getUTCDateTimeStamp())
+                            .currencyCode(loanRequest.getCurrency())
+                            .approvedDate(getUTCDateTimeStamp())
+                            .valueDate(txnValueDate)
+                            .loanContractId(loanRequest.getLoanAccount())
+                            .isFuture(false)
+                            .isCrossCurrency(false)
+                            .creditEntries(principleDisbursementCreditEntries)
+                            .debitEntries(principleDisbursementDebitEntries)
+                            .daoCode(loanRequest.getRelationshipOfficerCode())
+                            .build();
+                    String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
+                    journalStatusResponse = postJournalEntry(transactionJournalDto);
+                    successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+                    if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
+                        if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
+                            transactionJournalDto = TransactionJournalDto.builder()
+                                    .requestId(UUID.randomUUID().toString())
                                     .initiatedBy(loanRequest.getCreatedBy())
                                     .approvedBy(loanRequest.getReviewedBy())
                                     .transactionCategory(TRANSACTION_CATEGORY)
@@ -296,83 +292,9 @@ public class LoanDisbursementService {
                                     .debitEntries(chargeAndTaxDebitEntries)
                                     .daoCode(loanRequest.getRelationshipOfficerCode())
                                     .build();
+
                             journalStatusResponse = postJournalEntry(transactionJournalDto);
-
-                            if (journalStatusResponse != null && journalStatusResponse.is_posting_success()){
-                                log.info("LoanDisbursementService | DisburseLoanToCustomer | Charges and taxes journal posted successfully with transaction ID: {} |" +
-                                                "Proceed to Principal disbursement",
-                                        journalStatusResponse.getTransactionId());
-                                successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                                //save request and response to table
-                                    saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
-                                        AccountEventEnum.ChargesAndTaxes.name(), null);
-                            }else{
-                                assert journalStatusResponse != null;
-                                saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
-                                        AccountEventEnum.ChargesAndTaxes.name(), null);
-                                log.info("LoanDisbursementService | DisburseLoanToCustomer | Charges and taxes journal failed with Request ID: {} ",
-                                        requestId);
-                                throw new BadRequestException("LoanDisbursementService |Charges  and taxes Disbursement Failed with Request id: " +
-                                        requestId);
-                            }
-                        }
-                    }
-
-                    //collect principal
-                    Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
-                            .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.PrincipalRepayment.name());
-                    if(journalPostingModelOptional.isPresent()){
-                        JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
-                        //check status
-                        ResponseEntity<String> response = getActualStatus(journalPostingModel.getRequestId());
-                        SingleInquiryResp.Value singleInquiryResp =  handleStatusCheckResponse(response, journalPostingModel);
-                        if (singleInquiryResp != null && singleInquiryResp.getTransactionId() != null) {
-                            successfulJournalTransactionIds.add(singleInquiryResp.getTransactionId());
-                        }else{
-                            log.info("No transaction found for this request id: " + journalPostingModel.getRequestId());
-                        }
-                    }else{
-                        //post principal journal
-                        String requestId = UUID.randomUUID().toString();
-                        TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
-                                .requestId(requestId)
-                                .initiatedBy(loanRequest.getCreatedBy())
-                                .approvedBy(loanRequest.getReviewedBy())
-                                .transactionCategory(TRANSACTION_CATEGORY)
-                                .transactionSource(TRANSACTION_SOURCE)
-                                .transactionSubSource(loanRequest.getTransactionSubSource())
-                                .initiatedByBranchCode(loanRequest.getInitiatorBranch())
-                                .approvedByBranchCode(loanRequest.getReviewerBranch())
-                                .thirdPartySource(SYSTEM_NAME)
-                                .initiatedDate(getUTCDateTimeStamp())
-                                .currencyCode(loanRequest.getCurrency())
-                                .approvedDate(getUTCDateTimeStamp())
-                                .valueDate(txnValueDate)
-                                .loanContractId(loanRequest.getLoanAccount())
-                                .isFuture(false)
-                                .isCrossCurrency(false)
-                                .creditEntries(principleDisbursementCreditEntries)
-                                .debitEntries(principleDisbursementDebitEntries)
-                                .daoCode(loanRequest.getRelationshipOfficerCode())
-                                .build();
-                        journalStatusResponse = postJournalEntry(transactionJournalDto);
-                        String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
-
-                        if (journalStatusResponse != null && journalStatusResponse.is_posting_success()){
-                            log.info("LoanDisbursementService | DisburseLoanToCustomer | Principal journal posted successfully with transaction ID: {}",
-                                    journalStatusResponse.getTransactionId());
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                            //save request and response to table
-                            saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
-                                    AccountEventEnum.PrincipalRepayment.name(), null);
-                        }else{
-                            assert journalStatusResponse != null;
-                            saveJournalPostingRequest(transactionJournalDto, journalStatusResponse,
-                                    AccountEventEnum.PrincipalRepayment.name(), null);
-                            log.info("LoanDisbursementService | DisburseLoanToCustomer | Principal journal failed with Request ID: {} ",
-                                    requestId);
-                            throw new BadRequestException("LoanDisbursementService | Principal Disbursement Failed with Request id: " +
-                                    requestId);
                         }
 
                         //sb: logic to disburse loan that has equity contribution.
@@ -411,9 +333,7 @@ public class LoanDisbursementService {
                                     journalStatusResponse.getError_message());
                             throw new InternalErrorException("Disbursement Failed. Journal posting could not be completed: error: " + journalStatusResponse.getError_message());
                         }
-
                     }
-
                 }
             }
         } catch (Exception exception) {
@@ -439,7 +359,7 @@ public class LoanDisbursementService {
                                    AuditMetaInfoDto auditMetaInfoDto,
                                    Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
                                    Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
-        UserProfileDto userProfile = getCurrentUserProfile();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
         LoanModel updatedLoanModel = null;
         try {
@@ -545,7 +465,7 @@ public class LoanDisbursementService {
     @Transactional
     public UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
                                                      Map<String, String> loanMap) {
-        UserProfileDto userProfile = getCurrentUserProfile();
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
 
         if (loanRequest.getLoanId() == null && (loanDisbursementTranches == null ||
@@ -713,77 +633,78 @@ public class LoanDisbursementService {
                 listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId());
             }
             if (listOfChargesAndTaxes != null && !listOfChargesAndTaxes.isEmpty()) {
-                    log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}", objectMapper.writeValueAsString(listOfChargesAndTaxes));
-                    listOfChargesAndTaxes.stream()
-                            .filter((charge) -> charge.getAccountingEventType().equals(eventName) && charge.getCharge_value() != null)
-                            .forEach((charge) -> {
+                log.info("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | chargeAndTaxResponseDto | object: {}", objectMapper.writeValueAsString(listOfChargesAndTaxes));
+                listOfChargesAndTaxes.stream()
+                        .filter((charge) -> charge.getAccountingEventType().equals(eventName) && charge.getCharge_value() != null)
+                        .forEach((charge) -> {
 
-                                BigDecimal totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), approvedPrincipleAmount);
-                                String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
+                            BigDecimal totalPayableCharge = calculateTotalPayableChargesOnLoan(charge.getCharge_value(), approvedPrincipleAmount);
+                            String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
 
-                                // If charge is > 0 then create a journal for the charge
-                                if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
-                                    ImpactedLedgerDto ledger = extractAccountLedger(charge.getImpactedLedgers());
-                                    if (ledger != null && ledger.getLedgerCode() != null) {
-                                        String revenueLedger = ledger.getLedgerCode();
-                                        TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries.builder()
-                                                .creditAmount(roundBigDecimalAmount(totalPayableCharge))
-                                                .creditNarration(String.format("%s - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
-                                                .creditAccountNumber(revenueLedger)
-                                                .build();
+                            // If charge is > 0 then create a journal for the charge
+                            if (totalPayableCharge.compareTo(BigDecimal.ZERO) > 0) {
+                                ImpactedLedgerDto ledger = extractAccountLedger(charge.getImpactedLedgers());
+                                if (ledger != null && ledger.getLedgerCode() != null) {
+                                    String revenueLedger = ledger.getLedgerCode();
+                                    TransactionJournalDto.CreditEntries chargeCreditEntry = TransactionJournalDto.CreditEntries.builder()
+                                            .creditAmount(roundBigDecimalAmount(totalPayableCharge))
+                                            .creditNarration(String.format("%s - %s - Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
+                                            .creditAccountNumber(revenueLedger)
+                                            .build();
 
-                                        // create debit entry - that will later be posted to the journal
-                                        TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries.builder()
-                                                .debitAmount(roundBigDecimalAmount(totalPayableCharge))
-                                                .debitNarration(String.format("%s - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
-                                                .debitAccountNumber(loanDetailDto.getPrimaryAccount())
-                                                .build();
+                                    // create debit entry - that will later be posted to the journal
+                                    TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries.builder()
+                                            .debitAmount(roundBigDecimalAmount(totalPayableCharge))
+                                            .debitNarration(String.format("%s - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
+                                            .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                            .build();
 
-                                        chargeAndTaxCreditEntries.add(chargeCreditEntry);
-                                        chargeAndTaxDebitEntries.add(chargeDebitEntry);
+                                    chargeAndTaxCreditEntries.add(chargeCreditEntry);
+                                    chargeAndTaxDebitEntries.add(chargeDebitEntry);
 
-                                        // create a chargeAndTax object representing the transaction that will later be logged into the database
-                                        ChargeAndTaxModel chargeModel = createChargeObjectAppendToCollections(loanDetailDto, loanDisbursement, charge, totalPayableCharge);
-                                        chargeAndTaxModels.add(chargeModel);
+                                    // create a chargeAndTax object representing the transaction that will later be logged into the database
+                                    ChargeAndTaxModel chargeModel = createChargeObjectAppendToCollections(loanDetailDto, loanDisbursement, charge, totalPayableCharge);
+                                    chargeAndTaxModels.add(chargeModel);
 
-                                        // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
-                                        if (charge.getChargeApplicableTaxArray() != null) {
-                                            charge.getChargeApplicableTaxArray().stream()
-                                                    .forEach((applicableTax) -> {
-                                                        String accessToken = getCurrentUserToken();
+                                    // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
+                                    if (charge.getChargeApplicableTaxArray() != null) {
+                                        charge.getChargeApplicableTaxArray().stream()
+                                                .forEach((applicableTax) -> {
+                                                    String accessToken = CommonUtil.getCurrentUserToken();
 
-                                                        TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), prependBearerToAccessToken(accessToken));
-                                                        if (taxResponseBodyDto != null) {
-                                                            BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
+                                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                                    if (taxResponseBodyDto != null) {
+                                                        BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
-                                                            Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
+                                                        Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                                                .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
 
-                                                            if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                                                TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
-                                                                        .creditAmount(roundBigDecimalAmount(totalPayableTax))
-                                                                        .creditNarration(String.format("%s - %s applicable to - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-                                                                        .creditAccountNumber(taxLedger.get().getLedger_code())
-                                                                        .build();
+                                                        if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
+                                                            TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
+                                                                    .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .creditNarration(String.format("%s - %s applicable to - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
+                                                                    .creditAccountNumber(taxLedger.get().getLedger_code())
+                                                                    .build();
 
-                                                                TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
-                                                                        .debitAmount(roundBigDecimalAmount(totalPayableTax))
-                                                                        .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-                                                                        .debitAccountNumber(loanDetailDto.getPrimaryAccount())
-                                                                        .build();
+                                                            TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
+                                                                    .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                                                                    .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
+                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                                                    .build();
 
-                                                                chargeAndTaxCreditEntries.add(taxCreditEntry);
-                                                                chargeAndTaxDebitEntries.add(taxDebitEntry);
+                                                            chargeAndTaxCreditEntries.add(taxCreditEntry);
+                                                            chargeAndTaxDebitEntries.add(taxDebitEntry);
 
-                                                                // create a tax object representing the transaction that will later be logged into the database
-                                                                ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, loanDisbursement, taxResponseBodyDto, totalPayableTax);
-                                                                chargeAndTaxModels.add(taxModel);
-                                                            }
+                                                            // create a tax object representing the transaction that will later be logged into the database
+                                                            ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, loanDisbursement, taxResponseBodyDto, totalPayableTax);
+                                                            chargeAndTaxModels.add(taxModel);
                                                         }
-                                                    });
-                                        }
+                                                    }
+                                                });
                                     }
                                 }
-                            });
+                            }
+                        });
             }
         } catch (Exception exception) {
             log.error("LoanDisbursementService | applyUpfrontChargeDeductionsOnLoanDisbursed | Exception occurred calculating disbursement charges {}", exception.getLocalizedMessage());
@@ -799,7 +720,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach(charge -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(getCurrentUserToken()));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
                             List<ChargeValue> chargeValues = new ArrayList<>();
                             List<ChargeApplicableTaxDto> taxes = new ArrayList<>();
@@ -867,7 +788,7 @@ public class LoanDisbursementService {
                                                          AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
                                                          List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
 
-        String accessToken = getCurrentUserToken();
+        String accessToken = CommonUtil.getCurrentUserToken();
         String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
@@ -878,11 +799,12 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             if (taxResponseBodyDto != null) {
                                 BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), approvedPrincipleAmount);
 
-                                Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
+                                Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                        .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
 
                                 // If totalPayableTax is > 0 then create a journal for the charge
                                 if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
@@ -912,7 +834,7 @@ public class LoanDisbursementService {
     }
 
     public ChargeAndTaxModel createChargeObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
-                                                                    ChargeResponseDto charge, BigDecimal totalPayableCharge) {
+                                                                   ChargeResponseDto charge, BigDecimal totalPayableCharge) {
 
         ChargeValue chargeValue = charge.getCharge_value().stream().findFirst().get();
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
@@ -934,7 +856,7 @@ public class LoanDisbursementService {
     }
 
     public ChargeAndTaxModel createTaxObjectAppendToCollections(LoanDetailDto loanDetailDto, LoanTranchModel disbursementModel,
-                                                                 TaxResponseBodyDto taxResponseBodyDto, BigDecimal totalTaxCharge) {
+                                                                TaxResponseBodyDto taxResponseBodyDto, BigDecimal totalTaxCharge) {
 
         ChargeAndTaxModel chargeModel = new ChargeAndTaxModel();
         chargeModel.setName(taxResponseBodyDto.getData().getName());
@@ -964,7 +886,7 @@ public class LoanDisbursementService {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
                         .map((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                         }).reduce(BigDecimal.ZERO, BigDecimal::add);
             }
@@ -983,7 +905,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .map((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
                             return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
                         })
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -1003,11 +925,11 @@ public class LoanDisbursementService {
 
                 for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {
                     if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
-                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
+                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
 
                         totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
                                 .map((applicableTax) -> {
-                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), prependBearerToAccessToken(accessToken));
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
                                     return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                                 }).reduce(BigDecimal.ZERO, BigDecimal::add);
                     }
@@ -1190,7 +1112,7 @@ public class LoanDisbursementService {
                 }
             }
         }
-        return roundBigDecimalAmount(totalTax);
+        return CommonUtil.roundBigDecimalAmount(totalTax);
     }
 
     @SneakyThrows
@@ -1198,7 +1120,7 @@ public class LoanDisbursementService {
 
         JournalResponseStatus journalResponseStatus;
         String errors = null;
-        String token =  "Bearer " + getCurrentUserToken();
+        String token =  "Bearer " + CommonUtil.getCurrentUserToken();
         String requestId = transactionJournalDto.getRequestId();
         ResponseEntity<String> response;
         try {
@@ -1226,10 +1148,10 @@ public class LoanDisbursementService {
                     TransactionResponseBodyDto transactionResponse = accountTransactionsRetriever.getTransactionByRequestId(requestId);
                     Optional<TransactionResponseBodyDto.Transaction> transactionOptional = transactionResponse.getTransactions()
                             .stream()
-                            .filter(transaction -> bigDecimalFuzzyCompare(transaction.getTransactionAmount(),
+                            .filter(transaction -> CommonUtil.bigDecimalFuzzyCompare(transaction.getTransactionAmount(),
                                     transactionJournalDto.getDebitEntries()
-                                    .stream().map(TransactionJournalDto.DebitEntries::getDebitAmount)
-                                    .reduce(BigDecimal.ZERO, BigDecimal::add), BigDecimal.valueOf(0.01)) == 0)
+                                            .stream().map(TransactionJournalDto.DebitEntries::getDebitAmount)
+                                            .reduce(BigDecimal.ZERO, BigDecimal::add), BigDecimal.valueOf(0.01)) == 0)
                             .findFirst();
                     if (transactionOptional.isPresent()) {
                         TransactionResponseBodyDto.Transaction transaction = transactionOptional.get();
@@ -1265,7 +1187,7 @@ public class LoanDisbursementService {
         int max_retries = 3;
         int retryCount = 0;
         Boolean isSuccess = Boolean.FALSE;
-        String token = getCurrentUserToken();
+        String token = CommonUtil.getCurrentUserToken();
         Map<Integer, String> retrySequenceMap = Map.of(
                 1,"1st",
                 2,"2nd & last");
@@ -1328,12 +1250,12 @@ public class LoanDisbursementService {
     @SneakyThrows
     private boolean isEquityContributionFunded(LoanRequestModel loanRequest) {
         try {
-            String accessToken = getCurrentUserToken();
+            String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountdetails;
             //String disbursementAccount = loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT) ? loanRequest.getDisburseAcct() : loanRequest.getAcctNo();
             String disbursementAccount = loanRequest.getAcctNo();
 
-            accountdetails = accountRetrieverClient.fetchAccountDetails(disbursementAccount, prependBearerToAccessToken(accessToken));
+            accountdetails = accountRetrieverClient.fetchAccountDetails(disbursementAccount, CommonUtil.prependBearerToAccessToken(accessToken));
 
             BigDecimal equityAmount = BigDecimal.valueOf(loanRequest.getEquityContribution().doubleValue()).setScale(DECIMAL_RESOLUTION, RoundingMode.HALF_UP);//loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
 
@@ -1445,150 +1367,4 @@ public class LoanDisbursementService {
 
         return timestamp == null ? null : timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
-
-    public void saveJournalPostingRequest(TransactionJournalDto dto,
-                                          JournalResponseStatus responseStatus,
-                                          String transactionType, JournalPostingModel oldJournalRecord) throws JsonProcessingException {
-
-        String journalResponseJson = objectMapper.writeValueAsString(responseStatus);
-        String journalRequestJson = objectMapper.writeValueAsString(dto);
-
-        TransactionJournalDto.DebitEntries debit = dto.getDebitEntries().get(0); // assuming 1 entry
-        TransactionJournalDto.CreditEntries credit = dto.getCreditEntries().get(0); // assuming 1 entry
-
-        if (oldJournalRecord != null && !oldJournalRecord.getIsDeleted()) {
-            oldJournalRecord.setIsDeleted(true);
-            oldJournalRecord.setUpdatedAt(LocalDateTime.now());
-            journalPostingRepository.save(oldJournalRecord);
-        }
-
-        JournalPostingModel journal = JournalPostingModel.builder()
-                .requestId(dto.getRequestId())
-                .loanContractId(dto.getLoanContractId())
-                .transactionType(transactionType)
-                .initiatedByBranchCode(dto.getInitiatedByBranchCode())
-                .approvedByBranchCode(dto.getApprovedByBranchCode())
-                .initiatedDate(dto.getInitiatedDate())
-                .currency(dto.getCurrencyCode())
-                .loanAccount(dto.getLoanContractId())
-                .debitAccountNumber(debit.getDebitAccountNumber())
-                .debitNarration(debit.getDebitNarration())
-                .debitAmount(debit.getDebitAmount())
-                .creditAccountNumber(credit.getCreditAccountNumber())
-                .creditNarration(credit.getCreditNarration())
-                .creditAmount(credit.getCreditAmount())
-                .responseMessage(journalResponseJson)
-                .transactionId(responseStatus.getTransactionId())
-                .requestDescription(journalRequestJson)
-                .paymentStatus(responseStatus.is_posting_success()
-                        ? "SUCCESSFUL" : "FAILED")
-                .isDeleted(false)
-                .valueDate(dto.getValueDate())
-                .createdAt(LocalDateTime.now())
-                .build();
-        journalPostingRepository.save(journal);
-    }
-
-    private ResponseEntity<String> getActualStatus(String requestId) {
-        ResponseEntity<String> response = null;
-        try {
-            String url = String.format("%s%s?RequestId=%s%s", transactionBaseUrl, getStatusByRequestId, requestId, 1);
-            log.info("Status check URL: {} ", url);
-            RestTemplate restTemplate = new RestTemplate();
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<String> requestEntity = new HttpEntity<>("", headers);
-            response = restTemplate.exchange(url, HttpMethod.GET, requestEntity, String.class);
-            log.info("Response for Status check| Request Id:: {} | Response:: {} ", requestId,
-                    objectMapper.writeValueAsString(response));
-        } catch (Exception e) {
-            log.error("Exception in Status Check | Request Id: {} | {}", requestId, e);
-        }
-        return response;
-    }
-
-    private SingleInquiryResp.Value handleStatusCheckResponse(ResponseEntity<String> response, JournalPostingModel trans) {
-        if (response == null || !response.getStatusCode().is2xxSuccessful()) {
-            handleErrorResponse(response);
-            return null;
-        }
-        try {
-//            JournalPostingModel journalPostingModel = new JournalPostingModel();
-            SingleInquiryResp jPResp = objectMapper.readValue(response.getBody(),
-                    SingleInquiryResp.class);
-
-            if (jPResp == null) {
-                log.warn("Status check response is null");
-                return null;
-            }
-            //SUCCESS
-            if (jPResp.isSuccess() && jPResp.getResponseCode().equals("000")) {
-
-                List<SingleInquiryResp.Value> valueList = jPResp.getValue();
-
-                for (SingleInquiryResp.Value item : valueList) {
-
-                    if (Objects.equals(item.getRequestId(), trans.getRequestId() +"1")) {
-                        String resp = objectMapper.writeValueAsString(item);
-                        if (item.getTransactionIndex() != null  && item.isPosted() && item.getTransactionId() != null) {
-
-                            // Recreate the DTO from stored request JSON
-                            TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
-
-                            JournalResponseStatus responseStatus = JournalResponseStatus.builder()
-                                    .transactionId(item.getTransactionId())
-                                    .is_posting_success(true)
-                                    .build();
-                            saveJournalPostingRequest(dto, responseStatus,
-                                    trans.getTransactionType(), trans);
-
-                            log.info("Request Id {} was successful and it is now updated to SUCCESSFUL:",
-                                    trans.getRequestId());
-                        } else {
-                            // Recreate the DTO from stored request JSON
-                            TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
-                            JournalResponseStatus responseStatus = JournalResponseStatus.builder()
-                                    .is_posting_success(false)
-                                    .build();
-                            saveJournalPostingRequest(dto, responseStatus,
-                                    trans.getTransactionType(), trans);
-                            log.info("Request Id {} has no transaction id, updated status to FAILED",
-                                    trans.getRequestId());
-                        }
-                        return item;
-                    }
-                }
-            }else if (jPResp.getResponseCode().equals("003")) {
-                // Recreate the DTO from stored request JSON
-                TransactionJournalDto dto = objectMapper.readValue(trans.getRequestDescription(), TransactionJournalDto.class);
-                JournalResponseStatus responseStatus = JournalResponseStatus.builder()
-                        .is_posting_success(false)
-                        .build();
-                saveJournalPostingRequest(dto, responseStatus,
-                        trans.getTransactionType(), trans);
-                log.info("Request Id {} actually failed, updated status to FAILED",
-                        trans.getRequestId());
-            }
-        } catch (JsonProcessingException e) {
-            log.error("Json processing error: ", e);
-            //throw new RuntimeException(e);
-        } catch (Exception e) {
-            log.error("Unable to decode the response due to JSON parsing error: {}", response.getBody(), e);
-        }
-        return null;
-    }
-
-
-    public void handleErrorResponse(ResponseEntity<String> response) {
-        if (response == null) {
-            log.info("No response received from the server");
-        } else if (response.getStatusCode().is4xxClientError()) {
-            log.error("Invalid or expired token");
-        } else {
-            log.error("Oops! An error occurred while processing your request. Kindly contact the systems administrator");
-        }
-    }
-
-
-
 }
