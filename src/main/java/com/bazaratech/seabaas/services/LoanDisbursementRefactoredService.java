@@ -254,7 +254,8 @@ public class LoanDisbursementRefactoredService {
                     }
 
                     journalPostingModelOptional = journalPostingRepository
-                            .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.PrincipalRepayment.name());
+                            .findByLoanAccountAndTransactionTypeAndPaymentStatus(loanRequest.getLoanAccount(),
+                                    AccountEventEnum.PrincipalRepayment.name(), "FAILED");
 
                     if (journalPostingModelOptional.isPresent()) {
                         JournalPostingModel journalPostingModel = journalPostingModelOptional.get();
@@ -277,7 +278,7 @@ public class LoanDisbursementRefactoredService {
                             // Continue with charges and taxes check
                             if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
                                 journalPostingModelOptional = journalPostingRepository
-                                        .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name());
+                                        .findByLoanAccountAndTransactionTypeAndPaymentStatus(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name(), "FAILED");
 
                                 if (journalPostingModelOptional.isPresent()) {
                                     JournalPostingModel chargesJournalModel = journalPostingModelOptional.get();
@@ -415,7 +416,8 @@ public class LoanDisbursementRefactoredService {
             JournalPostingModel journalPostingModel = null;
             if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
                 Optional<JournalPostingModel> journalPostingModelOptional = journalPostingRepository
-                        .findByLoanAccountAndTransactionType(loanRequest.getLoanAccount(), AccountEventEnum.ChargesAndTaxes.name());
+                        .findByLoanAccountAndTransactionTypeAndPaymentStatus(loanRequest.getLoanAccount(),
+                                AccountEventEnum.ChargesAndTaxes.name(), "FAILED");
 
                 if (journalPostingModelOptional.isPresent()) {
                     journalPostingModel = journalPostingModelOptional.get();
