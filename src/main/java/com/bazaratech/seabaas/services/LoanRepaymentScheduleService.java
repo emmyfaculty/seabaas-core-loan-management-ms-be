@@ -319,8 +319,13 @@ public class LoanRepaymentScheduleService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
         LocalDate startDate = LocalDate.now();
+        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
+                .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+        }
+
+
         /*
          * if (loanDetails.getInterestValueScheduledDate() != null){
          * startDate =
@@ -651,9 +656,14 @@ public class LoanRepaymentScheduleService {
                         (loanDetails.getInterestValueScheduledDate() != null &&
                                 loanDetails.getInterestValueEffectiveDate()
                                         .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))) {
-                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
+//                    scheduleStartDate = repaymentDateDto.getStartDate();
+//                    if (i > 0) {
+//                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, scheduleStartDate);
+//                    }
+                    scheduleStartDate = repaymentDateDto.getStartDate();
+                    dueDate = getRepayemntDueDate(loanDetails, i + 1, scheduleStartDate);
                     if (i > 0) {
-                        scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, scheduleStartDate);
                     }
                 } else {
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
