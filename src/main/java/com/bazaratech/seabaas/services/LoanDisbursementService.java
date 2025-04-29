@@ -252,10 +252,10 @@ public class LoanDisbursementService {
 
                     String txnValueDate = getUTCDateTimeStamp();
 
-                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate()) &&
-                            loanRequest.getInterestValueScheduledDate() != null) {
-                        txnValueDate = getUTCDateTimeStamp(loanRequest.getInterestValueScheduledDate());
-                    }
+//                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate()) &&
+//                            loanRequest.getInterestValueScheduledDate() != null) {
+//                        txnValueDate = getUTCDateTimeStamp(loanRequest.getInterestValueScheduledDate());
+//                    }
 
                     TransactionJournalDto transactionJournalDto = TransactionJournalDto.builder()
                             .requestId(UUID.randomUUID().toString())
