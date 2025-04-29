@@ -4,5 +4,6 @@ public enum LiquidationStatus {
     PENDING_APPROVAL,
     APPROVED,
     DECLINED,
-    EXPIRED
+    EXPIRED,
+    WITHDRAW_DELETED
 }
