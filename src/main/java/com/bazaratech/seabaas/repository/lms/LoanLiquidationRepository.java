@@ -21,11 +21,12 @@ public interface LoanLiquidationRepository extends JpaRepository<LoanLiquidation
     Optional<LoanLiquidationModel> findByLoanRequestIdAndStatus(UUID id, LiquidationStatus status);
     Optional<LoanLiquidationModel> findByLoanRequestId(UUID requestId);
 
-
+    //order by desc lm_date_created
     @Query(value = "SELECT * FROM lm_loan_liquidation " +
             "WHERE lm_loan_request_id = :loanRequestId " +
             "AND lm_liquidation_event = :liquidationEvent " +
-            "AND lm_liquidation_status = :status", nativeQuery = true)
+            "AND lm_liquidation_status = :status " +
+            "ORDER BY lm_date_created DESC", nativeQuery = true)
     List<LoanLiquidationModel> findAllByLoanRequestIdAndLiquidationEventAndLiquidationStatusNative(
             @Param("loanRequestId") UUID loanRequestId,
             @Param("liquidationEvent") String liquidationEvent,
