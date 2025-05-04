@@ -125,6 +125,7 @@ public class CorporateLoanService {
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -456,7 +457,9 @@ public class CorporateLoanService {
                 loanTranchRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
                 loanTranchRequest.setTranches(singleton(tranchModel));
 
-                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+//                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanDisbursementRefactoredService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
                 loanModelOptional = loanRepository.findById(loanId);
                 loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
                 loanResponseBody = commonUtil.getLoanResponseBodyDto(loan, false);
@@ -582,7 +585,10 @@ public class CorporateLoanService {
             loanTranchRequest.setTranches(singleton(tranchModel));
 
             if (LoanStatus.APPROVED.equals(request.getTranchStatus())) {
-                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
+//                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanDisbursementRefactoredService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
                 loanModelOptional = loanRepository.findById(loanId);
                 loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
                 loanResponseBody = commonUtil.getLoanResponseBodyDto(loan, false);
@@ -1099,7 +1105,8 @@ public class CorporateLoanService {
                 }
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
