@@ -85,7 +85,7 @@ jobs:
         token: ${{ secrets.GH_ACTIONS_PAT }}
         ref: main
 
-    # Handle seabaas-gitops
+    # Handle seabaas-gitops + update Helm values.yaml
     - name: Update Helm values.yaml (if seabaas-gitops)
       if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
       run: |
@@ -94,26 +94,47 @@ jobs:
           sudo chmod +x /usr/local/bin/yq
         fi
 
-        # Use the base tag (without suffix) for deployment
         yq eval --inplace \
           '.loanManagementMsBe.loanManagementMsBeApp.image.tag = env(BASE_TAG)' \
           ./seabaas-gitops/helm-chart/${REPO_NAME}/values.yaml
 
         echo "Updated Helm chart for ${REPO_NAME} with tag ${BASE_TAG}"
 
-    - name: Commit and Push to seabaas-gitops
+    - name: Commit and Push Helm change to seabaas-gitops
       if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
       run: |
         cd seabaas-gitops
         git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
         git config user.name "$GITHUB_ACTOR"
-
         git add ./helm-chart/${REPO_NAME}/values.yaml
         git commit -m "Update ${REPO_NAME} image tag to ${BASE_TAG}" || echo "No changes to commit"
         git pull --rebase origin main
         git push origin main
 
-    # Handle seabaas-core
+    # Checkout hauwei-cloud repo and update tenants-seabaas YAML
+    - name: Update tenants YAML in hauwei-cloud repo
+      if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
+      run: |
+        git clone https://x-access-token:${{ secrets.GH_ACTIONS_PAT }}@github.com/seabaas-co/hauwei-cloud.git
+        cd hauwei-cloud
+
+        DEPLOY_FILE="tenants-seabaas/applications/backend/${REPO_NAME}.yaml"
+        if [ ! -f "$DEPLOY_FILE" ]; then
+          echo "Deployment file $DEPLOY_FILE not found!"
+          exit 1
+        fi
+
+        sed -i '/^  image:/{:a;n;/^    tag:/s/\(tag: \).*/\1'"$BASE_TAG"'/;Ta}' "$DEPLOY_FILE"
+        echo "Updated image tag in $DEPLOY_FILE to $BASE_TAG"
+
+        git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+        git config user.name "$GITHUB_ACTOR"
+        git add "$DEPLOY_FILE"
+        git commit -m "Update image tag to ${BASE_TAG}" || echo "No changes to commit"
+        git pull --rebase origin main
+        git push origin main
+
+    # Handle seabaas-core updates
     - name: Update deployment file (if seabaas-core)
       if: ${{ github.event.inputs.target_repo == 'seabaas-core' }}
       run: |
@@ -123,7 +144,6 @@ jobs:
           exit 1
         fi
 
-        # Use the base tag (without suffix) for deployment
         sed -i '/^  image:/{:a;n;/^    tag:/s/\(tag: \).*/\1'"$BASE_TAG"'/;Ta}' "$DEPLOY_FILE"
         echo "Updated image tag in $DEPLOY_FILE to $BASE_TAG"
 
@@ -133,7 +153,6 @@ jobs:
         cd seabaas-core
         git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
         git config user.name "$GITHUB_ACTOR"
-
         git add ./application/backend/${REPO_NAME}.yaml
         git commit -m "Update ${REPO_NAME} image tag to ${BASE_TAG}" || echo "No changes to commit"
         git pull --rebase origin main
