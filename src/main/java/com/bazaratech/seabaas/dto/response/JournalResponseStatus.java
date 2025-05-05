@@ -13,4 +13,5 @@ public class JournalResponseStatus {
     private boolean is_posting_success;
     private String journal_response_body;
     private String error_message;
+    private String responseCode;
 }

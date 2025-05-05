@@ -21,25 +21,8 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
-import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
-import com.bazaratech.seabaas.model.lms.LoanActivityModel;
-import com.bazaratech.seabaas.model.lms.LoanAssetModel;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
-import com.bazaratech.seabaas.model.lms.ProductModel;
-import com.bazaratech.seabaas.model.lms.SupportingDocument;
-import com.bazaratech.seabaas.model.lms.WaiverRequestModel;
-import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
-import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.ProductRepository;
-import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
-import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
@@ -134,6 +117,9 @@ public class LoanService {
     private final RedisTemplate<String, String> redisTemplate;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final ProductRepository productRepository;
+    private final LoanLiquidationRepository loanLiquidationRepository;
+    private final ObjectMapper objectMapper;
+    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -148,7 +134,10 @@ public class LoanService {
                        LoanRepaymentScheduleService loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
-                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository) {
+                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
+                       LoanDisbursementRefactoredService loanDisbursementRefactoredService,
+                       LoanLiquidationRepository loanLiquidationRepository,
+                       ObjectMapper objectMapper) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -175,6 +164,9 @@ public class LoanService {
         this.redisTemplate = redisTemplate;
         this.consumedPortfolioRepo = consumedPortfolioRepo;
         this.productRepository = productRepository;
+        this.loanDisbursementRefactoredService = loanDisbursementRefactoredService;
+        this.loanLiquidationRepository = loanLiquidationRepository;
+        this.objectMapper = objectMapper;
     }
 
     @SneakyThrows
@@ -1398,7 +1390,8 @@ public class LoanService {
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
 
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
@@ -1452,7 +1445,8 @@ public class LoanService {
             existingLoanRequest.setTranches(disbursements);
 
             if (request.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+//                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                loanDisbursementRefactoredService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
             }
         }
 
@@ -1547,34 +1541,53 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        if (existingLoan.getCreatedById().equals(userProfile.getId())) {
-            existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-            existingLoan.setDeleteBy(userProfile.getUsername());
-            existingLoan.setDeletedById(userProfile.getId());
-            existingLoan.setDeletedDate(getCurrentTimestamp());
-            existingLoan.setApplicationStage(LoanActivityState.DELETED);
-            existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-            existingLoan.setLastModifiedById(userProfile.getId());
-            existingLoan.setLastModifiedDate(getCurrentTimestamp());
-            existingLoan.setIsLoanRequest(false);
-            existingLoan.setIsLoanRecord(false);
-
-            loanRequestRepository.save(existingLoan);
-
-            updateConsumedPortfolioLimit(modelMapper.map(existingLoan,LoanDto.class), consumedPortfolioRepo);
-
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
-                    "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
-
-            commonUtil.logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
-        } else {
+         if(!existingLoan.getCreatedById().equals(userProfile.getId())){
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
                     "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerName(), existingLoan.getAcctNo(), httpServletRequest);
             throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
         }
 
+        LoanRequestType requestType = existingLoan.getLoanRequestType();
+        if (requestType == LoanRequestType.FULL_LIQUIDATION || requestType == LoanRequestType.PARTIAL_LIQUIDATION ||
+                requestType == LoanRequestType.OVERDRAW_LIQUIDATION) {
+            List<LoanLiquidationModel> liquidations = loanLiquidationRepository
+                    .findAllByLoanRequestIdAndLiquidationEventAndLiquidationStatusNative(
+                            loanId, requestType.name(), LiquidationStatus.PENDING_APPROVAL.name());
+
+            log.info("liquidation request from db before update: {}", objectMapper.writeValueAsString(liquidations));
+
+            LoanLiquidationModel targetLiquidation = liquidations.stream().findFirst()
+                    .orElseThrow(() -> new BadRequestException(
+                            "Cannot delete. No pending liquidation request found for this loan."));
+
+            targetLiquidation.setStatus(LiquidationStatus.WITHDRAW_DELETED);
+            targetLiquidation.setReviewedBy(userProfile.getUsername());
+            targetLiquidation.setDateReviewed(LocalDateTime.now());
+            loanLiquidationRepository.save(targetLiquidation);
+            log.info("liquidation from db after update: {}", objectMapper.writeValueAsString(targetLiquidation));
+        }
+
+        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+        existingLoan.setDeleteBy(userProfile.getUsername());
+        existingLoan.setDeletedById(userProfile.getId());
+        existingLoan.setDeletedDate(getCurrentTimestamp());
+        existingLoan.setApplicationStage(LoanActivityState.DELETED);
+        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        existingLoan.setLastModifiedById(userProfile.getId());
+        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setIsLoanRequest(false);
+        existingLoan.setIsLoanRecord(false);
+
+        loanRequestRepository.save(existingLoan);
+
+        updateConsumedPortfolioLimit(modelMapper.map(existingLoan,LoanDto.class), consumedPortfolioRepo);
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
+                "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
+
+        commonUtil.logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId) {
