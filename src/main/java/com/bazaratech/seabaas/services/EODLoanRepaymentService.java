@@ -1152,7 +1152,7 @@ public class EODLoanRepaymentService {
 
                         RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
                                 .activeLienRequestId(schedule.getLienId())
-                                .branchCode("HQ")
+                                .branchCode(LIEN_BRANCH_CODE)
                                 .deletedBy(SYSTEM_NAME)
                                 .build();
 
