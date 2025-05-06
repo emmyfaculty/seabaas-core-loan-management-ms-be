@@ -1126,7 +1126,7 @@ public class EODLoanRepaymentService {
                                 .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
                                 .requestedBy(SYSTEM_NAME)
                                 .transactionDate(String.valueOf(cobDate))
-                                .branchCode("HQ")
+                                .branchCode(LIEN_BRANCH_CODE)
                                 .build();
 
                         log.info("placeLiensForLoanOutstanding | Lien placement request dto :: " + objectMapper.writeValueAsString(placeLienRequestDto));
