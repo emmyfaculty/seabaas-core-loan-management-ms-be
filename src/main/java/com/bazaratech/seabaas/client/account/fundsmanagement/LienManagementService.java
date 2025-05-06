@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.client.account.fundsmanagement;
 
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,7 @@ public class LienManagementService {
         this.mapper = mapper;
     }
 
-    public PlaceLienResponseDto placeLien(PlaceLienRequestDto placeLienRequest, LoanRepaymentScheduleModel repaymentSchedule) {
+    public PlaceLienResponseDto placeLien(PlaceLienRequestDto placeLienRequest, LoanRepaymentScheduleModel repaymentSchedule) throws JsonProcessingException {
         String accessToken = CommonUtil.getCurrentUserToken();
         accessToken = "Bearer " + accessToken;
         log.info("access token: {}", accessToken);
@@ -33,16 +34,18 @@ public class LienManagementService {
                 log.info("LienManagementService | placeLien Response | Unable to place Lien Request [{}]", mapper.writeValueAsString(placeLienRequest));
             }
         } catch (Exception exception) {
-            log.error("LienManagementService | placeLien | " +
-                            "Exception occurred trying place lien [lien id =" + placeLienRequest + "] from loan account {} on schedule {} | Exception details {}",
-                    placeLienRequest.getAccountNo(), repaymentSchedule.getId().toString(), exception.getLocalizedMessage());
+            log.error("LienManagementService | placeLien | Exception placing lien for accountNo={} on scheduleId={} | Request={} | Error={}",
+                    placeLienRequest.getAccountNo(),
+                    repaymentSchedule.getId(),
+                    mapper.writeValueAsString(placeLienRequest),
+                    exception.getLocalizedMessage(), exception);
 
         }
         return null;
     }
 
 
-    public RemoveLienResponseDto removeLien(RemoveLienRequestDto removeLienRequest, LoanRepaymentScheduleModel repaymentSchedule) {
+    public RemoveLienResponseDto removeLien(RemoveLienRequestDto removeLienRequest, LoanRepaymentScheduleModel repaymentSchedule) throws JsonProcessingException {
         String accessToken = CommonUtil.getCurrentUserToken();
         accessToken = "Bearer " + accessToken;
         log.info("access token: {}", accessToken);
@@ -51,13 +54,13 @@ public class LienManagementService {
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
             } else {
-                log.info("LienManagementService | removeLien Response | Unable to remove Lien Request [{}]", removeLienRequest);
+                log.info("LienManagementService | removeLien Response | Unable to remove Lien Request [{}]", mapper.writeValueAsString(removeLienRequest));
             }
         } catch (Exception exception) {
-            log.error("LienManagementService | removeLien | " +
-                            "Exception occurred trying remove lien [lien id =" + removeLienRequest + "] from loan account {} on schedule {} | Exception details {}",
-                    removeLienRequest.getActiveLienRequestId(), repaymentSchedule.getId().toString(), exception.getLocalizedMessage());
-
+            log.error("LienManagementService | removeLien | Exception removing lien for scheduleId={} | Request={} | Error={}",
+                    repaymentSchedule.getId(),
+                    mapper.writeValueAsString(removeLienRequest),
+                    exception.getLocalizedMessage(), exception);
         }
         return null;
     }
