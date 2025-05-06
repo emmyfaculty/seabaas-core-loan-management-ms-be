@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.client.account.fundsmanagement;
 
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -11,11 +12,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class LienManagementService {
 
-    private AccountFundsManagementClient accountFundsManagementClient;
+    private final AccountFundsManagementClient accountFundsManagementClient;
+    private final ObjectMapper mapper;
 
     @Autowired
-    public LienManagementService(AccountFundsManagementClient accountFundsManagementClient) {
+    public LienManagementService(AccountFundsManagementClient accountFundsManagementClient, ObjectMapper mapper) {
         this.accountFundsManagementClient = accountFundsManagementClient;
+        this.mapper = mapper;
     }
 
     public PlaceLienResponseDto placeLien(PlaceLienRequestDto placeLienRequest, LoanRepaymentScheduleModel repaymentSchedule) {
@@ -27,7 +30,7 @@ public class LienManagementService {
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return response.getBody();
             } else {
-                log.info("LienManagementService | placeLien Response | Unable to place Lien Request [{}]", placeLienRequest);
+                log.info("LienManagementService | placeLien Response | Unable to place Lien Request [{}]", mapper.writeValueAsString(placeLienRequest));
             }
         } catch (Exception exception) {
             log.error("LienManagementService | placeLien | " +
