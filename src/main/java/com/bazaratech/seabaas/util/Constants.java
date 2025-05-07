@@ -14,6 +14,7 @@ public class Constants {
     public static final String LARGEST_OF_COMPARE_PARAMETER = "largest of";
     public static final String TRANSACTION_TYPE_CREDIT = "CR";
     public static final String TRANSACTION_TYPE_DEBIT = "DR";
+    public static final String LIEN_BRANCH_CODE = "SBN HQ";
 
     public static final String FIXED_TAX_TYPE = "fixed tax";
     public static final String VARIABLE_TAX_TYPE = "variable tax";
