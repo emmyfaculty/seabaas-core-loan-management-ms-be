@@ -657,6 +657,7 @@ public class LoanRepaymentScheduleService {
                 installmentPrincipal = loanPrincipal.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
+                checkMoratorium(repaymentDateDto);
                 BigDecimal totalMoratoriumInterest  = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
                 installmentInterest = totalMoratoriumInterest.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()),
@@ -1005,6 +1006,15 @@ public class LoanRepaymentScheduleService {
         return finalLoanSchedule;
 
     }
+
+    private void checkMoratorium(RepaymentDateDto repaymentDateDto) {
+        if (repaymentDateDto.getRemainTenure() >= repaymentDateDto.getMoratoriumTenure()) {
+            throw new BadRequestException(
+                    "Invalid moratorium: Remaining tenure must be greater than moratorium tenure."
+            );
+        }
+    }
+
 
     private RepaymentDateDto calculateFirstRepaymentDate(LoanModel loanDetails, int effectiveTenor,
             LocalDate startDate, boolean isPartialLiquidation, boolean isLoanModification) {

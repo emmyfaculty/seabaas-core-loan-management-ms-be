@@ -35,6 +35,7 @@ import com.bazaratech.seabaas.services.model.RepaymentProcessingResult;
 import com.bazaratech.seabaas.services.model.RepaymentTransactionProcessingResult;
 import com.bazaratech.seabaas.util.Constants;
 import com.bazaratech.seabaas.util.LoggerUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.SneakyThrows;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
@@ -173,14 +174,24 @@ public class EODLoanRepaymentService {
                         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
 
-                        Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId = dueLoanRepayments
-                                .stream()
-                                .peek(loanRepaymentSchedule -> removeLienBeforeRepayment(loanRepaymentSchedule, userProfile))
-                                .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId,
-                                        Collectors.collectingAndThen(Collectors.toList(),
-                                                list -> list.stream()
-                                                        .sorted(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
-                                                        .collect(Collectors.toList()))));
+//                        Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId = dueLoanRepayments
+//                                .stream()
+//                                .peek(loanRepaymentSchedule -> {
+//                                    try {
+//                                        removeLienBeforeRepayment(loanRepaymentSchedule, userProfile);
+//                                    } catch (JsonProcessingException e) {
+//                                        throw new RuntimeException(e);
+//                                    }
+//                                })
+//                                .collect(Collectors.groupingBy(LoanRepaymentScheduleModel::getLoanId,
+//                                        Collectors.collectingAndThen(Collectors.toList(),
+//                                                list -> list.stream()
+//                                                        .sorted(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+//                                                        .collect(Collectors.toList()))));
+
+                        // Clean and group schedules
+                        Map<UUID, List<LoanRepaymentScheduleModel>> dueLoanRepaymentsByLoanId =
+                                prepareLoanRepaymentsGroupedByLoanId(dueLoanRepayments, userProfile);
 
                         // Process by loan id to prevent concurrent modification on the same loan
                         for (Map.Entry<UUID, List<LoanRepaymentScheduleModel>> entry : dueLoanRepaymentsByLoanId
@@ -336,6 +347,39 @@ public class EODLoanRepaymentService {
                 } catch (Exception ex) {
                         log.error("Error executing EODLoanRepaymentService | processEODForDueRepayments |", ex);
                 }
+        }
+
+        private Map<UUID, List<LoanRepaymentScheduleModel>> prepareLoanRepaymentsGroupedByLoanId(
+                List<LoanRepaymentScheduleModel> schedules, UserProfileDto userProfile) {
+
+                log.info("Preparing loan repayments: removing liens and grouping by loan ID");
+                List<LoanRepaymentScheduleModel> cleanedSchedules = new ArrayList<>(schedules.size()); // Pre-size the list
+
+                int successCount = 0;
+                int failureCount = 0;
+
+                for (LoanRepaymentScheduleModel schedule : schedules) {
+                        try {
+                                removeLienBeforeRepayment(schedule, userProfile);
+                                cleanedSchedules.add(schedule);
+                                successCount++;
+                        } catch (JsonProcessingException e) {
+                                failureCount++;
+                                log.error("Failed to remove lien before repayment for schedule id {}: {}",
+                                        schedule.getId(), e.getMessage(), e);
+                        }
+                }
+
+                log.info("Lien removal completed: {} successful, {} failed", successCount, failureCount);
+
+                return cleanedSchedules.stream()
+                        .collect(Collectors.groupingBy(
+                                LoanRepaymentScheduleModel::getLoanId,
+                                Collectors.collectingAndThen(Collectors.toList(),
+                                        list -> list.stream()
+                                                .sorted(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                                                .collect(Collectors.toList()))
+                        ));
         }
 
         private ResponseEntity<AccountRetrieverResponseDto> getAccountDetail(LoanModel loan, String token, LoanRepaymentScheduleModel schedule) {
@@ -604,7 +648,7 @@ public class EODLoanRepaymentService {
                                         "Insufficient balance in customer account %s | balance %.2f",
                                         loan.getRepaymentAcct(), account.getAvailableBalance()));
 
-                                placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
+                                placeLiensForLoanOutstanding(totalOwed.abs(), cobDate, loan, schedule);
                         } else {
 
                                 repaymentResult.setTotalRepaymentAmount(totalOwed);
@@ -953,7 +997,7 @@ public class EODLoanRepaymentService {
                                                         schedule.setDateFullyPaid(LocalDate.now());
                                                 } else {
                                                         totalOwed = schedule.getTotalAmountPaid().subtract(totalOwed);
-                                                        placeLiensForLoanOutstanding(totalOwed, cobDate, loan, schedule);
+                                                        placeLiensForLoanOutstanding(totalOwed.abs(), cobDate, loan, schedule);
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
 
@@ -1126,7 +1170,7 @@ public class EODLoanRepaymentService {
                                 .lienPurpose(String.format("Loan Repayment Recovery Lien for Loan %s on schedule %s", loan.getLoanAccount(), schedule.getId()))
                                 .requestedBy(SYSTEM_NAME)
                                 .transactionDate(String.valueOf(cobDate))
-                                .branchCode("HQ")
+                                .branchCode(LIEN_BRANCH_CODE)
                                 .build();
 
                         log.info("placeLiensForLoanOutstanding | Lien placement request dto :: " + objectMapper.writeValueAsString(placeLienRequestDto));
@@ -1146,13 +1190,13 @@ public class EODLoanRepaymentService {
         }
 
 
-        private void removeLienBeforeRepayment(LoanRepaymentScheduleModel schedule, UserProfileDto userProfile) {
+        private void removeLienBeforeRepayment(LoanRepaymentScheduleModel schedule, UserProfileDto userProfile) throws JsonProcessingException {
 
                 if(schedule.getLienId() != null) {
 
                         RemoveLienRequestDto removeLienRequestDto = RemoveLienRequestDto.builder()
                                 .activeLienRequestId(schedule.getLienId())
-                                .branchCode("HQ")
+                                .branchCode(LIEN_BRANCH_CODE)
                                 .deletedBy(SYSTEM_NAME)
                                 .build();
 
