@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.*;
 
 @Getter
@@ -102,4 +103,5 @@ public class LoanResponseDto {
     private String performanceCategoryName;
     private boolean isApplyDefaultProductFees;
     private String performanceCategoryGroup;
+    private LocalDate repaymentStartDate;
 }
