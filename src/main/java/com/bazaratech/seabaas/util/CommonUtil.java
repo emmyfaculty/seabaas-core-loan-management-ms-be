@@ -987,6 +987,9 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
+        if(loanModel.getRepaymentStartDate() != null){
+            loanResponseDto.setRepaymentStartDate(loanModel.getRepaymentStartDate());
+        }
 
         if (loanModel.getBvn() != null) {
             loanResponseDto.setBvn(maskBVN(loanModel.getBvn()));
