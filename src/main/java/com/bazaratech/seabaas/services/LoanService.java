@@ -161,7 +161,6 @@ public class LoanService {
         this.redisTemplate = redisTemplate;
         this.consumedPortfolioRepo = consumedPortfolioRepo;
         this.productRepository = productRepository;
-        this.loanDisbursementRefactoredService = loanDisbursementRefactoredService;
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
     }
