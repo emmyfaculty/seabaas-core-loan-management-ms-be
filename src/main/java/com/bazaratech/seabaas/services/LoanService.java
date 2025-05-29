@@ -133,7 +133,6 @@ public class LoanService {
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
-                       LoanDisbursementRefactoredService loanDisbursementRefactoredService,
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper) {
         this.loanRepository = loanRepository;
