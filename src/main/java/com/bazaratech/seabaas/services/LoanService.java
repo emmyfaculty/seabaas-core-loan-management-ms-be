@@ -1443,8 +1443,7 @@ public class LoanService {
             existingLoanRequest.setTranches(disbursements);
 
             if (request.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-//                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
-                loanDisbursementRefactoredService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
             }
         }
 
