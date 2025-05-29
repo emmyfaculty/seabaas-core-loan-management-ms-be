@@ -118,7 +118,6 @@ public class LoanService {
     private final ProductRepository productRepository;
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
-    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
 
     @Autowired
     private LoggerUtil log;
