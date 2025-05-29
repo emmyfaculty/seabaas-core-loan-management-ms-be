@@ -125,7 +125,7 @@ public class CorporateLoanService {
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
-    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
+
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
