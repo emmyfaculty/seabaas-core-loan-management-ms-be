@@ -585,8 +585,7 @@ public class CorporateLoanService {
 
             if (LoanStatus.APPROVED.equals(request.getTranchStatus())) {
 
-//                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
-                loanDisbursementRefactoredService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
 
                 loanModelOptional = loanRepository.findById(loanId);
                 loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
