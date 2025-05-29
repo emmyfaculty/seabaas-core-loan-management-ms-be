@@ -1103,8 +1103,7 @@ public class CorporateLoanService {
                 }
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
-//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
-                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
