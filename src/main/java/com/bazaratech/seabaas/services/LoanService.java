@@ -1389,8 +1389,7 @@ public class LoanService {
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
 
-//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
-                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
