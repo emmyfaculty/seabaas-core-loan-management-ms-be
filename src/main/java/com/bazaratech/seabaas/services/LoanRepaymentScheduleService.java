@@ -478,7 +478,12 @@ public class LoanRepaymentScheduleService {
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
                     }
-                } else {
+                }  else if (isPartialLiquidation) {
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
+                    if (i > 0) {
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
+                    }
+                }else {
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
@@ -656,14 +661,14 @@ public class LoanRepaymentScheduleService {
                         (loanDetails.getInterestValueScheduledDate() != null &&
                                 loanDetails.getInterestValueEffectiveDate()
                                         .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))) {
-//                    scheduleStartDate = repaymentDateDto.getStartDate();
-//                    if (i > 0) {
-//                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, scheduleStartDate);
-//                    }
-                    scheduleStartDate = repaymentDateDto.getStartDate();
-                    dueDate = getRepayemntDueDate(loanDetails, i + 1, scheduleStartDate);
+                    dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
-                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, scheduleStartDate);
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
+                    }
+                } else if (isPartialLiquidation) {
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
+                    if (i > 0) {
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     }
                 } else {
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
@@ -828,6 +833,11 @@ public class LoanRepaymentScheduleService {
                     dueDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     if (i > 0) {
                         scheduleStartDate = getRepayemntDueDate(loanDetails, i - 1, dueDate);
+                    }
+                }  else if (isPartialLiquidation) {
+                    dueDate = getRepayemntDueDate(loanDetails, i, repaymentDate);
+                    if (i > 0) {
+                        scheduleStartDate = getRepayemntDueDate(loanDetails, i, dueDate);
                     }
                 } else {
                     dueDate = getRepayemntDueDate(loanDetails, i + 1, repaymentDate);
