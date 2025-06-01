@@ -1016,7 +1016,7 @@ public class EODLoanRepaymentService {
                                                         if (totalOutstanding.compareTo(BigDecimal.valueOf(0.01)) > 0) {
                                                                 log.info("Schedule {} is partially paid - Placing lien for outstanding amount: {}",
                                                                         schedule.getId(), totalOutstanding);
-                                                                placeLiensForLoanOutstanding(totalOutstanding, cobDate, loan, schedule);
+                                                                placeLiensForLoanOutstanding(totalOutstanding.abs(), cobDate, loan, schedule);
                                                         }
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
