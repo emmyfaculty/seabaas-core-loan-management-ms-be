@@ -74,6 +74,14 @@ jobs:
       env:
         dockerfiles: ${{ env.dockerfiles }}
 
+    - name: Checkout GitOps Repository
+      uses: actions/checkout@v3
+      with:
+        repository: 'seabaas-co/arm-gitops'
+        path: arm-gitops
+        token: ${{ secrets.GH_ACTIONS_PAT }}
+        ref: main
+
     - name: Update deployment file
       run: |
         DEPLOY_FILE="./arm-gitops/app-manifest/${REPO_NAME}/${REPO_NAME}.yaml"
