@@ -89,18 +89,19 @@ jobs:
           echo "Deployment file $DEPLOY_FILE not found!"
           exit 1
         fi
-        image_tag="${{ github.event.inputs.image_tag }}"
-
+        
+        IMAGE_TAG="${{ github.event.inputs.image_tag }}"
+        
         # Update the image tag in the deployment file
-        sed -i 's|\(image: ghcr.io/seabaas-co/v1/arm/${REPO_NAME}:\).*|\1'"$image_tag"'|' "$DEPLOY_FILE"
-        echo "Updated image tag in $DEPLOY_FILE to $image_tag"
+        sed -i "s|\(image: ghcr.io/seabaas-co/v1/arm/${REPO_NAME}:\).*|\1${IMAGE_TAG}|" "$DEPLOY_FILE"
+        echo "Updated image tag in $DEPLOY_FILE to $IMAGE_TAG"
 
     - name: Commit and Push to arm-gitops
       run: |
         cd arm-gitops
         git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
         git config user.name "$GITHUB_ACTOR"
-        git add ./app-manifest/${REPO_NAME}/${REPO_NAME}.yaml
-        git commit -m "Update ${REPO_NAME} image tag to ${image_tag}" || echo "No changes to commit"
+        git add "./app-manifest/${REPO_NAME}/${REPO_NAME}.yaml"
+        git commit -m "chore: update ${REPO_NAME} image tag to ${IMAGE_TAG}" || echo "No changes to commit"
         git pull --rebase origin main
         git push origin main
