@@ -38,6 +38,8 @@ import com.bazaratech.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.SneakyThrows;
 import org.apache.commons.lang.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -82,9 +84,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  **/
 @Service
 public class EODLoanRepaymentService {
-        private final Logger log = LoggerFactory.getLogger(this.getClass());
-//        @Autowired
-//        private LoggerUtil log;
+//        private final Logger log = LoggerFactory.getLogger(this.getClass());
+        @Autowired
+        private LoggerUtil log;
         private final EODRepaymentRecordRepository eodRecordRepository;
         private final LoanRepository loanRepository;
         private final LoanDisbursementService loanDisbursementService;
