@@ -38,8 +38,6 @@ import com.bazaratech.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.SneakyThrows;
 import org.apache.commons.lang.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -992,12 +990,34 @@ public class EODLoanRepaymentService {
 
                                                 }
 
-                                                if (CommonUtil.bigDecimalFuzzyCompare(schedule.getTotalAmountPaid(), totalOwed, BigDecimal.valueOf(0.01)) >= 0) {
+//                                                if (CommonUtil.bigDecimalFuzzyCompare(schedule.getTotalAmountPaid(), totalOwed, BigDecimal.valueOf(0.01)) >= 0) {
+//                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
+//                                                        schedule.setDateFullyPaid(LocalDate.now());
+//                                                } else {
+//                                                        totalOwed = schedule.getTotalAmountPaid().subtract(totalOwed);
+//                                                        placeLiensForLoanOutstanding(totalOwed.abs(), cobDate, loan, schedule);
+//                                                        schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+//                                                }
+                                                // Check if the schedule is fully paid based on both total amount and penalty
+
+                                                if (CommonUtil.bigDecimalFuzzyCompare(handleNullPointer(schedule.getTotalAmountPaid()), schedule.getTotalAmount(), BigDecimal.valueOf(0.01)) >= 0
+                                                        && CommonUtil.bigDecimalFuzzyCompare(handleNullPointer(schedule.getPenaltyPaid()), handleNullPointer(schedule.getPenalty()), BigDecimal.valueOf(0.01)) >= 0) {
+                                                        // Both total amount and penalty are fully paid
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                                                         schedule.setDateFullyPaid(LocalDate.now());
+                                                        log.info("Schedule {} marked as PAID - Total amount and penalty fully paid", schedule.getId());
+
                                                 } else {
-                                                        totalOwed = schedule.getTotalAmountPaid().subtract(totalOwed);
-                                                        placeLiensForLoanOutstanding(totalOwed.abs(), cobDate, loan, schedule);
+                                                        BigDecimal remainingTotal = schedule.getTotalAmount().subtract(handleNullPointer(schedule.getTotalAmountPaid()));
+                                                        BigDecimal remainingPenalty = handleNullPointer(schedule.getPenalty()).subtract(handleNullPointer(schedule.getPenaltyPaid()));
+                                                        BigDecimal totalOutstanding = remainingTotal.add(remainingPenalty);
+
+                                                        // Only place lien if there's an outstanding amount greater than the tolerance
+                                                        if (totalOutstanding.compareTo(BigDecimal.valueOf(0.01)) > 0) {
+                                                                log.info("Schedule {} is partially paid - Placing lien for outstanding amount: {}",
+                                                                        schedule.getId(), totalOutstanding);
+                                                                placeLiensForLoanOutstanding(totalOutstanding.abs(), cobDate, loan, schedule);
+                                                        }
                                                         schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
                                                 }
 
@@ -1050,6 +1070,10 @@ public class EODLoanRepaymentService {
                    }
                 }
                 return repaymentResult;
+        }
+
+        private BigDecimal handleNullPointer(BigDecimal value) {
+                return value != null ? value : BigDecimal.ZERO;
         }
 
         private BigDecimal updateCustomerBalanceFromOtherSources(BigDecimal customerAvailableBalance, BigDecimal totalOwed, LoanModel loan, LoanRepaymentScheduleModel loanRepaymentScheduleModel, LocalDate cobDate) {
