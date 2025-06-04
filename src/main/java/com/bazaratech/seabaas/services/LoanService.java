@@ -1394,7 +1394,6 @@ public class LoanService {
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 loanResponse.setLoanMaturityDate(Timestamp.valueOf(loanMap.getOrDefault("MaturityDate", null)));
-//                loanResponse.setDisbursedDate(existingLoanRequest.getDisburseDate());
                 commonUtil.logLoanActivities(requestId, "DISBURSED", "Individual loan approved and disbursed by " + userProfile.getFirstname(), userProfile, "PERFORMING", loanActivityRepository);
             }
 
