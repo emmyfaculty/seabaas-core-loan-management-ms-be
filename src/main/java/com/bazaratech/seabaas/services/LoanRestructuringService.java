@@ -251,14 +251,14 @@ public class LoanRestructuringService {
                     .findByLoanId(loanResponse.getLoan().getLoanId());
             LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
 
-            log.info("Loan maturity date From disbursement method: {}", dueDate );
+            log.info("Loan maturity local date: {}", dueDate );
 
             Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanResponse.getLoan().getLoanId());
             if (loanOptional.isPresent()) {
                 loan = loanOptional.get();
                 loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
 
-                log.info("Loan maturity date From disbursement method: {}", Timestamp.valueOf(dueDate.atStartOfDay()) );
+                log.info("Loan maturity local date time: {}", Timestamp.valueOf(dueDate.atStartOfDay()) );
 
                 loanRepository.save(loan);
             }
@@ -398,8 +398,6 @@ public class LoanRestructuringService {
                     .setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
-
-            loanRequestModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
             return commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
