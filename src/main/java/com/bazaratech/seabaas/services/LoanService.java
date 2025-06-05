@@ -42,6 +42,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -1379,6 +1380,8 @@ public class LoanService {
             } else {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
 
+                log.info("Updated disbursed date: {}", updatedLoanRequest.getDisburseDate());
+
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
@@ -1501,6 +1504,7 @@ public class LoanService {
             existingLoanRequest.setReviewedDate(getCurrentTimestamp());
             existingLoanRequest.setReviewerBranch(branchCode);
             existingLoanRequest.setReviewerComment(comment);
+//            existingLoanRequest.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
             if (!existingLoanRequest.isPlacement()) {
                 existingLoanRequest.setLoanAccount(loanAccountNumber);
