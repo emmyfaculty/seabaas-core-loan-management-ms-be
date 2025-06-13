@@ -506,6 +506,7 @@ public class LoanRepaymentScheduleService {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
         }
 
+
         // calculate interest on the loan
         BigDecimal totalInterestOnLoan;
         BigDecimal periodicRepaymentAmount;
