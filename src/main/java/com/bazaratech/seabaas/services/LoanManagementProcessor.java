@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class LoanManagementProcessor {
-//    private final Logger log = LoggerFactory.getLogger(this.getClass());
-    @Autowired
-    private LoggerUtil log;
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
+//    @Autowired
+//    private LoggerUtil log;
 
     public LoanManagementProcessor() {
     }

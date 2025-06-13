@@ -62,10 +62,10 @@ public class OverdraftController {
 
     private final OverdraftService overdraftService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
-//    private final Logger log = LoggerFactory.getLogger(this.getClass());
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final CommonUtil commonUtil;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public OverdraftController(OverdraftService overdraftService, RetrieveUserDetailsService retrieveUserDetailsService,
             CommonUtil commonUtil) {

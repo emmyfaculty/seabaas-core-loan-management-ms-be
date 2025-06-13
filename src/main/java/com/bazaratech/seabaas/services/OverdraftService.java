@@ -91,7 +91,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  */
 @Service
-//@Slf4j
+@Slf4j
 public class OverdraftService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final OverdraftContractRepository overdraftContractRepository;
@@ -109,8 +109,8 @@ public class OverdraftService {
     private final Gson gson;
     private AccountsRepository accountsRepository;
 
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public OverdraftService(

@@ -43,7 +43,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserProfile;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 public class ChargeService {
 
     private final ChargeModelRepository chargeModelRepository;
@@ -51,8 +51,8 @@ public class ChargeService {
     private final ChargeApplicableTaxRepository chargeApplicableTaxRepository;
     private final ChargeImpactedLedgerRepository chargeImpactedLedgerRepository;
     private final ObjectMapper objectMapper;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public ChargeService(final ChargeModelRepository chargeModelRepository,

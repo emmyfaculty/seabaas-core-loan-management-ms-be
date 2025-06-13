@@ -55,6 +55,8 @@ import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -1455,6 +1457,112 @@ public class LoanRepaymentScheduleService {
             startDate = startDate.plusYears(loanDetails.getMoratoriumValue());
         }
         return startDate;
+    }
+  
+    /////////////////////////////////////////////////////////////
+
+    public static EffectiveLoanDetailsDto getEffectiveLoanDetails(LoanModel loanDetails, Boolean isPartialLiquidation,
+            Boolean isLoanModification) {
+//        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
+        int tenorInRepaymentFrequencyTerms;
+
+        if (isPartialLiquidation && !isLoanModification) {
+            // TenorInRepaymentPeriodTerms set here is the remaining repayment frequency on
+            // the schedule
+            tenorInRepaymentFrequencyTerms = loanDetails.getTenorValue();
+
+        } else {
+            tenorInRepaymentFrequencyTerms = convertLoanTenorToRepaymentFrequencyPeriod(loanDetails);
+        }
+
+        BigDecimal periodRate = calculateEffectiveRate(loanDetails.getInterestRate(),
+                loanDetails.getRepaymentFrequency(), loanDetails.getCustomTenorDuration());
+
+        BigDecimal dailyRate = calculateEffectiveRate(loanDetails.getInterestRate(), LoanRepaymentFrequency.DAILY,
+                loanDetails.getCustomTenorDuration());
+        int totalTenorInDays = calculateTotalTenorInDays(loanDetails);
+
+        log.info("interestRate: {}", loanDetails.getInterestRate());
+        log.info("period rate: {}", periodRate);
+        log.info("daily rate: {}", dailyRate);
+
+        EffectiveLoanDetailsDto effectiveLoanDetails = new EffectiveLoanDetailsDto();
+        effectiveLoanDetails.setPeriodRate(periodRate);
+        effectiveLoanDetails.setTenorInRepaymentPeriodTerms(tenorInRepaymentFrequencyTerms);
+        effectiveLoanDetails.setDailyRate(dailyRate);
+        effectiveLoanDetails.setTotalTenorInDays(totalTenorInDays);
+
+        return effectiveLoanDetails;
+    }
+
+    public static int calculateTotalTenorInDays(LoanModel loanDetails) {
+        return switch (loanDetails.getRepaymentFrequency()) {
+            case DAILY -> loanDetails.getTenorValue() * CommonUtil.DAY_VALUE;
+            case WEEKLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_WEEK;
+            case MONTHLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH;
+            case QUARTERLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_QUARTER;
+            case BI_ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_MONTH * CommonUtil.MONTHS_IN_HALF_YEAR;
+            case ANNUALLY -> loanDetails.getTenorValue() * CommonUtil.DAYS_IN_YEAR;
+            case CUSTOM -> switch (loanDetails.getCustomTenorDuration()) {
+                case DAYS -> loanDetails.getCustomTenor() * DAY_VALUE;
+                case WEEKS -> loanDetails.getCustomTenor() * DAYS_IN_WEEK;
+                case MONTHS -> loanDetails.getCustomTenor() * DAYS_IN_MONTH;
+                case QUARTERS -> loanDetails.getCustomTenor() * DAYS_IN_MONTH * MONTHS_IN_QUARTER;
+                case YEARS -> loanDetails.getCustomTenor() * DAYS_IN_YEAR;
+            };
+        };
+    }
+
+    public static BigDecimal calculateEffectiveRate(BigDecimal interestRate, LoanRepaymentFrequency repaymentFrequency,
+            LoanCustomTenorPeriod customTenorDuration) {
+        BigDecimal denominator = switch (repaymentFrequency) {
+            case DAILY -> BigDecimal.valueOf(100L * CommonUtil.DAYS_IN_YEAR);
+            case WEEKLY -> BigDecimal.valueOf(100L * CommonUtil.WEEKS_IN_YEAR);
+            case MONTHLY -> BigDecimal.valueOf(100L * CommonUtil.MONTHS_IN_YEAR);
+            case QUARTERLY -> BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_QUARTER);
+            case BI_ANNUALLY -> BigDecimal.valueOf((100L * CommonUtil.MONTHS_IN_YEAR) / CommonUtil.MONTHS_IN_HALF_YEAR);
+            case ANNUALLY -> BigDecimal.valueOf(100);
+            case CUSTOM -> switch (customTenorDuration) {
+                case DAYS -> BigDecimal.valueOf(100L * DAY_VALUE);
+                case WEEKS -> BigDecimal.valueOf(100L * WEEKS_IN_YEAR);
+                case MONTHS -> BigDecimal.valueOf(100L * MONTHS_IN_YEAR);
+                case QUARTERS -> BigDecimal.valueOf((100 * MONTHS_IN_YEAR) / MONTHS_IN_QUARTER);
+                case YEARS -> BigDecimal.valueOf(100);
+            };
+        };
+
+
+        if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
+            return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
+        }
+
+        return BigDecimal.ZERO;
+    }
+
+    public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
+//        LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
+        int gracePeriod = 0;
+
+        if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null &&
+                productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure() != null) {
+            gracePeriod = switch (productResponseDto.getResponseData().getChargeAndTaxResponse()
+                    .getGracePeriodTenure()) {
+                case HOURS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
+                case DAYS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
+                case WEEKS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
+                        * CommonUtil.DAYS_IN_WEEK;
+                case MONTHS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
+                        * CommonUtil.DAYS_IN_MONTH;
+                case YEARS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
+                        * CommonUtil.DAYS_IN_YEAR;
+            };
+
+            log.info("gracePeriod: {loan details}",
+                    productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
+        }
+
+        log.info("gracePeriod: {}", gracePeriod);
+        return gracePeriod;
     }
 
     public LoanRepaymentScheduleResponseDto getLoanRepaymentScheduleList(UUID loanId) {

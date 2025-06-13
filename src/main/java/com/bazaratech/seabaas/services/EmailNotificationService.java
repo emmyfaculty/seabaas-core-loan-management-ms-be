@@ -54,7 +54,7 @@ import java.util.concurrent.CompletableFuture;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 public class EmailNotificationService {
 
     public static final String MESSAGE = "message";
@@ -89,8 +89,8 @@ public class EmailNotificationService {
     @Value("${notifications.email.templateCodes.loan-restructure-template}")
     private String loanRestructureTemplate;
     private final AsyncTaskExecutor notificationTaskExecutor;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,

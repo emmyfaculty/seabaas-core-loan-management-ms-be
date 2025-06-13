@@ -22,15 +22,15 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-//@Slf4j
+@Slf4j
 public class LoanActivityService {
     private final LoanActivityRepository loanActivityRepository;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
     LocalDateTime startTime = LocalDateTime.now();
     Map<String, String> changedFields = new HashMap<>();
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public LoanActivityService(LoanActivityRepository loanActivityRepository, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService) {
         this.loanActivityRepository = loanActivityRepository;

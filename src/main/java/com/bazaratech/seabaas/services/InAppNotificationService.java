@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 import static com.bazaratech.seabaas.services.EmailNotificationService.LOAN_APPROVE_REJECT_PERMISSION;
 
 @Service
-//@Slf4j
+@Slf4j
 public class InAppNotificationService {
 
     private final InAppNotificationRepository inAppNotificationRepository;
@@ -39,8 +39,8 @@ public class InAppNotificationService {
     private String newLoansReqNotificationMsgTemplate;
     @Value("${notifications.in-app.loans-pending-approval-msg-template}")
     private String loansPendingApprovalMsgTemplate;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     @Autowired
     public InAppNotificationService(final InAppNotificationRepository inAppNotificationRepository,

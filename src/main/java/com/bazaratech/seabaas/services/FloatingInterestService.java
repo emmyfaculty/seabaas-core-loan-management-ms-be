@@ -34,7 +34,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.getCurrentUserToken;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 public class FloatingInterestService {
     private final FloatingInterestDetailsRepository floatingInterestDetailsRepository;
     private final LoanRequestRepository loanRequestRepository;
@@ -43,8 +43,8 @@ public class FloatingInterestService {
     private final LoanService loanService;
     private final ModelMapper modelMapper;
     private final ExecutorService executorService;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public FloatingInterestService(FloatingInterestDetailsRepository floatingInterestDetailsRepository, LoanRequestRepository loanRequestRepository, LoanRepository loanRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, LoanRepaymentScheduleService loanRepaymentScheduleService, LoanService loanService, ModelMapper modelMapper) {
         this.floatingInterestDetailsRepository = floatingInterestDetailsRepository;
