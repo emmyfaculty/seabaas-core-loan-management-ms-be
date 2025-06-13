@@ -60,7 +60,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
  **/
 @Service
 @RequiredArgsConstructor
-//@Slf4j
+// @Slf4j
 public class LoanLiquidationService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;

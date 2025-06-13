@@ -31,13 +31,13 @@ import static com.bazaratech.seabaas.util.CommonUtil.*;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 @RequiredArgsConstructor
 public class LoanOutstandingBalanceCalculator {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final CommonUtil commonUtil;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
 
 

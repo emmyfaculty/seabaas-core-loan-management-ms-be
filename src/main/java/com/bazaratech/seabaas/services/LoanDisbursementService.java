@@ -84,7 +84,7 @@ import java.util.stream.IntStream;
  * </p>
  **/
 @Service
-//@Slf4j
+@Slf4j
 @RequiredArgsConstructor
 public class LoanDisbursementService {
 
@@ -113,8 +113,8 @@ public class LoanDisbursementService {
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
-    @Autowired
-    private LoggerUtil log;
+//    @Autowired
+//    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {

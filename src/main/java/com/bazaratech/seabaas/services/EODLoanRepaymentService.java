@@ -38,6 +38,8 @@ import com.bazaratech.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.SneakyThrows;
 import org.apache.commons.lang.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -1280,9 +1282,9 @@ public class EODLoanRepaymentService {
         }
 
         public void logEODActivity(EODLogDataDto eodLogDataDto, boolean hasActivityRunEnded) {
+                EODLogDto eodLogDto = new EODLogDto();
 
                 try {
-                        EODLogDto eodLogDto = new EODLogDto();
                         eodLogDataDto.setTimeStamp(LocalDateTime.now());
                         eodLogDto.setLogData(List.of(eodLogDataDto));
 
@@ -1291,6 +1293,15 @@ public class EODLoanRepaymentService {
                         
                        // Run notification if Activity has ended 
                         if(hasActivityRunEnded){
+                                eodLogDataDto.setTotalCount(1);
+                                eodLogDataDto.setTotalSuccessful(1);
+                                eodLogDataDto.setTotalFailed(0);
+                                eodLogDataDto.setHasActivityRunEnded(true);
+                                eodLogDataDto.setTimeStamp(LocalDateTime.now());
+                                eodLogDto.setLogData(List.of(eodLogDataDto));
+                                eodLogDataDto.setLogMessage("No loan is due for repayment at this time");
+                                eodActivityLoggingClient.logEODActivity(eodLogDto);
+
                                 EODEndNotificationDto eodEndNotificationDto = EODEndNotificationDto.builder()
                                         .ActivityRunId(eodLogDataDto.getEocRunId())
                                         .Status(true)
