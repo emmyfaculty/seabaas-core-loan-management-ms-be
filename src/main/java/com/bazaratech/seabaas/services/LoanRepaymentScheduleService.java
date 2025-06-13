@@ -828,7 +828,10 @@ public class LoanRepaymentScheduleService {
 
                         int wholeParts = moroMonths.intValue();
                         BigDecimal fraction = moroMonths.subtract(BigDecimal.valueOf(wholeParts));
-                        BigDecimal principalPeriods =  remainMonths.subtract(BigDecimal.ONE).subtract(BigDecimal.valueOf(wholeParts)).add(fraction);
+                        BigDecimal principalPeriods = remainMonths.subtract(BigDecimal.valueOf(wholeParts)).add(fraction);
+                        if (wholeParts == 1) {
+                            principalPeriods = principalPeriods.subtract(BigDecimal.ONE);
+                        }
                         installmentPrincipal = loanPrincipal.divide(principalPeriods, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                         BigDecimal totalMoratoriumInterest = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
                         installmentInterest = totalMoratoriumInterest.divide(principalPeriods, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
@@ -948,27 +951,29 @@ public class LoanRepaymentScheduleService {
 
 //                    if (i < (repaymentDateDto.getMoratoriumTenure())) {
                     if (i < morMonths) {
-                       if (morMonthsBd.compareTo(BigDecimal.valueOf(i+1)) < 1) {
+//                       if (morMonthsBd.compareTo(BigDecimal.valueOf(i+1)) < 1) {
+                        BigDecimal floor = morMonthsBd.setScale(0, RoundingMode.FLOOR);
+                        BigDecimal fraction = morMonthsBd.remainder(BigDecimal.ONE);
+                       if (BigDecimal.valueOf(i).compareTo(floor) == 0
+                               &&  fraction.compareTo(BigDecimal.ZERO) > 0) {
                             BigDecimal fractional = morMonthsBd.remainder(BigDecimal.ONE);
                             BigDecimal installmentPrincipalMor = installmentPrincipal.multiply(fractional);
                             BigDecimal interest = installmentInterest.multiply(fractional);
                             nextLoanSchedule.setPrincipal(installmentPrincipalMor);
                             nextLoanSchedule.setInterest(interest);
                             nextLoanSchedule.setTotalAmount(installmentPrincipalMor.add(interest));
+                           nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                           outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipalMor);
+                           nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         } else {
                             nextLoanSchedule.setPrincipal(BigDecimal.ZERO);
                             nextLoanSchedule.setInterest(BigDecimal.ZERO);
                             nextLoanSchedule.setTotalAmount(BigDecimal.ZERO);
+                           nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                           nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         }
-
-//                        nextLoanSchedule.setPrincipal(BigDecimal.ZERO);
-//                        nextLoanSchedule.setInterest(BigDecimal.ZERO);
-//                        nextLoanSchedule.setTotalAmount(BigDecimal.ZERO);
-
-
                         // set opening principal balance before repayment.
-                        nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+
                     } else {
                         nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
                         nextLoanSchedule.setInterest(installmentInterest);
