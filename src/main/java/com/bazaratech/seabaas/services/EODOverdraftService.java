@@ -16,6 +16,8 @@ import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import com.bazaratech.seabaas.repository.cams.ActiveTransactionRepository;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -89,9 +91,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service
 public class EODOverdraftService {
 
-//        private static final Logger log = LoggerFactory.getLogger(EODOverdraftService.class);
-        @Autowired
-        private LoggerUtil log;
+        private static final Logger log = LoggerFactory.getLogger(EODOverdraftService.class);
+//        @Autowired
+//        private LoggerUtil log;
         private final RetrieveProductCreditFactoryDetails productDetails;
         private final OverdraftContractRepository overdraftContractRepository;
         private final OverdraftSessionRepository overdraftSessionRepository;
