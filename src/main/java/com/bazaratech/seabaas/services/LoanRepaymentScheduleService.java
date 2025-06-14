@@ -808,7 +808,7 @@ public class LoanRepaymentScheduleService {
                 checkMoratorium(repaymentDateDto);
                 BigDecimal remainMonths = toMonths(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
                 BigDecimal moroMonths = toMonths(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
-                BigDecimal totalTenor = remainMonths.subtract(moroMonths);
+                BigDecimal totalTenor = remainMonths.subtract(BigDecimal.ONE.subtract(moroMonths));
 
                 if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
                     installmentPrincipal = loanPrincipal.divide(totalTenor, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
@@ -824,12 +824,10 @@ public class LoanRepaymentScheduleService {
 //                                BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
 //                                RoundingMode.HALF_EVEN);
 
-
-
                     int wholeParts = moroMonths.intValue();
                     BigDecimal fraction = moroMonths.subtract(BigDecimal.valueOf(wholeParts));
                     BigDecimal principalPeriods = remainMonths.subtract(BigDecimal.valueOf(wholeParts)).add(fraction);
-                    if (wholeParts == 1) {
+                    if (wholeParts <= 1) {
                         principalPeriods = principalPeriods.subtract(BigDecimal.ONE);
                     }
                     installmentPrincipal = loanPrincipal.divide(principalPeriods, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
@@ -1338,11 +1336,13 @@ public class LoanRepaymentScheduleService {
                         }
                     }
 
-                    if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
-                        startDate = LocalDate.now().plusMonths(1);
-                    } else {
-                        startDate = LocalDate.now().plusMonths(moratoriumTenor);
-                    }
+//                    if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
+//                        startDate = LocalDate.now().plusMonths(1);
+//                    } else {
+//                        startDate = LocalDate.now().plusMonths(moratoriumTenor);
+//                    }
+
+                    startDate = LocalDate.now().plusMonths(1);
                     log.info("starDate months: {}", startDate);
 
                     //                else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
