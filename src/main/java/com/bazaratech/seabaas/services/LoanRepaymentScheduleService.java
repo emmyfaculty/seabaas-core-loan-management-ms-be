@@ -192,6 +192,32 @@ public class LoanRepaymentScheduleService {
         };
     }
 
+    public static BigDecimal toYears(String period, int value) {
+        return switch (period.toUpperCase()) {
+            case "DAYS" -> BigDecimal.valueOf(value)
+                    .divide(BigDecimal.valueOf(365), 6, RoundingMode.HALF_EVEN);
+            case "WEEKS" -> BigDecimal.valueOf(value)
+                    .divide(BigDecimal.valueOf(52.143), 6, RoundingMode.HALF_EVEN); // avg weeks in a year
+            case "MONTHS" -> BigDecimal.valueOf(value)
+                    .divide(BigDecimal.valueOf(12), 6, RoundingMode.HALF_EVEN);
+            case "YEARS" -> BigDecimal.valueOf(value);
+            default -> throw new IllegalArgumentException("Unsupported period: " + period);
+        };
+    }
+
+    public static BigDecimal toDays(String period, int value) {
+        return switch (period.toUpperCase()) {
+            case "DAYS" -> BigDecimal.valueOf(value);
+            case "WEEKS" -> BigDecimal.valueOf(value)
+                    .multiply(BigDecimal.valueOf(7));
+            case "MONTHS" -> BigDecimal.valueOf(value)
+                    .multiply(BigDecimal.valueOf(30.417)); // avg days/month
+            case "YEARS" -> BigDecimal.valueOf(value)
+                    .multiply(BigDecimal.valueOf(365)); // assuming non-leap years
+            default -> throw new IllegalArgumentException("Unsupported period: " + period);
+        };
+    }
+
 
     /// //////////////////////////////////////////////////////////
 
@@ -825,11 +851,19 @@ public class LoanRepaymentScheduleService {
                 if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.MONTHS.name())) {
                     remainMonths = toMonths(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
                     moroMonths = toMonths(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
-                    totalTenor = remainMonths.subtract(BigDecimal.ONE.subtract(moroMonths));
+                    totalTenor = remainMonths.subtract(moroMonths);
                 } else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.WEEKS.name())) {
                     remainMonths = toWeeks(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
                     moroMonths = toWeeks(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
-                    totalTenor = remainMonths.subtract(BigDecimal.ONE.subtract(moroMonths));
+                    totalTenor = remainMonths.subtract(moroMonths);
+                }else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.YEARS.name())) {
+                    remainMonths = toYears(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
+                    moroMonths = toYears(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
+                    totalTenor = remainMonths.subtract(moroMonths);
+                }else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.DAYS.name())) {
+                    remainMonths = toDays(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
+                    moroMonths = toDays(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
+                    totalTenor = remainMonths.subtract(moroMonths);
                 }
 
                 if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
@@ -968,8 +1002,6 @@ public class LoanRepaymentScheduleService {
 
 //                    BigDecimal morMonthsBd = toMonths(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
                     int morMonths = moroMonths.setScale(0, RoundingMode.CEILING).intValue();
-
-//                    if (i < (repaymentDateDto.getMoratoriumTenure())) {
                     if (i < morMonths) {
 //                       if (morMonthsBd.compareTo(BigDecimal.valueOf(i+1)) < 1) {
                         BigDecimal floor = moroMonths.setScale(0, RoundingMode.FLOOR);
