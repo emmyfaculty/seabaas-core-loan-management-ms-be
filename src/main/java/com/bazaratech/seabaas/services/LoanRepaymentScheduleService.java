@@ -1390,13 +1390,10 @@ public class LoanRepaymentScheduleService {
                         }
                     }
 
-//                    if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
-//                        startDate = LocalDate.now().plusMonths(1);
-//                    } else {
-//                        startDate = LocalDate.now().plusMonths(moratoriumTenor);
-//                    }
+                    if (loanDetails.getMoratoriumDuration().equals(MoratoriumDuration.NOT_INCLUDED_IN_LOAN)) {
+                        startDate = LocalDate.now().plusMonths(1);
+                    }
 
-                    startDate = LocalDate.now().plusMonths(1);
                     log.info("starDate months: {}", startDate);
 
                     //                else if (loanDetails.getMoratoriumPeriod().equals("YEARS")) {
