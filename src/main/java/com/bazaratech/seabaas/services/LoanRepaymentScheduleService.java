@@ -186,7 +186,7 @@ public class LoanRepaymentScheduleService {
 
     public static BigDecimal toWeeks(String period, int value) {
         return switch (period.toUpperCase()) {
-            case "DAYS" -> BigDecimal.valueOf(value).divide(BigDecimal.valueOf(7), 2, RoundingMode.HALF_EVEN);
+            case "DAYS" -> BigDecimal.valueOf(value).divide(BigDecimal.valueOf(DAYS_IN_WEEK),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             case "WEEKS" -> BigDecimal.valueOf(value);
             case "MONTHS" -> BigDecimal.valueOf(value).multiply(BigDecimal.valueOf(4.345)); // approx weeks/month
             default -> throw new IllegalArgumentException("Unsupported period: " + period);
@@ -196,11 +196,11 @@ public class LoanRepaymentScheduleService {
     public static BigDecimal toYears(String period, int value) {
         return switch (period.toUpperCase()) {
             case "DAYS" -> BigDecimal.valueOf(value)
-                    .divide(BigDecimal.valueOf(365), 6, RoundingMode.HALF_EVEN);
+                    .divide(BigDecimal.valueOf(DAYS_IN_YEAR),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             case "WEEKS" -> BigDecimal.valueOf(value)
-                    .divide(BigDecimal.valueOf(52.143), 6, RoundingMode.HALF_EVEN); // avg weeks in a year
+                    .divide(BigDecimal.valueOf(WEEKS_IN_YEAR),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             case "MONTHS" -> BigDecimal.valueOf(value)
-                    .divide(BigDecimal.valueOf(12), 6, RoundingMode.HALF_EVEN);
+                    .divide(BigDecimal.valueOf(MONTHS_IN_YEAR),  CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
             case "YEARS" -> BigDecimal.valueOf(value);
             default -> throw new IllegalArgumentException("Unsupported period: " + period);
         };
@@ -210,11 +210,11 @@ public class LoanRepaymentScheduleService {
         return switch (period.toUpperCase()) {
             case "DAYS" -> BigDecimal.valueOf(value);
             case "WEEKS" -> BigDecimal.valueOf(value)
-                    .multiply(BigDecimal.valueOf(7));
+                    .multiply(BigDecimal.valueOf(DAYS_IN_WEEK));
             case "MONTHS" -> BigDecimal.valueOf(value)
-                    .multiply(BigDecimal.valueOf(30.417)); // avg days/month
+                    .multiply(BigDecimal.valueOf(DAYS_IN_MONTH)); // avg days/month
             case "YEARS" -> BigDecimal.valueOf(value)
-                    .multiply(BigDecimal.valueOf(365)); // assuming non-leap years
+                    .multiply(BigDecimal.valueOf(DAYS_IN_YEAR)); // assuming non-leap years
             default -> throw new IllegalArgumentException("Unsupported period: " + period);
         };
     }
@@ -867,8 +867,13 @@ public class LoanRepaymentScheduleService {
                     moroMonths = toWeeks(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
                     totalTenor = remainMonths.subtract(moroMonths);
                 }else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.YEARS.name())) {
-                    remainMonths = toYears(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
-                    moroMonths = toYears(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
+                    if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+                        remainMonths = BigDecimal.valueOf(repaymentDateDto.getRemainTenure());
+                        moroMonths = BigDecimal.valueOf( repaymentDateDto.getMoratoriumTenure());
+                    }else {
+                        remainMonths = toYears(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
+                        moroMonths = toYears(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
+                    }
                     totalTenor = remainMonths.subtract(moroMonths);
                 }else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.DAYS.name())) {
                     remainMonths = toDays(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
@@ -897,7 +902,7 @@ public class LoanRepaymentScheduleService {
                         principalPeriods = principalPeriods.subtract(BigDecimal.ONE);
                     }
                     installmentPrincipal = loanPrincipal.divide(principalPeriods, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-                    BigDecimal totalMoratoriumInterest = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
+                    BigDecimal totalMoratoriumInterest = totalInterestOnLoan.multiply(BigDecimal.valueOf(repaymentDateDto.getRemainTenure()));
                     installmentInterest = totalMoratoriumInterest.divide(principalPeriods, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                 }
             } else {
