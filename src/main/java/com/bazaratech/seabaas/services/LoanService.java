@@ -694,6 +694,8 @@ public class LoanService {
             loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+            loanRequestModel.setIsLoanRequest(true);
+            loanRequestModel.setIsLoanRecord(false);
 
             commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
