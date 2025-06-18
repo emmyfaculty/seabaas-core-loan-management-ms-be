@@ -335,12 +335,10 @@ public class LoanRepaymentScheduleService {
 
         if (isLoanRequest) {
             log.info("Loan Request ID: {}", loanId);
-            reqOptional = Optional.of(loanRequestRepository.findById(loanId))
-                    .orElseThrow(() -> new BadRequestException("Loan request not found"));
+            reqOptional = Optional.of(loanRequestRepository.findById(loanId)).orElseThrow(() -> new BadRequestException("Loan request not found"));
         } else {
             log.info("Loan ID: {}", loanId);
-            loanOptional = Optional.of(loanRepository.findById(loanId))
-                    .orElseThrow(() -> new BadRequestException("Loan not found"));
+            loanOptional = Optional.of(loanRepository.findById(loanId)).orElseThrow(() -> new BadRequestException("Loan not found"));
         }
 
         if (!(loanOptional == null) && loanOptional.isPresent()) {
@@ -523,7 +521,9 @@ public class LoanRepaymentScheduleService {
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(LoanModel loanDetails,
-                                                                    Boolean isLoanRequest, Boolean isLoanModification, Boolean isPartialLiquidation,
+                                                                    Boolean isLoanRequest,
+                                                                    Boolean isLoanModification,
+                                                                    Boolean isPartialLiquidation,
                                                                     Boolean moveAccrualsToNewSchedule,
                                                                     BigDecimal totalDisbursedAmount) {
 
@@ -863,9 +863,13 @@ public class LoanRepaymentScheduleService {
                     moroMonths = toMonths(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
                     totalTenor = remainMonths.subtract(moroMonths);
                 } else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.WEEKS.name())) {
-                    remainMonths = toWeeks(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
-                    moroMonths = toWeeks(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
-                    totalTenor = remainMonths.subtract(moroMonths);
+                    if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+
+                    }else {
+                        remainMonths = toWeeks(String.valueOf(loanDetails.getTenorPeriod()), repaymentDateDto.getRemainTenure());
+                        moroMonths = toWeeks(loanDetails.getMoratoriumPeriod(), repaymentDateDto.getMoratoriumTenure());
+                        totalTenor = remainMonths.subtract(moroMonths);
+                    }
                 }else if (loanDetails.getTenorPeriod().toString().equals(LoanTenorPeriod.YEARS.name())) {
                     if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                         remainMonths = BigDecimal.valueOf(repaymentDateDto.getRemainTenure());
