@@ -243,7 +243,11 @@ public class LoanRepaymentScheduleServiceV1 {
 
         // Get product details
         ProductResponseDto product = getProduct(loanDetails);
-        int daysInYear = getComputeDays(product);
+        Map<String,Integer> computeDays = getComputeDays(product);
+        int daysInYear  = computeDays.get("year");
+        int daysInMonth = computeDays.get("month");
+
+//        int daysInYear = 360;/
 
         // Initialize parameters
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name()) ? loanDetails.getCustomTenor() : 1;
@@ -309,8 +313,10 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name());
             dueDates.add(dueDate);
             long days = ChronoUnit.DAYS.between(currentDate, dueDate);
-            periodDays.add(days);
-            effectiveDays.add(days);
+            long computedDays = daysInMonth == 30 ? 30 : days;
+            periodDays.add(computedDays);
+            effectiveDays.add(computedDays);
+
             currentDate = dueDate;
         }
         // Process moratorium for included case
@@ -380,11 +386,13 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
 
         ProductResponseDto product = getProduct(loanDetails);
-        int years  = getComputeDays(product);
+        Map<String,Integer> computeDays = getComputeDays(product);
+        int daysInYear  = computeDays.get("year");
+        int daysInMonth = computeDays.get("month");
 
         // Initial setup
         BigDecimal ratePerAnnum = loanDetails.getInterestRate().divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-        BigDecimal dailyRate = ratePerAnnum.divide(BigDecimal.valueOf(years), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        BigDecimal dailyRate = ratePerAnnum.divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getCustomTenor()
@@ -396,7 +404,7 @@ public class LoanRepaymentScheduleServiceV1 {
         int totalPeriods = calculateTotalRepaymentPeriods(
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name(),
-                loanDetails.getRepaymentFrequency().name(), years,
+                loanDetails.getRepaymentFrequency().name(), daysInYear,
                 loanDetails.getCustomTenorDuration());
 
 
@@ -410,8 +418,10 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name());
             dueDates.add(dueDate);
             long days = ChronoUnit.DAYS.between(currentDate, dueDate);
-            periodDays.add(days);
-            effectiveDays.add(days);
+
+            long computedDays = daysInMonth == 30 ? 30 : days;
+            periodDays.add(computedDays);
+            effectiveDays.add(computedDays);
             currentDate = dueDate;
         }
 
@@ -489,16 +499,19 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
 
         ProductResponseDto product = getProduct(loanDetails);
-        int years  = getComputeDays(product);
+        Map<String,Integer> computeDays = getComputeDays(product);
+        int daysInYear  = computeDays.get("year");
+        int daysInMonth = computeDays.get("month");
+
         BigDecimal ratePerAnnum = loanDetails.getInterestRate()
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         BigDecimal dailyRate = ratePerAnnum
-                .divide(BigDecimal.valueOf(years), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int totalPeriods = calculateTotalRepaymentPeriods(
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name(),
-                loanDetails.getRepaymentFrequency().name(),years,
+                loanDetails.getRepaymentFrequency().name(),daysInYear,
                 loanDetails.getCustomTenorDuration()
         );
 
@@ -527,8 +540,9 @@ public class LoanRepaymentScheduleServiceV1 {
             dueDates.add(next);
 
             long days = ChronoUnit.DAYS.between(startDate, next);
-            periodDays.add(days);
-            effectiveDays.add(days);
+            long computedDays = daysInMonth == 30 ? 30 : days;
+            periodDays.add(computedDays);
+            effectiveDays.add(computedDays);
 
             startDate = next;
         }
@@ -640,34 +654,60 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-    private int getComputeDays(ProductResponseDto product) {
-        PricingConfiguration pricingConfiguration = product.getResponseData().getPricingConfiguration();
-        String raw = pricingConfiguration.getIntComputeDays();
-        if (raw == null || raw.isEmpty()) {
-            throw new BadRequestException(String.format("Invalid pricing configuration  %s for product %s ", raw , product.getResponseData().getId()));
+    private Map<String, Integer> getComputeDays(ProductResponseDto product) {
+        PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
+        String raw = cfg.getIntComputeDays();
+        if (raw == null || raw.isBlank()) {
+            throw new BadRequestException(String.format(
+                    "Invalid pricing configuration '%s' for product %s",
+                    raw, product.getResponseData().getId()
+            ));
         }
+
+        // first, determine days-per-year
+        final int yearDays;
+          int monthDays = 31;
         switch (raw) {
-
             case "Actual/360":
-                return 360;
+                yearDays = 360;
+                monthDays = 30;
+                break;
             case "Actual/365":
-                return 365;
-
+                yearDays = 365;
+                break;
             case "Actual/Actual":
             case "30E/360":
-                return Year.now().length();
+                yearDays = Year.now().length();
+                break;
             default:
                 String[] parts = raw.split("/");
                 if (parts.length == 2) {
                     try {
-                        return Integer.parseInt(parts[1]);
+                        yearDays = Integer.parseInt(parts[1]);
                     } catch (NumberFormatException e) {
-                        log.error("Error processing pricing configuration for product " + product.getResponseData().getId());
+                        log.error("Error parsing '{}' for product {}", raw, product.getResponseData().getId());
+                        throw new BadRequestException(String.format(
+                                "Invalid pricing configuration '%s' for product %s",
+                                raw, product.getResponseData().getId()
+                        ));
                     }
+                } else {
+                    throw new BadRequestException(String.format(
+                            "Invalid pricing configuration '%s' for product %s",
+                            raw, product.getResponseData().getId()
+                    ));
                 }
-                throw new BadRequestException(String.format("Invalid pricing configuration  %s for product %s ", raw , product.getResponseData().getId()));
         }
+
+        // then compute days-per-month (integer division)
+
+
+        return Map.of(
+                "year",  yearDays,
+                "month", monthDays
+        );
     }
+
 
     private void updateLoanRepaymentSchedule(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule) {
