@@ -7,6 +7,7 @@ import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.enums.BulletType;
+import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
@@ -246,8 +247,11 @@ public class LoanRepaymentScheduleServiceV1 {
 
         // Initialize parameters
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name()) ? loanDetails.getCustomTenor() : 1;
-        String intervalUnit = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name()) ? loanDetails.getCustomTenorDuration().name()
-                : loanDetails.getRepaymentFrequency().name();
+//        String intervalUnit = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name()) ? loanDetails.getCustomTenorDuration().name()
+//                : loanDetails.getRepaymentFrequency().name();
+
+//        String intervalUnit = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name()) ? loanDetails.getCustomTenorDuration().name()
+//                : loanDetails.getRepaymentFrequency().name();
 
         BigDecimal dailyRate = calculateDailyRate(loanDetails.getInterestRate(), daysInYear);
         long moratoriumDays = 0;
@@ -265,7 +269,9 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getMoratoriumDuration() != null &&
                 MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration());
 
-        int totalPeriods = calculateTotalRepaymentPeriods(loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name(), loanDetails.getRepaymentFrequency().name(), daysInYear);
+        int totalPeriods = calculateTotalRepaymentPeriods(loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name(),
+                loanDetails.getRepaymentFrequency().name(), daysInYear,
+                loanDetails.getCustomTenorDuration());
 
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
 
@@ -300,7 +306,7 @@ public class LoanRepaymentScheduleServiceV1 {
         LocalDate currentDate = startDate;
 
         for (int i = 0; i < totalPeriods; i++) {
-            LocalDate dueDate = calculateDueDate(currentDate, intervalUnit, 1, interval, intervalUnit);
+            LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name());
             dueDates.add(dueDate);
             long days = ChronoUnit.DAYS.between(currentDate, dueDate);
             periodDays.add(days);
@@ -383,14 +389,15 @@ public class LoanRepaymentScheduleServiceV1 {
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getCustomTenor()
                 : 1;
-        String intervalUnit = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenorDuration().name()
-                : loanDetails.getRepaymentFrequency().name();
+//        String intervalUnit = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
+//                ? loanDetails.getCustomTenorDuration().name()
+//                : loanDetails.getRepaymentFrequency().name();
 
         int totalPeriods = calculateTotalRepaymentPeriods(
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name(),
-                loanDetails.getRepaymentFrequency().name(), years);
+                loanDetails.getRepaymentFrequency().name(), years,
+                loanDetails.getCustomTenorDuration());
 
 
         // Calculate period dates and days
@@ -400,7 +407,7 @@ public class LoanRepaymentScheduleServiceV1 {
         LocalDate currentDate = startDate;
 
         for (int i = 0; i < totalPeriods; i++) {
-            LocalDate dueDate = calculateDueDate(currentDate, intervalUnit, 1, interval, intervalUnit);
+            LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name());
             dueDates.add(dueDate);
             long days = ChronoUnit.DAYS.between(currentDate, dueDate);
             periodDays.add(days);
@@ -491,8 +498,13 @@ public class LoanRepaymentScheduleServiceV1 {
         int totalPeriods = calculateTotalRepaymentPeriods(
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name(),
-                loanDetails.getRepaymentFrequency().name(),years
+                loanDetails.getRepaymentFrequency().name(),years,
+                loanDetails.getCustomTenorDuration()
         );
+
+        int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
+                ? loanDetails.getCustomTenor()
+                : 1;
 
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> periodDays = new ArrayList<>();
@@ -503,13 +515,14 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate next = calculateDueDate(
                     startDate,
                     loanDetails.getRepaymentFrequency().name(),
-                    1,
+                    interval,
                     "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                             ? loanDetails.getCustomTenor()
                             : 1,
-                    "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                            ? loanDetails.getCustomTenorDuration().name()
-                            : loanDetails.getRepaymentFrequency().name()
+//                    "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
+//                            ? loanDetails.getCustomTenorDuration().name()
+//                            : loanDetails.getRepaymentFrequency().name()
+                    loanDetails.getTenorPeriod().name()
             );
             dueDates.add(next);
 
@@ -729,9 +742,9 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
     // Unified due date calculation
-    private LocalDate calculateDueDate(LocalDate start, String frequency, int installment, int interval, String intervalUnit) {
+    private LocalDate calculateDueDate(LocalDate start, String frequency, int installment, int interval, String customPeriod) {
         if ("CUSTOM".equals(frequency)) {
-            return calculateCustomDueDate(start, interval * installment, intervalUnit);
+            return calculateCustomDueDate(start, interval * installment, customPeriod);
         }
 
         return switch (frequency.toUpperCase()) {
@@ -807,25 +820,42 @@ public class LoanRepaymentScheduleServiceV1 {
 //        };
 //    }
 
-    private int calculateTotalRepaymentPeriods(int tenor, String tenorUnit, String frequency, int years) {
+    private int calculateTotalRepaymentPeriods(int tenor, String tenorUnit, String frequency, int years, LoanCustomTenorPeriod customPeriod) {
+
         return switch (tenorUnit.toUpperCase()) {
-            case "DAYS" -> (tenor * getPeriodsPerYear(frequency, years)) / years;
-            case "WEEKS" -> (tenor * getPeriodsPerYear(frequency, years)) / 52;
-            case "MONTHS" -> (tenor * getPeriodsPerYear(frequency, years)) / 12;
-            case "YEARS" -> tenor * getPeriodsPerYear(frequency, years);
+            case "DAYS" -> (tenor * getPeriodsPerYear(frequency, years, customPeriod)) / years;
+            case "WEEKS" -> (tenor * getPeriodsPerYear(frequency, years, customPeriod)) / 52;
+            case "MONTHS" -> (tenor * getPeriodsPerYear(frequency, years, customPeriod)) / 12;
+            case "YEARS" -> tenor * getPeriodsPerYear(frequency, years, customPeriod);
             default -> throw new IllegalArgumentException("Invalid tenor unit: " + tenorUnit);
         };
     }
 
-    private int getPeriodsPerYear(String frequency, int years) {
+    private int getPeriodsPerYear(
+            String frequency,
+            int daysPerYear,
+            LoanCustomTenorPeriod customPeriod
+    ) {
+        // First check for CUSTOM
+        if ("CUSTOM".equalsIgnoreCase(frequency)) {
+            return switch (customPeriod) {
+                case DAYS     -> daysPerYear;
+                case WEEKS    -> 52;
+                case MONTHS   -> 12;
+                case QUARTERS -> 4;
+                case YEARS    -> 1;
+            };
+        }
         return switch (frequency.toUpperCase()) {
-            case "DAILY" -> years;
-            case "WEEKLY" -> 52;
-            case "MONTHLY" -> 12;
-            case "QUARTERLY" -> 4;
-            case "BI_ANNUALLY" -> 2;
-            case "YEARLY" -> 1;
-            default -> throw new IllegalArgumentException("Invalid repayment frequency: " + frequency);
+            case "DAILY"        -> daysPerYear;
+            case "WEEKLY"       -> 52;
+            case "MONTHLY"      -> 12;
+            case "QUARTERLY"    -> 4;
+            case "BI_ANNUALLY"  -> 2;
+            case "YEARLY"       -> 1;
+            default -> throw new IllegalArgumentException(
+                    "Invalid repayment frequency: " + frequency
+            );
         };
     }
 
