@@ -94,7 +94,7 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "generate-schedule/V0/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
@@ -111,7 +111,7 @@ public class LoanScheduleController {
     }
 
 
-    @GetMapping(value = "generate-schedule/v1/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentScheduleV1(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
