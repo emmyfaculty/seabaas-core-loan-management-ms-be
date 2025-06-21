@@ -64,7 +64,8 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 public class LoanLiquidationService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
-    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+//    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final SystemsAuditUtil systemsAuditUtil;
