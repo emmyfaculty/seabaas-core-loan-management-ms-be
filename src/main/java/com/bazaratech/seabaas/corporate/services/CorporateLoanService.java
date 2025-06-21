@@ -115,7 +115,8 @@ public class CorporateLoanService {
     LoanActivityModel loanActivityModel = new LoanActivityModel();
 
     Map<String, String> loanMap = new HashMap<>();
-    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+//    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private static final String CUSTOMER_CATEGORY = "Corporate";
     private final InvestmentCashLockClient investmentCashLockClient;

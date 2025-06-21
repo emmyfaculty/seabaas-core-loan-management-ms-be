@@ -100,7 +100,8 @@ public class LoanDisbursementService {
     private final ChargesAndTaxesRepository chargesAndTaxesRepository;
     private final EquityContributionRepository equityContributionRepository;
     private final JournalTransactionReversalClient journalTransactionReversalClient;
-    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+//    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final EmailNotificationService emailNotificationService;
     private final InAppNotificationService inAppNotificationService;

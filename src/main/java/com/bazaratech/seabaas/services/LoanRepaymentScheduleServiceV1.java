@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_MONTH;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_WEEK;
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 
@@ -254,14 +255,6 @@ public class LoanRepaymentScheduleServiceV1 {
         // Get product details
         ProductResponseDto product = getProduct(loanDetails);
         int gracePeriod = getGracePeriodInDays(product);
-        LocalDate firstRepaymentDate = null;
-
-        //this handle repayment start date
-//        LocalDate firstRepaymentDate = null;
-//        if (loanDetails.getRepaymentStartDate() != null) {
-//            firstRepaymentDate = LocalDate.from(loanDetails.getRepaymentStartDate().toLocalDateTime());
-//        }
-
         Map<String, Object> computeDays = getComputeDays(product);
         int daysInYear  = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
@@ -290,21 +283,6 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getCustomTenorDuration());
 
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
-
-//        if (hasMoratorium && !moratoriumIncluded) {
-//            LocalDate moratoriumEndDate = startDate.plusDays(moratoriumDays);
-//            LoanRepaymentScheduleDto moratoriumDto = createScheduleDto(loanDetails, moratoriumEndDate, gracePeriod);
-//            BigDecimal moratoriumInterest = loanPrincipal.multiply(dailyRate)
-//                    .multiply(BigDecimal.valueOf(moratoriumDays))
-//                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-//            moratoriumDto.setPrincipal(BigDecimal.ZERO);
-//            moratoriumDto.setInterest(BigDecimal.ZERO);
-//            moratoriumDto.setTotalAmount(BigDecimal.ZERO);
-//            moratoriumDto.setOutstandingInterestBalance(loanPrincipal);
-//            schedule.add(moratoriumDto);
-//            startDate = moratoriumEndDate;
-//        }
-
 
         if (hasMoratorium && !moratoriumIncluded) {
             String moratoriumUnit = loanDetails.getMoratoriumPeriod().toUpperCase();
@@ -354,7 +332,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate dueDate;
             if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
                 // For Actual/360 monthly: Add interval months then adjust to fixed day
-                dueDate = currentDate.plusMonths(interval);
+                dueDate = currentDate.plusDays(interval);
                 dueDate = adjustToSameDay(dueDate, fixedDueDay);
             } else {
                 // For Actual/365 and other frequencies: Use exact calendar calculation
@@ -368,29 +346,14 @@ public class LoanRepaymentScheduleServiceV1 {
                 );
             }
             dueDates.add(dueDate);
-
-            long daysBetween = ChronoUnit.DAYS.between(currentDate, dueDate);
+            long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
+            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+                daysBetween  = DAYS_IN_MONTH;
+            }
             periodDays.add(daysBetween);
             effectiveDays.add(daysBetween);
             currentDate = dueDate;
         }
-
-//        long remainingMoratoriumDays = hasMoratorium && moratoriumIncluded ? moratoriumDays : 0;
-//        int skippedPeriods = 0;
-//        List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
-//        if (remainingMoratoriumDays > 0) {
-//            for (int i = 0; i < totalPeriods && remainingMoratoriumDays > 0; i++) {
-//                if (remainingMoratoriumDays >= periodDays.get(i)) {
-//                    skipPeriod.set(i, true);
-//                    skippedPeriods++;
-//                    remainingMoratoriumDays -= periodDays.get(i);
-//                    effectiveDays.set(i, 0L);
-//                } else {
-//                    effectiveDays.set(i, periodDays.get(i) - remainingMoratoriumDays);
-//                    remainingMoratoriumDays = 0;
-//                }
-//            }
-//        }
 
         List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
 
@@ -505,14 +468,50 @@ public class LoanRepaymentScheduleServiceV1 {
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate currentDate = startDate;
 
+
+
+        int fixedDueDay = startDate.getDayOfMonth();
+
         for (int i = 0; i < totalPeriods; i++) {
-            LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name(), isActual360);
+            LocalDate dueDate;
+            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+                // For Actual/360 monthly: Add interval months then adjust to fixed day
+                dueDate = currentDate.plusDays(interval);
+                dueDate = adjustToSameDay(dueDate, fixedDueDay);
+            } else {
+                // For Actual/365 and other frequencies: Use exact calendar calculation
+                dueDate = calculateDueDate(
+                        currentDate,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,  // Installment increment
+                        interval,
+                        loanDetails.getTenorPeriod().name(),
+                        isActual360
+                );
+            }
             dueDates.add(dueDate);
-            long days = ChronoUnit.DAYS.between(currentDate, dueDate);
-            periodDays.add(days);
-            effectiveDays.add(days);
+            long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
+            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+                daysBetween  = DAYS_IN_MONTH;
+            }
+            periodDays.add(daysBetween);
+            effectiveDays.add(daysBetween);
             currentDate = dueDate;
         }
+
+//        for (int i = 0; i < totalPeriods; i++) {
+//            LocalDate dueDate = calculateDueDate(currentDate, loanDetails.getRepaymentFrequency().name(), 1, interval, loanDetails.getTenorPeriod().name(), isActual360);
+//            dueDates.add(dueDate);
+//            long days = ChronoUnit.DAYS.between(currentDate, dueDate);
+//            periodDays.add(days);
+//            effectiveDays.add(days);
+//            currentDate = dueDate;
+//
+//            long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
+//            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+//                daysBetween  = DAYS_IN_MONTH;
+//            }
+//        }
 
         long moratoriumDays = 0;
         boolean hasMoratorium = Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq()) &&
