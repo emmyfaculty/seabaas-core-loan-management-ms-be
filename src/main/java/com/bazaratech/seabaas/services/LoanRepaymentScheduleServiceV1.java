@@ -244,6 +244,18 @@ public class LoanRepaymentScheduleServiceV1 {
             return schedule;
         }
 
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                "", "", LocalDateTime.now(),
+                "Generate repayment schedule", "", "", "",
+                loanDetails.getLoanAccount(), loanDetails.getPrincipal().toString(),
+                loanDetails.getProductName(), loanDetails.getCustomerNumber(), loanDetails.getAcctNo(),
+                httpServletRequest);
+
+        if (!isLoanRequest) {
+            updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
+                    startDate, moveAccrualsToNewSchedule);
+        }
+
         return schedule;
 
     }
@@ -332,7 +344,15 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate dueDate;
             if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
                 // For Actual/360 monthly: Add interval months then adjust to fixed day
-                dueDate = currentDate.plusDays(interval);
+//                dueDate = currentDate.plusDays(interval);
+                dueDate = calculateDueDate(
+                        currentDate,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,  // Installment increment
+                        interval,
+                        loanDetails.getTenorPeriod().name(),
+                        isActual360
+                );
                 dueDate = adjustToSameDay(dueDate, fixedDueDay);
             } else {
                 // For Actual/365 and other frequencies: Use exact calendar calculation
@@ -475,8 +495,14 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < totalPeriods; i++) {
             LocalDate dueDate;
             if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-                // For Actual/360 monthly: Add interval months then adjust to fixed day
-                dueDate = currentDate.plusDays(interval);
+                dueDate = calculateDueDate(
+                        currentDate,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,  // Installment increment
+                        interval,
+                        loanDetails.getTenorPeriod().name(),
+                        isActual360
+                );
                 dueDate = adjustToSameDay(dueDate, fixedDueDay);
             } else {
                 // For Actual/365 and other frequencies: Use exact calendar calculation
