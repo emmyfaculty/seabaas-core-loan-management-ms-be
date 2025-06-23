@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -2134,5 +2135,101 @@ public class CommonUtil {
         }
         log.info("Retrieved replicated account number: {}", account);
         return  account;
+    }
+
+    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
+        log.info("Account number: {} | Branch code: {}", accountNo, branchCode);
+        Optional<String> account = null;
+        try {
+            account = accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
+        } catch (Exception e) {
+            log.error("Error fetching replicated account number", e);
+        }
+        log.info("Retrieved replicated account number: {}", account);
+        return  account;
+    }
+
+    public static Map<String, Object> getComputeDays(ProductResponseDto product) {
+        PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
+        String raw = cfg.getIntComputeDays();
+        if (raw == null || raw.isBlank()) {
+            throw new BadRequestException(String.format(
+                    "Invalid pricing configuration '%s' for product %s",
+                    raw, product.getResponseData().getId()
+            ));
+        }
+
+        // first, determine days-per-year
+        final int yearDays;
+        String computeType = DayCountConvention.ACTUAL_365.name();
+        switch (raw) {
+            case "Actual/360":
+                yearDays = 360;
+                computeType =  DayCountConvention.ACTUAL_360.name();
+                break;
+            case "Actual/365":
+                yearDays = 365;
+                break;
+            case "Actual/Actual":
+            case "30E/360":
+                yearDays = Year.now().length();
+                break;
+            default:
+                String[] parts = raw.split("/");
+                if (parts.length == 2) {
+                    try {
+                        yearDays = Integer.parseInt(parts[1]);
+                    } catch (NumberFormatException e) {
+                        log.error("Error parsing '{}' for product {}", raw, product.getResponseData().getId());
+                        throw new BadRequestException(String.format(
+                                "Invalid pricing configuration '%s' for product %s",
+                                raw, product.getResponseData().getId()
+                        ));
+                    }
+                } else {
+                    throw new BadRequestException(String.format(
+                            "Invalid pricing configuration '%s' for product %s",
+                            raw, product.getResponseData().getId()
+                    ));
+                }
+        }
+
+        // then compute days-per-month (integer division)
+
+
+        return Map.of(
+                "year",  yearDays,
+                "computeType", computeType
+        );
+    }
+
+
+    public static BigDecimal convertToWeeks(BigDecimal value, LoanTenorPeriod duration, boolean isActual360) {
+        BigDecimal totalDays;
+
+        switch (duration) {
+            case HOURS:
+                totalDays = value.divide(BigDecimal.valueOf(HOURS_IN_DAY), 2, RoundingMode.HALF_UP);
+                break;
+            case DAYS:
+                totalDays = value;
+                break;
+            case WEEKS:
+                return value;
+            case MONTHS:
+                totalDays = value.multiply(isActual360 ? BigDecimal.valueOf(DAYS_IN_MONTH) : getActualMonthAverageDays());
+                break;
+            case YEARS:
+                totalDays = value.multiply(isActual360 ? BigDecimal.valueOf(360) : BigDecimal.valueOf(DAYS_IN_YEAR));
+                break;
+            default:
+                throw new BadRequestException("Invalid duration: " + duration);
+        }
+
+        return totalDays.divide(BigDecimal.valueOf(DAYS_IN_WEEK), 2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal getActualMonthAverageDays() {
+        return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
     }
 }
