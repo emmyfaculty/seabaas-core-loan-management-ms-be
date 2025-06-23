@@ -736,7 +736,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 case NO_REPAYMENT -> {
                     if (i < lastIdx) {
-                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+                        dto.setOpeningPrincialBalance(outstandingPrincipal);
                         dto.setPrincipal(BigDecimal.ZERO);
                         dto.setInterest(BigDecimal.ZERO);
                         dto.setTotalAmount(BigDecimal.ZERO);
@@ -754,6 +754,7 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             dto.setTotalOutstandingBalance(roundBigDecimalAmount(outstandingPrincipal));
+            dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
             schedule.add(dto);
             currentStartDate = dueDate;
         }
