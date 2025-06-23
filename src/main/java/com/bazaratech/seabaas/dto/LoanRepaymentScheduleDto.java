@@ -37,12 +37,12 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private LocalDate dueDate;
     private LocalDate scheduleStartDate;
     private String currency;
-    private BigDecimal outstandingPrincipalBalance;
+    private BigDecimal outstandingPrincialBalance;
     private BigDecimal outstandingInterestBalance;
     private BigDecimal outstandingFeesBalance;
     private BigDecimal outstandingPenaltyBalance;
     private BigDecimal totalOutstandingBalance;
-    private BigDecimal openingPrincipalBalance;
+    private BigDecimal openingPrincialBalance;
     private LocalDate gracePeriod;
     private LocalDate dateFullyPaid;
 
