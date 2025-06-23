@@ -115,7 +115,7 @@ public class CorporateLoanService {
     LoanActivityModel loanActivityModel = new LoanActivityModel();
 
     Map<String, String> loanMap = new HashMap<>();
-    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private static final String CUSTOMER_CATEGORY = "Corporate";
     private final InvestmentCashLockClient investmentCashLockClient;
@@ -198,7 +198,7 @@ public class CorporateLoanService {
             //check if the loan amount is within the product minimum and maximum loan principal
             if (isPrincipalAmountWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
                 //check if the loan tenor is within the product minimum and maximum loan tenor
-                if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product.getResponseData())) {
+                if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product)) {
                     LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
                     loanRequestModel.setTranches(null);
                     loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
@@ -811,7 +811,7 @@ public class CorporateLoanService {
             }
 
             if (updatedLoan.getPrincipal() != null && isPrincipalAmountWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
-                if (isLoanTenorWithinProductMinAndMax(updatedLoan, product.getResponseData())) {
+                if (isLoanTenorWithinProductMinAndMax(updatedLoan, product)) {
                     boolean disbursementStatus = disbursementMethodService.isDisbursementDateRequired(updatedLoan.getDisburseMethod());
 
                     if ((updatedLoan.getDisburseDate() == null || request.getLoan().getDisburseDate().toString().isEmpty()) && disbursementStatus) {
@@ -1673,31 +1673,6 @@ public class CorporateLoanService {
         loanActivityRepository.save(loanActivityModel);
     }
 
-    public BigDecimal convertToWeeks(BigDecimal value, LoanTenorPeriod duration) {
-        Duration durationObj;
-        switch (duration) {
-            case HOURS:
-                durationObj = Duration.ofHours(value.longValue());
-                break;
-            case DAYS:
-                durationObj = Duration.ofDays(value.longValue());
-                break;
-            case WEEKS:
-                return BigDecimal.valueOf(value.longValue());
-            case MONTHS:
-                durationObj = Duration.ofDays(value.longValue() * 30);
-                break;
-            case YEARS:
-                durationObj = Duration.ofDays(value.longValue() * 365);
-                break;
-            default:
-                throw new BadRequestException("Invalid duration: " + duration);
-        }
-
-        return BigDecimal.valueOf(durationObj.toDays())
-                .divide(BigDecimal.valueOf(7), 2, RoundingMode.HALF_UP);
-    }
-
     private Timestamp getCurrentTimestamp() {
         LocalDateTime localDateTime = LocalDateTime.now();
 
@@ -1708,8 +1683,17 @@ public class CorporateLoanService {
         return value.compareTo(minValue) >= 0 && value.compareTo(maxValue) <= 0;
     }
 
-    private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductResponseDto.ProductDataDto product) {
-        return isBetween(convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()), loan.getTenorPeriod()), convertToWeeks(BigDecimal.valueOf(product.getMinLoanTenure()), product.getMinLoanTenurePeriod()), convertToWeeks(BigDecimal.valueOf(product.getMaxLoanTenure()), product.getMaxLoanTenurePeriod()));
+    private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductResponseDto product) {
+
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        int daysInYear  = (int) computeDays.get("year");
+        String interestComputeType = (String) computeDays.get("computeType");
+        boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
+
+        return isBetween(
+                convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()), loan.getTenorPeriod(), isActual360),
+                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()), product.getResponseData().getMinLoanTenurePeriod(), isActual360),
+                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()), product.getResponseData().getMaxLoanTenurePeriod(), isActual360));
     }
 
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {
