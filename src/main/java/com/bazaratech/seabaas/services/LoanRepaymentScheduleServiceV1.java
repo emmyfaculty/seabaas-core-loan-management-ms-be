@@ -7,16 +7,13 @@ import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
 import com.bazaratech.seabaas.dto.LoanTermsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DayCountConvention;
 import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
 import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.MoratoriumTypeEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
@@ -43,7 +40,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,10 +48,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_MONTH;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_WEEK;
-import static com.bazaratech.seabaas.util.CommonUtil.convertLoanTenorToRepaymentFrequencyPeriod;
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
 
 
@@ -460,11 +456,11 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setInterest(interestForPeriod);
                 dto.setTotalAmount(principalForPeriod.add(interestForPeriod));
 
-                dto.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
             }
-            dto.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+            dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
             dto.setScheduleStartDate(startDate);
             if(i > 0) {
                 dto.setScheduleStartDate(dto.getDueDate());
@@ -614,7 +610,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setPrincipal(principalPerPeriod.setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN));
                 dto.setInterest(interestForPeriod);
                 dto.setTotalAmount(dto.getPrincipal().add(dto.getInterest()));
-                dto.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
             }
 
@@ -733,7 +729,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setInterest(periodInterest);
                     dto.setPrincipal(principal);
                     dto.setTotalAmount(total);
-                    dto.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
                     if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
                 }
@@ -838,9 +834,9 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
             loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
             loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
-            loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincipalBalance());
+            loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincialBalance());
             loanRepaymentScheduleModel
-                    .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincipalBalance());
+                    .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
@@ -907,9 +903,14 @@ public class LoanRepaymentScheduleServiceV1 {
                         .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(oldLoanRequest.getLoanId(),
                                 LoanRepaymentStatus.NOT_DUE);
 
-                return List.of(loanRepaymentScheduleModels.stream()
-                        .map(model -> modelMapper.map(model, LoanRepaymentScheduleDto.class))
-                        .toArray(LoanRepaymentScheduleDto[]::new));
+                return loanRepaymentScheduleModels.stream()
+                        .map(model -> {
+                            LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
+                            dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+                            dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+                            return dto;
+                        })
+                        .toList();
 
             }
 

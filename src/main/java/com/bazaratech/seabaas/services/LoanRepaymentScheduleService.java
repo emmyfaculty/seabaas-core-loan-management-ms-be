@@ -716,7 +716,7 @@ public class LoanRepaymentScheduleService {
 
                 // set opening principal balance before repayment.
                 nextLoanSchedule
-                        .setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getPeriodRate())) {
                     installmentPrincipal = periodicRepaymentAmount;
@@ -775,7 +775,7 @@ public class LoanRepaymentScheduleService {
                 }
 
                 // set balance principal after repayment.
-                nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 log.info("periodicRepaymentAmount: {}", thisRepaymentAmount);
                 log.info("installmentInterest: {}", installmentInterest);
@@ -966,22 +966,22 @@ public class LoanRepaymentScheduleService {
 
                         // set opening principal balance before repayment.
                         nextLoanSchedule
-                                .setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                                .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                         // outstandingPrincipal = outstandingPrincipal - outstandingPrincipal will
                         // remain the same
                         // set balance principal after repayment.
-                        nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     } else {
                         nextLoanSchedule.setPrincipal(installmentPrincipal);
                         nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                         nextLoanSchedule
                                 .setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
                         nextLoanSchedule
-                                .setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                                .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                         outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
-                        nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     }
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
 
@@ -993,11 +993,11 @@ public class LoanRepaymentScheduleService {
 
                         // set opening principal balance before repayment.
                         nextLoanSchedule
-                                .setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                                .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                         outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                         // set balance principal after repayment.
-                        nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     } else {
 
                         nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
@@ -1007,11 +1007,11 @@ public class LoanRepaymentScheduleService {
 
                         // set opening principal balance before repayment.
                         nextLoanSchedule
-                                .setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                                .setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                         outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                         // set balance principal after repayment.
-                        nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     }
 
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
@@ -1033,15 +1033,15 @@ public class LoanRepaymentScheduleService {
                             nextLoanSchedule.setPrincipal(installmentPrincipalMor);
                             nextLoanSchedule.setInterest(interest);
                             nextLoanSchedule.setTotalAmount(installmentPrincipalMor.add(interest));
-                            nextLoanSchedule.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                            nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                             outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipalMor);
-                            nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                            nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         } else {
                             nextLoanSchedule.setPrincipal(BigDecimal.ZERO);
                             nextLoanSchedule.setInterest(BigDecimal.ZERO);
                             nextLoanSchedule.setTotalAmount(BigDecimal.ZERO);
-                            nextLoanSchedule.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
-                            nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                            nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                            nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         }
                         // set opening principal balance before repayment.
 
@@ -1051,21 +1051,21 @@ public class LoanRepaymentScheduleService {
                         nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
 
                         // set opening principal balance before repayment.
-                        nextLoanSchedule.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                         // set balance principal after repayment.
-                        nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     }
 
                 } else {
                     nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
                     nextLoanSchedule.setInterest(installmentInterest);
                     nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
-                    nextLoanSchedule.setOpeningPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                    nextLoanSchedule.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                     outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                     // set balance principal after repayment.
-                    nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                    nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
 
                 nextLoanSchedule.setDueDate(dueDate);
@@ -1198,8 +1198,8 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setScheduleStartDate(scheduleStartDate);
                 nextLoanSchedule
-                        .setOpeningPrincipalBalance(roundBigDecimalAmount(princpalPerSchedule));
-                nextLoanSchedule.setOutstandingPrincipalBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        .setOpeningPrincialBalance(roundBigDecimalAmount(princpalPerSchedule));
+                nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 nextLoanSchedule.setDueDate(dueDate);
                 assert dueDate != null;
@@ -1634,9 +1634,9 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setTenantId(loanRepaymentScheduleModel.getTenantId());
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
             loanRepaymentScheduleDto.setDateFullyPaid(loanRepaymentScheduleDto.getDateFullyPaid());
-            loanRepaymentScheduleDto.setOpeningPrincipalBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
+            loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
             loanRepaymentScheduleDto
-                    .setOutstandingPrincipalBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
+                    .setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
             BigDecimal outStandingFeesBalance = loanRepaymentScheduleModel.getFees() == null ? BigDecimal.ZERO
                     : loanRepaymentScheduleModel.getFees()
                     .subtract(loanRepaymentScheduleModel.getFeesPaid() == null ? BigDecimal.ZERO
@@ -1748,9 +1748,9 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
             loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
             loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
-            loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincipalBalance());
+            loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincialBalance());
             loanRepaymentScheduleModel
-                    .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincipalBalance());
+                    .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
