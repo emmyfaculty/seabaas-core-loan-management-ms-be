@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.dto.response.ChargeAndTaxResponse;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -67,5 +68,8 @@ public class ProductResponseDto {
         private ProductEligibilityCriteriaDto productEligibilityCriteria;
         @JsonProperty("chargeAndTaxResponse")
         private ChargeAndTaxResponse chargeAndTaxResponse;
+
+        @JsonProperty("pricingConfiguration")
+        private PricingConfiguration pricingConfiguration;
     }
 }

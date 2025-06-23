@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.bazaratech.seabaas.dto.LoanInterestRateDto;
 import com.bazaratech.seabaas.dto.request.RequestReviewDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
+import com.bazaratech.seabaas.services.LoanRepaymentScheduleServiceV1;
 import com.bazaratech.seabaas.util.ExcelProcessingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
@@ -51,6 +52,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class LoanScheduleController {
 
     private final LoanRepaymentScheduleService loanRepaymentScheduleService;
+    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
     String token = "Token";
@@ -63,8 +65,9 @@ public class LoanScheduleController {
 
     @Autowired
     public LoanScheduleController(
-                                  LoanRepaymentScheduleService loanRepaymentScheduleService,
-                                 RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+            LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1,
+            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+        this.loanRepaymentScheduleServiceV1 = loanRepaymentScheduleServiceV1;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
@@ -102,7 +105,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
 
         return ResponseEntity.ok(response);
     }
@@ -134,7 +137,36 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, true, false, false, false));
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(request, true, false, false, false));
+
+        return ResponseEntity.ok(response);
+    }
+
+
+    /**
+     * Defines an endpoint to retrieve the repayment schedule list for a loan with the specified loan ID.
+     *
+     * This endpoint allows the client to retrieve the list of repayment schedules for a specific loan, identified by its
+     * unique loan ID.
+     *
+     * @param loanId The unique identifier of the loan for which the repayment schedule list is to be retrieved.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
+     **/
+    @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "get-schedule/v0/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
+                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+        
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
 
         return ResponseEntity.ok(response);
     }
@@ -157,9 +189,9 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleListV1(@PathVariable("loanId") UUID loanId,
                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
-        
+
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");

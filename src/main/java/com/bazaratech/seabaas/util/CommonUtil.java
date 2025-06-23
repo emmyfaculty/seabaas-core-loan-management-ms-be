@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
@@ -2137,17 +2138,6 @@ public class CommonUtil {
         return  account;
     }
 
-    public Optional<String> getAccountNumberFromAccountTable(String accountNo, String branchCode){
-        log.info("Account number: {} | Branch code: {}", accountNo, branchCode);
-        Optional<String> account = null;
-        try {
-            account = accountsRepository.findAccountNumberByReplicatedFromAndBranchCode(accountNo, branchCode);
-        } catch (Exception e) {
-            log.error("Error fetching replicated account number", e);
-        }
-        log.info("Retrieved replicated account number: {}", account);
-        return  account;
-    }
 
     public static Map<String, Object> getComputeDays(ProductResponseDto product) {
         PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
