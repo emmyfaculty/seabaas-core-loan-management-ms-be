@@ -267,7 +267,7 @@ public class LoanRepaymentScheduleServiceV1 {
         // Get product details
         ProductResponseDto product = getProduct(loanDetails);
         int gracePeriod = getGracePeriodInDays(product);
-        Map<String, Object> computeDays = getComputeDays(product);
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
         int daysInYear  = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
@@ -458,7 +458,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
 
         ProductResponseDto product = getProduct(loanDetails);
-        Map<String,Object> computeDays = getComputeDays(product);
+        Map<String,Object> computeDays = CommonUtil.getComputeDays(product);
         int gracePeriod = getGracePeriodInDays(product);
         int daysInYear  = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
@@ -618,7 +618,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         ProductResponseDto product = getProduct(loanDetails);
         int gracePeriod = getGracePeriodInDays(product);
-        Map<String,Object> computeDays = getComputeDays(product);
+        Map<String,Object> computeDays = CommonUtil.getComputeDays(product);
         int daysInYear  = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
@@ -799,61 +799,6 @@ public class LoanRepaymentScheduleServiceV1 {
                         "Invalid moratorium unit: " + moratoriumUnit
                 );
         }
-    }
-
-
-    private Map<String, Object> getComputeDays(ProductResponseDto product) {
-        PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
-        String raw = cfg.getIntComputeDays();
-        if (raw == null || raw.isBlank()) {
-            throw new BadRequestException(String.format(
-                    "Invalid pricing configuration '%s' for product %s",
-                    raw, product.getResponseData().getId()
-            ));
-        }
-
-        // first, determine days-per-year
-        final int yearDays;
-        String computeType = DayCountConvention.ACTUAL_365.name();
-        switch (raw) {
-            case "Actual/360":
-                yearDays = 360;
-                computeType =  DayCountConvention.ACTUAL_360.name();
-                break;
-            case "Actual/365":
-                yearDays = 365;
-                break;
-            case "Actual/Actual":
-            case "30E/360":
-                yearDays = Year.now().length();
-                break;
-            default:
-                String[] parts = raw.split("/");
-                if (parts.length == 2) {
-                    try {
-                        yearDays = Integer.parseInt(parts[1]);
-                    } catch (NumberFormatException e) {
-                        log.error("Error parsing '{}' for product {}", raw, product.getResponseData().getId());
-                        throw new BadRequestException(String.format(
-                                "Invalid pricing configuration '%s' for product %s",
-                                raw, product.getResponseData().getId()
-                        ));
-                    }
-                } else {
-                    throw new BadRequestException(String.format(
-                            "Invalid pricing configuration '%s' for product %s",
-                            raw, product.getResponseData().getId()
-                    ));
-                }
-        }
-
-        // then compute days-per-month (integer division)
-
-
-        return Map.of(
-                "year",  yearDays,
-                "computeType", computeType
-        );
     }
 
 
