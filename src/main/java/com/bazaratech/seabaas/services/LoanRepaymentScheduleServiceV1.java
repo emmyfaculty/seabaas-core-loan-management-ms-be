@@ -673,7 +673,7 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             dueDates.add(periodEnd);
-            long daysBetween =  ChronoUnit.DAYS.between(periodStart, periodStart);
+            long daysBetween =  ChronoUnit.DAYS.between(periodStart, periodEnd);
             if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
                 daysBetween  = DAYS_IN_MONTH;
             }
@@ -711,7 +711,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             dto.setScheduleStartDate(currentStartDate);
-
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
                     BigDecimal principal = principalPerPeriod;
@@ -720,6 +719,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setPrincipal(principal);
                     dto.setInterest(interest);
                     dto.setTotalAmount(total);
+                    dto.setOpeningPrincialBalance(outstandingPrincipal);
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                 }
 
@@ -736,6 +736,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 case NO_REPAYMENT -> {
                     if (i < lastIdx) {
+                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
                         dto.setPrincipal(BigDecimal.ZERO);
                         dto.setInterest(BigDecimal.ZERO);
                         dto.setTotalAmount(BigDecimal.ZERO);
@@ -743,6 +744,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setPrincipal(loanPrincipal);
                         dto.setInterest(totalInterest);
                         dto.setTotalAmount(loanPrincipal.add(totalInterest));
+                        dto.setOpeningPrincialBalance(outstandingPrincipal);
                         outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
                         if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
                     }
