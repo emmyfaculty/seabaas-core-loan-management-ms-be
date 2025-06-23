@@ -721,6 +721,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setTotalAmount(total);
                     dto.setOpeningPrincialBalance(outstandingPrincipal);
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+
                 }
 
                 case INTEREST_REPAYMENT -> {
@@ -730,13 +732,16 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setPrincipal(principal);
                     dto.setTotalAmount(total);
                     dto.setOpeningPrincialBalance(principal);
-                    outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
+                    outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+
                 }
 
                 case NO_REPAYMENT -> {
                     if (i < lastIdx) {
-                        dto.setOpeningPrincialBalance(outstandingPrincipal);
+                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                         dto.setPrincipal(BigDecimal.ZERO);
                         dto.setInterest(BigDecimal.ZERO);
                         dto.setTotalAmount(BigDecimal.ZERO);
@@ -744,15 +749,16 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setPrincipal(loanPrincipal);
                         dto.setInterest(totalInterest);
                         dto.setTotalAmount(loanPrincipal.add(totalInterest));
+                        dto.setOpeningPrincialBalance(outstandingPrincipal);
                         outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
                         if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
+                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     }
                 }
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
             }
 
-            dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
             schedule.add(dto);
             currentStartDate = dueDate;
         }
