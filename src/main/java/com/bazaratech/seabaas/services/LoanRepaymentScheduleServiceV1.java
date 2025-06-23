@@ -729,7 +729,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setInterest(periodInterest);
                     dto.setPrincipal(principal);
                     dto.setTotalAmount(total);
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                    dto.setOpeningPrincialBalance(principal);
                     outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
                     if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
                 }
@@ -744,7 +744,6 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setPrincipal(loanPrincipal);
                         dto.setInterest(totalInterest);
                         dto.setTotalAmount(loanPrincipal.add(totalInterest));
-                        dto.setOpeningPrincialBalance(outstandingPrincipal);
                         outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
                         if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
                     }
