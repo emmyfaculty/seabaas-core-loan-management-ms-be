@@ -64,7 +64,7 @@ public class EmailNotificationService {
     private final EmailNotificationSender emailNotificationSender;
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
-    private final LoanRepaymentScheduleService repaymentScheduleService;
+    private final LoanRepaymentScheduleServiceV1 repaymentScheduleService;
     private final InAppNotificationService inAppNotificationService;
     private final LoanRepository loanRepository;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
@@ -96,7 +96,7 @@ public class EmailNotificationService {
     public EmailNotificationService(final ObjectMapper objectMapper, final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                     final EmailNotificationSender emailNotificationSender,
                                     final InAppNotificationService inAppNotificationService,
-                                    final LoanRepaymentScheduleService repaymentScheduleService,
+                                    final LoanRepaymentScheduleServiceV1 repaymentScheduleService,
                                     final LoanRepository loanRepository,
                                     final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService,
                                     final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator,
@@ -500,7 +500,7 @@ public class EmailNotificationService {
                     log.info("EmailNotificationService | sendEmailNotificationOnLoanRejectionAction | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
                             "Skipping the sending of email notification", loanRequest.getCustomerName(), loanRequest.getAcctNo(), loanRequest.getRequestId());
                 } else {
-                    LoanRepaymentScheduleDto[] repaymentSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
+                    List<LoanRepaymentScheduleDto> repaymentSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(loanRequest.getRequestId(),
                             true, false, false, false);
                     BigDecimal fullTermInterest = BigDecimal.ZERO;
                     for (LoanRepaymentScheduleDto schedule : repaymentSchedule) {
