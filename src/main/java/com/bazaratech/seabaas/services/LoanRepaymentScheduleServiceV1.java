@@ -751,7 +751,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
             }
 
-            dto.setOutstandingInterestBalance(roundBigDecimalAmount(outstandingPrincipal));
+            dto.setTotalOutstandingBalance(roundBigDecimalAmount(outstandingPrincipal));
             schedule.add(dto);
             currentStartDate = dueDate;
         }
