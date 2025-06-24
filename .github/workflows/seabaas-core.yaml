@@ -63,7 +63,6 @@ jobs:
           docker build -f Dockerfile -t "$IMAGE_URI" .
           
           docker push "$IMAGE_URI"
-          docker push "$VARIANT_IMAGE_URI"
 
     - name: Checkout GitOps Repository
       uses: actions/checkout@v3
