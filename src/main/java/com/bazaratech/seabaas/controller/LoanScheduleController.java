@@ -143,6 +143,8 @@ public class LoanScheduleController {
      *         represents the repayment schedule, which may include installment amounts, due dates, interest rates,
      *         and other relevant loan repayment details.
      **/
+
+
     @Operation(summary = "Generate repayment schedule using loan terms", description = "Generate repayment schedule by passing loan terms")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -155,10 +157,11 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(request, true, false, false, false));
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(request, true, false, false, false));
 
         return ResponseEntity.ok(response);
     }
+
 
 
     /**
@@ -180,7 +183,7 @@ public class LoanScheduleController {
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
-        
+
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
