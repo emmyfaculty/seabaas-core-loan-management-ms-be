@@ -94,9 +94,26 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
 
-    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "generate-schedule/V0/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentSchedule(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
                                                                          @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+
+
+        if (isRequest.equals("TRUE"))
+            isRequest = true;
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
+
+        return ResponseEntity.ok(response);
+    }
+
+
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleV1(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
+                                                                           @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
 
         if (isRequest.equals("TRUE"))
@@ -109,6 +126,9 @@ public class LoanScheduleController {
 
         return ResponseEntity.ok(response);
     }
+
+
+
 
 
     /**
@@ -159,37 +179,8 @@ public class LoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @GetMapping(value = "get-schedule/v0/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
-                                                                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleService.getLoanRepaymentScheduleList(loanId));
-
-        return ResponseEntity.ok(response);
-    }
-
-
-    /**
-     * Defines an endpoint to retrieve the repayment schedule list for a loan with the specified loan ID.
-     *
-     * This endpoint allows the client to retrieve the list of repayment schedules for a specific loan, identified by its
-     * unique loan ID.
-     *
-     * @param loanId The unique identifier of the loan for which the repayment schedule list is to be retrieved.
-     *
-     * @return A {@link ResponseEntity} containing a {@link Map<String, Object>} as the response body.
-     **/
-    @Operation(summary = "Get repayment schedule list", description = "Retrieve the repayment schedule list for the loan with the specified ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
     @GetMapping(value = "get-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getRepaymentScheduleListV1(@PathVariable("loanId") UUID loanId,
+    public ResponseEntity<Map<String, Object>> getRepaymentScheduleList(@PathVariable("loanId") UUID loanId,
                                                                         @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         Map<String, Object> response = new HashMap<>();
