@@ -3,19 +3,21 @@ package com.bazaratech.seabaas.services;
 import com.bazaratech.seabaas.client.audit.AuditLogPublisherService;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.client.user.UserProfileDto;
+import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
 import com.bazaratech.seabaas.dto.LoanRepaymentScheduleDto;
+import com.bazaratech.seabaas.dto.LoanTermsDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.request.PricingConfiguration;
+import com.bazaratech.seabaas.dto.request.RepaymentScheduleRequestDto;
 import com.bazaratech.seabaas.enums.BulletType;
 import com.bazaratech.seabaas.enums.DayCountConvention;
 import com.bazaratech.seabaas.enums.InterestValueEffectiveDateEnum;
 import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
 import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
 import com.bazaratech.seabaas.enums.MoratoriumTypeEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
+import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
 import com.bazaratech.seabaas.model.lms.LoanRepaymentScheduleModel;
 import com.bazaratech.seabaas.model.lms.LoanRequestModel;
@@ -29,6 +31,7 @@ import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SpringContext;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -37,7 +40,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_MONTH;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_WEEK;
@@ -61,6 +64,11 @@ public class LoanRepaymentScheduleServiceV1 {
     private final AuditLogPublisherService auditLogPublisherService;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanTranchRepository loanTranchRepository;
+    private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+    private final CommonUtil commonUtil;
+    private final ModelMapper modelMapper;
+
+
     Map<String, String> changedFields = new HashMap<>();
     @Autowired
     private LoggerUtil log;
@@ -70,7 +78,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                           RetrieveProductCreditFactoryDetails productDetails,
                                           LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
                                           AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
-                                          LoanTranchRepository loanTranchRepository) {
+                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -78,6 +86,9 @@ public class LoanRepaymentScheduleServiceV1 {
         this.loanRequestRepository = loanRequestRepository;
         this.productDetails = productDetails;
         this.loanTranchRepository = loanTranchRepository;
+        this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
+        this.commonUtil = commonUtil;
+        this.modelMapper = modelMapper;
     }
 
 
@@ -210,6 +221,12 @@ public class LoanRepaymentScheduleServiceV1 {
             startDate = loanDetails.getRepaymentStartDate();
         }
 
+        ProductResponseDto product = getProduct(loanDetails);
+
+        if(isLoanModification) {
+            Map<String, Integer> tenorMap = convertToTenorMap(0l, product);
+        }
+
         if (loanDetails.isTranchedDisbursementEnabled()) {
             loanPrincipal = totalDisbursedAmount;
         }
@@ -223,11 +240,11 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
         if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal);
+            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-            schedule = processFixedReducing(loanDetails, startDate, loanPrincipal);
+            schedule = processFixedReducing(loanDetails, startDate, loanPrincipal, product);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
-            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal);
+            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product);
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                     "", "", LocalDateTime.now(),
@@ -261,11 +278,11 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-    private List<LoanRepaymentScheduleDto> processFixedPayment(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal) {
+    private List<LoanRepaymentScheduleDto> processFixedPayment(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal, ProductResponseDto product) {
 
 
         // Get product details
-        ProductResponseDto product = getProduct(loanDetails);
+
         int gracePeriod = getGracePeriodInDays(product);
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
         int daysInYear  = (int) computeDays.get("year");
@@ -454,10 +471,9 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-    private List<LoanRepaymentScheduleDto> processFixedReducing(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal) {
+    private List<LoanRepaymentScheduleDto> processFixedReducing(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal, ProductResponseDto product) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
 
-        ProductResponseDto product = getProduct(loanDetails);
         Map<String,Object> computeDays = CommonUtil.getComputeDays(product);
         int gracePeriod = getGracePeriodInDays(product);
         int daysInYear  = (int) computeDays.get("year");
@@ -610,83 +626,71 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-
-
-
-    private List<LoanRepaymentScheduleDto> processBulletRePayment(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal) {
+    private List<LoanRepaymentScheduleDto> processBulletRePayment(
+            LoanModel loanDetails,
+            LocalDate startDate,
+            BigDecimal loanPrincipal,
+            ProductResponseDto product
+    ) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
-
-        ProductResponseDto product = getProduct(loanDetails);
         int gracePeriod = getGracePeriodInDays(product);
-        Map<String,Object> computeDays = CommonUtil.getComputeDays(product);
-        int daysInYear  = (int) computeDays.get("year");
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        int daysInYear = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
 
         BigDecimal ratePerAnnum = loanDetails.getInterestRate()
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-        BigDecimal dailyRate = ratePerAnnum
-                .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-
-        int totalPeriods = calculateTotalRepaymentPeriods(
-                loanDetails.getTenorValue(),
-                loanDetails.getTenorPeriod().name(),
-                loanDetails.getRepaymentFrequency().name(),daysInYear,
-                loanDetails.getCustomTenorDuration()
-        );
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getCustomTenor()
                 : 1;
 
-        List<LocalDate> dueDates = new ArrayList<>();
-        List<Long> periodDays = new ArrayList<>();
-        List<Long> effectiveDays = new ArrayList<>();
-        List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
+        LocalDate maturityDate = switch (loanDetails.getTenorPeriod()) {
+            case HOURS -> throw new IllegalArgumentException("HOURS not supported");
+            case DAYS -> startDate.plusDays(loanDetails.getTenorValue());
+            case WEEKS -> startDate.plusWeeks(loanDetails.getTenorValue());
+            case MONTHS -> startDate.plusMonths(loanDetails.getTenorValue());
+            case YEARS -> startDate.plusYears(loanDetails.getTenorValue());
+        };
 
-        for (int i = 0; i < totalPeriods; i++) {
-            LocalDate next = calculateDueDate(
-                    startDate,
+        List<LocalDate> dueDates = new ArrayList<>();
+        List<Long> effectiveDays = new ArrayList<>();
+        LocalDate periodStart = startDate;
+
+        while (!periodStart.isAfter(maturityDate)) {
+            LocalDate periodEnd = calculateDueDate(
+                    periodStart,
                     loanDetails.getRepaymentFrequency().name(),
                     interval,
-                    "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                            ? loanDetails.getCustomTenor()
-                            : 1,
-//                    "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-//                            ? loanDetails.getCustomTenorDuration().name()
-//                            : loanDetails.getRepaymentFrequency().name()
+                    interval,
                     loanDetails.getTenorPeriod().name(),
                     isActual360
             );
-            dueDates.add(next);
 
-            long days = ChronoUnit.DAYS.between(startDate, next);
-            long computedDays = isActual360  ? 30 : days;
-            periodDays.add(computedDays);
-            effectiveDays.add(computedDays);
-
-            startDate = next;
-        }
-
-        long remainingMorDays = 0L;
-        for (int i = 0; i < totalPeriods && remainingMorDays > 0; i++) {
-            if (remainingMorDays >= periodDays.get(i)) {
-                skipPeriod.set(i, true);
-                effectiveDays.set(i, 0L);
-                remainingMorDays -= periodDays.get(i);
-            } else {
-                effectiveDays.set(i, periodDays.get(i) - remainingMorDays);
-                remainingMorDays = 0;
+            if (periodEnd.isAfter(maturityDate)) {
+                periodEnd = maturityDate;
             }
+
+            dueDates.add(periodEnd);
+            long daysBetween =  ChronoUnit.DAYS.between(periodStart, periodEnd);
+            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+                daysBetween  = DAYS_IN_MONTH;
+            }
+
+            effectiveDays.add(daysBetween);
+            periodStart = periodEnd;
+
+            if (periodEnd.equals(maturityDate)) break;
         }
 
-        long totalLoanDays = periodDays.stream().mapToLong(Long::longValue).sum();
-        BigDecimal totalInterest = loanPrincipal
-                .multiply(dailyRate)
-                .multiply(BigDecimal.valueOf(totalLoanDays))
-                .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        long totalEffectiveDays = effectiveDays.stream().mapToLong(Long::longValue).sum();
 
-        long totalEffDays = effectiveDays.stream().mapToLong(Long::longValue).sum();
+        BigDecimal totalInterest = loanPrincipal
+                .multiply(ratePerAnnum)
+                .multiply(BigDecimal.valueOf(totalEffectiveDays))
+                .divide(BigDecimal.valueOf(isActual360 ? 360 : 365), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
         int effPeriods = (int) effectiveDays.stream().filter(d -> d > 0).count();
         BigDecimal principalPerPeriod = effPeriods > 0
                 ? loanPrincipal.divide(BigDecimal.valueOf(effPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN)
@@ -694,75 +698,77 @@ public class LoanRepaymentScheduleServiceV1 {
 
         BigDecimal outstandingPrincipal = loanPrincipal;
         BulletType bulletType = loanDetails.getBulletType();
-        int lastIdx = totalPeriods - 1;
+        int lastIdx = dueDates.size() - 1;
 
-        for (int i = 0; i < totalPeriods; i++) {
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), gracePeriod);
-            if (skipPeriod.get(i)) {
-                dto.setPrincipal(BigDecimal.ZERO);
-                dto.setInterest(BigDecimal.ZERO);
-                dto.setTotalAmount(BigDecimal.ZERO);
-            } else {
-                long days = effectiveDays.get(i);
+        LocalDate currentStartDate = startDate;
+        for (int i = 0; i < dueDates.size(); i++) {
+            LocalDate dueDate = dueDates.get(i);
+            long days = effectiveDays.get(i);
+            BigDecimal periodInterest = loanPrincipal
+                    .multiply(ratePerAnnum)
+                    .multiply(BigDecimal.valueOf(days))
+                    .divide(BigDecimal.valueOf(isActual360 ? 360 : 365), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-                switch (bulletType) {
-                    case PRINCIPAL_REPAYMENT -> {
-                        if (i < lastIdx) {
-                            dto.setPrincipal(principalPerPeriod.setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN));
-                            dto.setInterest(BigDecimal.ZERO);
-                            dto.setTotalAmount(principalPerPeriod.setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN));
-                            outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
-                        } else {
-                            dto.setPrincipal(principalPerPeriod.setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN));
-                            dto.setInterest(totalInterest);
-                            dto.setTotalAmount(principalPerPeriod.add(totalInterest));
-                            outstandingPrincipal = BigDecimal.ZERO;
-                        }
-                    }
-                    case INTEREST_REPAYMENT -> {
-                        BigDecimal interestForPeriod = dailyRate
-                                .multiply(outstandingPrincipal)
-                                .multiply(BigDecimal.valueOf(days))
-                                .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-                        dto.setInterest(interestForPeriod);
+            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
+            dto.setScheduleStartDate(currentStartDate);
+            switch (bulletType) {
+                case PRINCIPAL_REPAYMENT -> {
+                    BigDecimal principal = principalPerPeriod;
+                    BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
+                    BigDecimal total = principal.add(interest);
+                    dto.setPrincipal(principal);
+                    dto.setInterest(interest);
+                    dto.setTotalAmount(total);
+                    dto.setOpeningPrincialBalance(outstandingPrincipal);
+                    outstandingPrincipal = outstandingPrincipal.subtract(principal);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
-                        if (i == lastIdx) {
-                            dto.setPrincipal(loanPrincipal);
-                            dto.setTotalAmount(loanPrincipal.add(interestForPeriod));
-                            outstandingPrincipal = BigDecimal.ZERO;
-                        } else {
-                            dto.setPrincipal(BigDecimal.ZERO);
-                            dto.setTotalAmount(interestForPeriod);
-                        }
-
-
-                    }
-
-                    case NO_REPAYMENT -> {
-                        // nothing until last period
-                        if (i < lastIdx) {
-                            dto.setPrincipal(BigDecimal.ZERO);
-                            dto.setInterest(BigDecimal.ZERO);
-                            dto.setTotalAmount(BigDecimal.ZERO);
-                        } else {
-                            dto.setPrincipal(loanPrincipal);
-                            dto.setInterest(totalInterest);
-                            dto.setTotalAmount(loanPrincipal.add(totalInterest));
-                            outstandingPrincipal = BigDecimal.ZERO;
-                        }
-                    }
-
-                    default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
                 }
+
+                case INTEREST_REPAYMENT -> {
+                    BigDecimal principal = (i == lastIdx) ? loanPrincipal : BigDecimal.ZERO;
+                    BigDecimal total = periodInterest.add(principal);
+                    dto.setInterest(periodInterest);
+                    dto.setPrincipal(principal);
+                    dto.setTotalAmount(total);
+                    dto.setOpeningPrincialBalance(principal);
+                    outstandingPrincipal = outstandingPrincipal.subtract(principal);
+                    if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+
+                }
+
+                case NO_REPAYMENT -> {
+                    if (i < lastIdx) {
+                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                        dto.setPrincipal(BigDecimal.ZERO);
+                        dto.setInterest(BigDecimal.ZERO);
+                        dto.setTotalAmount(BigDecimal.ZERO);
+                    } else {
+                        dto.setPrincipal(loanPrincipal);
+                        dto.setInterest(totalInterest);
+                        dto.setTotalAmount(loanPrincipal.add(totalInterest));
+                        dto.setOpeningPrincialBalance(outstandingPrincipal);
+                        outstandingPrincipal = outstandingPrincipal.subtract(principalPerPeriod);
+                        if (i == lastIdx) outstandingPrincipal = BigDecimal.ZERO;
+                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                    }
+                }
+
+                default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
             }
 
-            dto.setOutstandingInterestBalance(roundBigDecimalAmount(outstandingPrincipal));
-            dto.setScheduleStartDate(startDate);
             schedule.add(dto);
+            currentStartDate = dueDate;
         }
 
         return schedule;
     }
+
+
+
+
 
 
     private long getMoratoriumUnit(
@@ -800,6 +806,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 );
         }
     }
+
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
@@ -849,6 +856,101 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
+    public List<LoanRepaymentScheduleDto> generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
+                                                                        Boolean isLoanRequest,
+                                                                        Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
+
+        if (request.isTemporary()) {
+            LoanModel requestModel = new LoanModel();
+            requestModel.setInterestRate(request.getInterestRate());
+            requestModel.setTenorValue(request.getTenorValue());
+            requestModel.setTenorPeriod(request.getTenorPeriod());
+            requestModel.setIsMoratoriumReq(request.getIsMoratoriumReq());
+            requestModel.setMoratoriumValue(request.getMoratoriumValue());
+            requestModel.setMoratoriumPeriod(request.getMoratoriumPeriod());
+            requestModel.setMoratoriumDuration(request.getMoratoriumDuration());
+            requestModel.setRepaymentFrequency(request.getRepaymentFrequency());
+            requestModel.setPrincipal(request.getPrincipal());
+            requestModel.setEquityContribution(request.getEquityContribution());
+            requestModel.setRepaymentPattern(request.getRepaymentPattern());
+            requestModel.setGracePeriod(request.getGracePeriod());
+            requestModel.setIsGraceReq(request.getIsGraceReq());
+            requestModel.setGraceValue(request.getGraceValue());
+            requestModel.setBulletType(request.getBulletType());
+            requestModel.setProductId(request.getProductId());
+            if (request.getCustomStartDate() != null) {
+                requestModel.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+            } else {
+                requestModel.setRepaymentStartDate(request.getRepaymentStartDate());
+            }
+            requestModel.setCustomTenor(request.getCustomTenor());
+            requestModel.setCustomTenorDuration(request.getCustomTenorDuration());
+            return generateLoanRepaymentSchedule(requestModel, isLoanRequest,
+                    isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
+
+        } else {
+            LoanModel oldLoanRequest = loanRepository.findById(request.getLoanId())
+                    .orElseThrow(() -> new NotFoundException("Loan not found"));
+
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
+                    .calculate(oldLoanRequest, true);
+
+            LoanTermsDto loanTermRequest = new LoanTermsDto();
+            loanTermRequest.setPrincipal(request.getPrincipal());
+            loanTermRequest.setTenorValue(request.getTenorValue());
+            loanTermRequest.setTenorPeriod(request.getTenorPeriod());
+            loanTermRequest.setInterestRate(request.getInterestRate());
+            loanTermRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+            // This is to check if any loan term was modified
+            LoanTermsDto determinedLoanTerms = commonUtil
+                    .determineLoanTerms(loanTermRequest, oldLoanRequest, loanOutstandingBalanceDto);
+
+            if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
+                List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = loanRepaymentScheduleRepository
+                        .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(oldLoanRequest.getLoanId(),
+                                LoanRepaymentStatus.NOT_DUE);
+
+                return loanRepaymentScheduleModels.stream()
+                        .map(model -> {
+                            LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
+                            dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+                            dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+                            return dto;
+                        })
+                        .toList();
+
+            }
+
+            oldLoanRequest.setInterestRate(request.getInterestRate());
+            oldLoanRequest.setTenorValue(request.getTenorValue());
+            oldLoanRequest.setTenorPeriod(request.getTenorPeriod());
+            oldLoanRequest.setIsMoratoriumReq(request.getIsMoratoriumReq());
+            oldLoanRequest.setMoratoriumValue(request.getMoratoriumValue());
+            oldLoanRequest.setMoratoriumPeriod(request.getMoratoriumPeriod());
+            oldLoanRequest.setMoratoriumDuration(request.getMoratoriumDuration());
+            oldLoanRequest.setRepaymentFrequency(request.getRepaymentFrequency());
+            oldLoanRequest.setPrincipal(request.getPrincipal());
+            oldLoanRequest.setEquityContribution(request.getEquityContribution());
+            oldLoanRequest.setRepaymentPattern(request.getRepaymentPattern());
+            oldLoanRequest.setGracePeriod(request.getGracePeriod());
+            oldLoanRequest.setIsGraceReq(request.getIsGraceReq());
+            oldLoanRequest.setBulletType(request.getBulletType());
+            oldLoanRequest.setGraceValue(request.getGraceValue());
+            oldLoanRequest.setProductId(request.getProductId());
+            if (request.getCustomStartDate() != null) {
+                oldLoanRequest.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+            } else {
+                oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+            }
+            oldLoanRequest.setCustomTenor(request.getCustomTenor());
+            oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
+
+            return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
+                    isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
+        }
+    }
+
+
     private LoanRepaymentScheduleDto createScheduleDto(LoanModel loanDetails, LocalDate dueDate, int gracePeriodAddition) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         LoanRepaymentScheduleDto dto = new LoanRepaymentScheduleDto();
@@ -875,6 +977,41 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
+    public Map<String, Integer> convertToTenorMap(long actualDays, ProductResponseDto product) {
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        String interestComputeType = (String) computeDays.get("computeType");
+        boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
+
+        int baseYear = isActual360 ? 360 : 365;
+
+        BigDecimal years = BigDecimal.valueOf(actualDays)
+                .divide(BigDecimal.valueOf(baseYear), 6, RoundingMode.HALF_UP);
+
+        Map<String, Integer> result = new HashMap<>();
+
+        if (years.stripTrailingZeros().scale() <= 0) {
+            result.put("YEARS", years.intValue());
+            return result;
+        }
+
+        BigDecimal months = years.multiply(BigDecimal.valueOf(12));
+        if (months.stripTrailingZeros().scale() <= 0) {
+            result.put("MONTHS", months.intValue());
+            return result;
+        }
+
+        BigDecimal weeks = BigDecimal.valueOf(actualDays)
+                .divide(BigDecimal.valueOf(7), 6, RoundingMode.HALF_UP);
+        if (weeks.stripTrailingZeros().scale() <= 0) {
+            result.put("WEEKS", weeks.intValue());
+            return result;
+        }
+
+        result.put("DAYS", (int) actualDays);
+        return result;
+    }
+
+
 
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
         LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
@@ -887,9 +1024,9 @@ public class LoanRepaymentScheduleServiceV1 {
                 case HOURS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
                 case DAYS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue();
                 case WEEKS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
-                        * CommonUtil.DAYS_IN_WEEK;
+                        * DAYS_IN_WEEK;
                 case MONTHS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
-                        * CommonUtil.DAYS_IN_MONTH;
+                        * DAYS_IN_MONTH;
                 case YEARS -> productResponseDto.getResponseData().getChargeAndTaxResponse().getGracePeriodValue()
                         * CommonUtil.DAYS_IN_YEAR;
             };
@@ -1087,6 +1224,49 @@ public class LoanRepaymentScheduleServiceV1 {
             default -> throw new IllegalArgumentException("Invalid tenor unit: " + tenorUnit);
         };
     }
+
+    public int calculateTotalRepaymentPeriods1(
+            int tenor,
+            String tenorUnit,
+            String frequency,
+            int daysInYear,
+            LoanCustomTenorPeriod customPeriod,
+            LocalDate startDate
+    ) {
+        LocalDate maturityDate = switch (tenorUnit.toUpperCase()) {
+            case "DAYS" -> startDate.plusDays(tenor);
+            case "WEEKS" -> startDate.plusWeeks(tenor);
+            case "MONTHS" -> startDate.plusMonths(tenor);
+            case "YEARS" -> startDate.plusYears(tenor);
+            default -> throw new IllegalArgumentException("Invalid tenor unit: " + tenorUnit);
+        };
+
+        int count = 0;
+        LocalDate cursor = startDate;
+
+        int interval = switch (frequency.toUpperCase()) {
+            case "DAILY" -> 1;
+            case "WEEKLY" -> 7;
+            case "BIWEEKLY" -> 14;
+            case "MONTHLY" -> 1;
+            case "QUARTERLY" -> 3;
+            case "YEARLY" -> 12;
+            default -> throw new IllegalArgumentException("Unknown frequency: " + frequency);
+        };
+
+        while (!cursor.isAfter(maturityDate)) {
+            cursor = switch (frequency.toUpperCase()) {
+                case "DAILY" -> cursor.plusDays(interval);
+                case "WEEKLY", "BIWEEKLY" -> cursor.plusDays(interval);
+                case "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM" -> cursor.plusMonths(interval);
+                default -> throw new IllegalArgumentException("Invalid frequency: " + frequency);
+            };
+            count++;
+        }
+
+        return count;
+    }
+
 
     private int getPeriodsPerYear(
             String frequency,
