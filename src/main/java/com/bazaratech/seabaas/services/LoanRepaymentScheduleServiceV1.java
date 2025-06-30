@@ -466,7 +466,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         : BigDecimal.ZERO;
                 dto.setPrincipal(roundBigDecimalAmount(principalForPeriod));
                 dto.setInterest(roundBigDecimalAmount(interestForPeriod));
-                dto.setTotalAmount(principalForPeriod.add(interestForPeriod));
+                dto.setTotalAmount(roundBigDecimalAmount(principalForPeriod.add(interestForPeriod)));
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
                 outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
