@@ -10,6 +10,7 @@ elasticsearch:
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
+isFiscalPeriodEnabled: ${IS_FISCAL_PERIOD_ENABLED:false}
 server:
     tomcat:
         threads:

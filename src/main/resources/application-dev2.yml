@@ -56,6 +56,9 @@ client:
         customer-management-endpoint: ${CUSTOMER_MGMT_API_URL:https://dev2-customer-management-api.sterling.ng}
         customer-management-account-profile-uri: ${CUSTOMER_MANAGEMENT_ACCOUNT_PROFILE_URI:/v1/customer/profile}
         transaction-status-query-uri: ${TRANSACTION_STATUS_QUERY_URI:/Transactions/GetTransactionsByRequestId}
+        #        Fiscal period  api
+        fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
+        date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
 feign:
     client:
         config:
