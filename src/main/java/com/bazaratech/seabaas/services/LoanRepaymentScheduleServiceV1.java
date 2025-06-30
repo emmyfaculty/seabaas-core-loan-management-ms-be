@@ -292,8 +292,6 @@ public class LoanRepaymentScheduleServiceV1 {
     private List<LoanRepaymentScheduleDto> processFixedPayment(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal, ProductResponseDto product) {
 
 
-        // Get product details
-
         int gracePeriod = getGracePeriodInDays(product);
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
         int daysInYear  = (int) computeDays.get("year");
@@ -436,7 +434,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if(isFiscalPeriodEnabled) {
             FiscalPeriodResponseDto.FiscalPeriodResponseData fiscalPeriodByDateCount = fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalPeriodByDateCount != null;
-            totalDays = fiscalPeriodByDateCount.getBusiness_day_count();
+            totalDays = fiscalPeriodByDateCount.getTotal_days();
         }else {
             totalDays = periodDays.stream().mapToLong(Long::longValue).sum();
         }
@@ -541,9 +539,9 @@ public class LoanRepaymentScheduleServiceV1 {
             }
             dueDates.add(dueDate);
             long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
-            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-                daysBetween  = DAYS_IN_MONTH;
-            }
+//            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+//                daysBetween  = DAYS_IN_MONTH;
+//            }
             periodDays.add(daysBetween);
             effectiveDays.add(daysBetween);
             currentDate = dueDate;
@@ -592,7 +590,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if(isFiscalPeriodEnabled) {
             FiscalPeriodResponseDto.FiscalPeriodResponseData fiscalPeriodByDateCount = fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalPeriodByDateCount != null;
-            totalDays = fiscalPeriodByDateCount.getBusiness_day_count();
+            totalDays = fiscalPeriodByDateCount.getTotal_days();
         }else {
             totalDays = periodDays.stream().mapToLong(Long::longValue).sum();
         }
@@ -711,9 +709,9 @@ public class LoanRepaymentScheduleServiceV1 {
 
             dueDates.add(periodEnd);
             long daysBetween =  ChronoUnit.DAYS.between(periodStart, periodEnd);
-            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-                daysBetween  = DAYS_IN_MONTH;
-            }
+//            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+//                daysBetween  = DAYS_IN_MONTH;
+//            }
 
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
@@ -727,7 +725,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if(isFiscalPeriodEnabled) {
             FiscalPeriodResponseDto.FiscalPeriodResponseData fiscalPeriodByDateCount = fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalPeriodByDateCount != null;
-            totalEffectiveDays = fiscalPeriodByDateCount.getBusiness_day_count();
+            totalEffectiveDays = fiscalPeriodByDateCount.getTotal_days();
         }else {
             totalEffectiveDays =  effectiveDays.stream().mapToLong(Long::longValue).sum();
         }
