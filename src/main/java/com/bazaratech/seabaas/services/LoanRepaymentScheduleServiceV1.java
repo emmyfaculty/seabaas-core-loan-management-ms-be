@@ -391,9 +391,9 @@ public class LoanRepaymentScheduleServiceV1 {
             }
             dueDates.add(dueDate);
             long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
-            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-                daysBetween  = DAYS_IN_MONTH;
-            }
+//            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+//                daysBetween  = DAYS_IN_MONTH;
+//            }
             periodDays.add(daysBetween);
             effectiveDays.add(daysBetween);
             currentDate = dueDate;
