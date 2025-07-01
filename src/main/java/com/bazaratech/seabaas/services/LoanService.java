@@ -1005,6 +1005,10 @@ public class LoanService {
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
                 modelMapper.map(loanRequestModel, loanCopy);
+
+                loanCopy.setLoanId(updatedLoanModel.getLoanId());
+                loanCopy.setLoanAccount(updatedLoanModel.getLoanAccount());
+
                 loanCopy.setEquityContributionRequired(false);
                 loanCopy.setEquityContribution(null);
 
@@ -1020,7 +1024,8 @@ public class LoanService {
                     }
                 }
 
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+                List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+                log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.size(), updatedLoanModel.getLoanId());
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }
