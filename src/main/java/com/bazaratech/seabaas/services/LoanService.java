@@ -24,7 +24,6 @@ import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -969,29 +968,31 @@ public class LoanService {
             boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
-            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto)) {
-                //Get a copy of LoanModel for generating repayment schedule
-                LoanModel loanCopy = new LoanModel();
-                modelMapper.map(loanRequestModel, loanCopy);
-                loanCopy.setEquityContributionRequired(false);
-                loanCopy.setEquityContribution(null);
+            boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
-                boolean usePartialLiquidationFeature = false;
-
-                if (!isTenorPeriodChanged && !isTenorValueChanged) {
-
-                    if (loanRequestModel.getRepaymentStartDate() == null) {
-                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
-                        usePartialLiquidationFeature = true;
-                    } else {
-                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
-                    }
-                }
-
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
-                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
-
-            }
+//            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto)) {
+//                //Get a copy of LoanModel for generating repayment schedule
+//                LoanModel loanCopy = new LoanModel();
+//                modelMapper.map(loanRequestModel, loanCopy);
+//                loanCopy.setEquityContributionRequired(false);
+//                loanCopy.setEquityContribution(null);
+//
+//                boolean usePartialLiquidationFeature = false;
+//
+//                if (!isTenorPeriodChanged && !isTenorValueChanged) {
+//
+//                    if (loanRequestModel.getRepaymentStartDate() == null) {
+//                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+//                        usePartialLiquidationFeature = true;
+//                    } else {
+//                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
+//                    }
+//                }
+//
+//                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+//                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
+//
+//            }
 
             //Cache original loan term values
             LoanTermsDto originalLoanTermValues = new LoanTermsDto();
@@ -1020,6 +1021,39 @@ public class LoanService {
 
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
+
+            if (shouldGenerateNewSchedule) {
+
+                log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
+                        updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
+                //Get a copy of LoanModel for generating repayment schedule
+                LoanModel loanCopy = new LoanModel();
+                modelMapper.map(loanRequestModel, loanCopy);
+
+                loanCopy.setLoanId(updatedLoanModel.getLoanId());
+                loanCopy.setLoanAccount(updatedLoanModel.getLoanAccount());
+
+                loanCopy.setEquityContributionRequired(false);
+                loanCopy.setEquityContribution(null);
+
+                boolean usePartialLiquidationFeature = false;
+
+                if (!isTenorPeriodChanged && !isTenorValueChanged) {
+
+                    if (loanRequestModel.getRepaymentStartDate() == null) {
+                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+                        usePartialLiquidationFeature = true;
+                    } else {
+                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
+                    }
+                }
+
+                LoanRepaymentScheduleDto[] newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+                log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.length, updatedLoanModel.getLoanId());
+                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
+
+            }
+
 
             //Associate collaterals appropriately
 
