@@ -1000,7 +1000,7 @@ public class LoanService {
 
             if (shouldGenerateNewSchedule) {
 
-                log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal: {}",
+                log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
                         updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
                 //Get a copy of LoanModel for generating repayment schedule
                 LoanModel loanCopy = new LoanModel();
