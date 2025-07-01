@@ -775,7 +775,7 @@ public class LoanRepaymentScheduleService {
                         outstandingPrincipal = outstandingPrincipal.subtract(installmentPrincipal);
                         // set balance principal after repayment.
                         nextLoanSchedule.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                    } 
+                    }
 
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
 
@@ -1677,7 +1677,7 @@ public class LoanRepaymentScheduleService {
         }
 
         log.info("validateThatUserHasTheRightAuthority | reviewSingleInterestRate | User permissions", userProfileDto.getPermissions());
-        
+
         if (isARequest) {
             for (String permission : userProfileDto.getPermissions()) {
                 if (permission.equals(INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY)) {
