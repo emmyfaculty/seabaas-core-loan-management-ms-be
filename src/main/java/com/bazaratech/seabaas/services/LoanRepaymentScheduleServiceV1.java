@@ -656,7 +656,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
             }
-
+            dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
             dto.setOutstandingInterestBalance(roundBigDecimalAmount(outstandingPrincipal));
             schedule.add(dto);
         }
