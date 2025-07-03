@@ -1453,10 +1453,6 @@ public class LoanRepaymentScheduleServiceV1 {
         }
     }
 
-    private BigDecimal calculateDailyRate(BigDecimal annualRatePercent, int daysInYear) {
-        BigDecimal rate = annualRatePercent.divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-        return rate.divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-    }
 
     private long computeTotalLoanDays(LocalDate start, int value, String period) {
         return switch (period.toUpperCase()) {
@@ -1480,8 +1476,7 @@ public class LoanRepaymentScheduleServiceV1 {
         }
         int moratoriumDays = convertPeriodToDays(moratoriumValue, moratoriumPeriod, daysInYear);
         int repaymentFreqDays = convertRepaymentFrequencyToDays(repaymentFrequency, daysInYear);
-        int moratoriumInRepaymentPeriods = (int) Math.ceil((double) moratoriumDays / repaymentFreqDays);
-
+        int moratoriumInRepaymentPeriods = moratoriumDays / repaymentFreqDays;
         return Math.max(1, moratoriumInRepaymentPeriods);
     }
 
@@ -1506,9 +1501,9 @@ public class LoanRepaymentScheduleServiceV1 {
             case "DAYS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
             case "WEEKS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
             case "MONTHS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
-            case "QUARTERS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
-            case "BI_ANNUALLY" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
-            case "YEARS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "QUARTERS" -> tenor * 90;
+            case "BI_ANNUALLY" -> tenor * 180;
+            case "YEARS" -> tenor * daysInYear;
             default -> throw new IllegalArgumentException("Invalid tenor unit: " + tenorUnit);
         };
     }
