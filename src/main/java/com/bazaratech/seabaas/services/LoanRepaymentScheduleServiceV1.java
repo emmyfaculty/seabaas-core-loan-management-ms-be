@@ -46,7 +46,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Period;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,13 +56,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.ANNUALLY;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.BI_ANNUALLY;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.CUSTOM;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.DAILY;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.MONTHLY;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.QUARTERLY;
-import static com.bazaratech.seabaas.enums.LoanRepaymentFrequency.WEEKLY;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_MONTH;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_WEEK;
 import static com.bazaratech.seabaas.util.CommonUtil.roundBigDecimalAmount;
@@ -241,7 +233,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         ProductResponseDto product = getProduct(loanDetails);
 
-        if(isLoanModification) {
+        if (isLoanModification) {
             Map<String, Integer> tenorMap = convertToTenorMap(0l, product);
         }
 
@@ -352,8 +344,11 @@ public class LoanRepaymentScheduleServiceV1 {
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             totalPeriods = originalTotalPeriods;
             repaymentPeriods = originalTotalPeriods - moratoriumPeriodsInRepaymentFreq;
-        } else {
+        } else if (hasMoratorium) {
             totalPeriods = originalTotalPeriods + moratoriumPeriodsInRepaymentFreq;
+            repaymentPeriods = originalTotalPeriods;
+        } else {
+            totalPeriods = originalTotalPeriods;
             repaymentPeriods = originalTotalPeriods;
         }
 
@@ -380,13 +375,11 @@ public class LoanRepaymentScheduleServiceV1 {
             currentDate = dueDate;
         }
 
-        // Set up moratorium periods using converted periods
         List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
         for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
             skipPeriod.set(i, true);
         }
 
-        // Calculate periodic interest rate
         int frequencyPerYear = switch (loanDetails.getRepaymentFrequency()) {
             case DAILY -> daysInYear;
             case WEEKLY -> 52;
@@ -395,73 +388,64 @@ public class LoanRepaymentScheduleServiceV1 {
             case BI_ANNUALLY -> 2;
             case ANNUALLY -> 1;
             case CUSTOM -> throw new IllegalArgumentException("CUSTOM frequency requires special handling");
-            default -> throw new IllegalArgumentException("Unsupported frequency: " + loanDetails.getRepaymentFrequency());
+            default ->
+                    throw new IllegalArgumentException("Unsupported frequency: " + loanDetails.getRepaymentFrequency());
         };
         BigDecimal ratePerPeriod = ratePerAnnum
                 .divide(BigDecimal.valueOf(frequencyPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-        // Calculate fixed principal payment per period
+        BigDecimal totalInterest = loanPrincipal
+                .multiply(ratePerAnnum)
+                .multiply(calculateTenorInYears(loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name(), daysInYear, startDate, endDate));
+
+        BigDecimal totalAmount = loanPrincipal.add(totalInterest);
+
         BigDecimal fixedPrincipalPayment = loanPrincipal
                 .divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-        // Build schedule entries
+        BigDecimal fixedInterestPayment = totalInterest
+                .divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        BigDecimal fixedTotalPayment = fixedPrincipalPayment.add(fixedInterestPayment);
+
         BigDecimal outstandingPrincipal = loanPrincipal;
         int gracePeriod = getGracePeriodInDays(product);
         BigDecimal totalPrincipalPaid = BigDecimal.ZERO;
+        BigDecimal totalInterestPaid = BigDecimal.ZERO;
 
         for (int i = 0; i < totalPeriods; i++) {
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), gracePeriod);
             dto.setScheduleStartDate(i == 0 ? startDate : dueDates.get(i - 1));
 
             if (skipPeriod.get(i)) {
-                // Moratorium period: handle based on whether moratorium is included in tenor
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 dto.setPrincipal(BigDecimal.ZERO);
+                dto.setInterest(BigDecimal.ZERO);
                 dto.setTotalAmount(BigDecimal.ZERO);
-
-                if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-                    // Included in tenor: calculate simple interest, no payment required
-                    BigDecimal interest = outstandingPrincipal.multiply(ratePerPeriod)
-                            .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-                    dto.setInterest(roundBigDecimalAmount(interest));
-
-                    // For simple interest, outstanding balance remains unchanged during moratorium
-                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                } else {
-                    // Not included in tenor: no payments, outstanding balance remains same
-                    dto.setInterest(BigDecimal.ZERO);
-                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                }
+                dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
             } else {
-                // Regular repayment period
                 BigDecimal principalForPeriod = fixedPrincipalPayment;
+                BigDecimal interestForPeriod = fixedInterestPayment;
+                BigDecimal totalPayment = fixedTotalPayment;
 
-                // Handle final payment to clear any remaining balance due to rounding
-                if (i == totalPeriods - 1) {
-                    principalForPeriod = outstandingPrincipal;
-                } else {
-                    // Ensure principal payment doesn't exceed outstanding balance
-                    if (principalForPeriod.compareTo(outstandingPrincipal) > 0) {
-                        principalForPeriod = outstandingPrincipal;
-                    }
+                boolean isLastPayment = (totalPrincipalPaid.add(principalForPeriod).compareTo(loanPrincipal) >= 0) ||
+                        (i == totalPeriods - 1);
+
+                if (isLastPayment) {
+                    principalForPeriod = loanPrincipal.subtract(totalPrincipalPaid);
+                    interestForPeriod = totalInterest.subtract(totalInterestPaid);
+                    totalPayment = principalForPeriod.add(interestForPeriod);
                 }
-
-                // Calculate simple interest on outstanding principal
-                BigDecimal interestForPeriod = outstandingPrincipal.multiply(ratePerPeriod)
-                        .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-
-                BigDecimal totalPayment = principalForPeriod.add(interestForPeriod);
 
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 dto.setInterest(roundBigDecimalAmount(interestForPeriod));
                 dto.setPrincipal(roundBigDecimalAmount(principalForPeriod));
                 dto.setTotalAmount(roundBigDecimalAmount(totalPayment));
 
-                // Update outstanding principal
                 outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
                 totalPrincipalPaid = totalPrincipalPaid.add(principalForPeriod);
+                totalInterestPaid = totalInterestPaid.add(interestForPeriod);
 
-                // Ensure outstanding balance doesn't go negative due to rounding
                 if (outstandingPrincipal.compareTo(BigDecimal.ZERO) < 0) {
                     outstandingPrincipal = BigDecimal.ZERO;
                 }
@@ -475,11 +459,12 @@ public class LoanRepaymentScheduleServiceV1 {
         return schedule;
     }
 
-    private BigDecimal calculateTenorInYears(int tenorValue, String tenorPeriod, int daysInYear) {
+
+    private BigDecimal calculateTenorInYears(int tenorValue, String tenorPeriod, int daysInYear, LocalDate startDate, LocalDate endDate) {
         BigDecimal tenorInDays = switch (tenorPeriod.toUpperCase()) {
-            case "DAYS" -> BigDecimal.valueOf(tenorValue);
+            case "DAYS" -> BigDecimal.valueOf(ChronoUnit.DAYS.between(startDate, endDate));
             case "WEEKS" -> BigDecimal.valueOf(tenorValue * 7);
-            case "MONTHS" -> BigDecimal.valueOf(tenorValue * 30); // Standard month
+            case "MONTHS" -> BigDecimal.valueOf(tenorValue * 30);
             case "QUARTERS" -> BigDecimal.valueOf(tenorValue * 90);
             case "BI_ANNUALLY" -> BigDecimal.valueOf(tenorValue * 180);
             case "YEARS" -> BigDecimal.valueOf(tenorValue * daysInYear);
@@ -488,6 +473,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         return tenorInDays.divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
     }
+
 
 //
 //    private List<LoanRepaymentScheduleDto> processFixedPayment(LoanModel loanDetails, LocalDate startDate, BigDecimal loanPrincipal, ProductResponseDto product) {
@@ -606,9 +592,10 @@ public class LoanRepaymentScheduleServiceV1 {
 //            }
 //            dueDates.add(dueDate);
 //            long daysBetween =  ChronoUnit.DAYS.between(currentDate, dueDate);
-////            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-////                daysBetween  = DAYS_IN_MONTH;
-////            }
+
+    /// /            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+    /// /                daysBetween  = DAYS_IN_MONTH;
+    /// /            }
 //            periodDays.add(daysBetween);
 //            effectiveDays.add(daysBetween);
 //            currentDate = dueDate;
@@ -695,237 +682,204 @@ public class LoanRepaymentScheduleServiceV1 {
 //        }
 //        return schedule;
 //    }
-
-public List<LoanRepaymentScheduleDto> processReducingBalance(
-        LoanModel loanDetails,
-        LocalDate startDate,
-        BigDecimal loanPrincipal,
-        ProductResponseDto product
-) {
-    List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
-
-    Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
-    int daysInYear = (int) computeDays.get("year");
-    String interestComputeType = (String) computeDays.get("computeType");
-    boolean isActual360 = DayCountConvention.ACTUAL_360.name().equals(interestComputeType);
-    BigDecimal ratePerAnnum = loanDetails.getInterestRate()
-            .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-
-    int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-            ? loanDetails.getCustomTenor()
-            : 1;
-
-    LocalDate endDate = calculateLoanEndDate(
-            startDate,
-            loanDetails.getTenorValue(),
-            loanDetails.getTenorPeriod().name()
-    );
-    int originalTotalPeriods = calculateTotalRepaymentPeriods(
-            loanDetails.getTenorValue(),
-            loanDetails.getTenorPeriod().name(),
-            loanDetails.getRepaymentFrequency().name(),
-            startDate,
-            endDate,
-            loanDetails.getCustomTenorDuration(),
-            daysInYear
-    );
-
-    boolean hasMoratorium = Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())
-            && loanDetails.getMoratoriumValue() != null
-            && loanDetails.getMoratoriumPeriod() != null;
-
-    // Convert moratorium periods to repayment frequency units
-    int moratoriumPeriodsInRepaymentFreq = 0;
-    if (hasMoratorium) {
-        moratoriumPeriodsInRepaymentFreq = convertMoratoriumToRepaymentPeriods(
-                loanDetails.getMoratoriumValue(),
-                loanDetails.getMoratoriumPeriod(),
-                loanDetails.getRepaymentFrequency(),
-                daysInYear
-        );
-    }
-
-    // Validate moratorium period compatibility with repayment frequency
-    if (hasMoratorium) {
-        validateMoratoriumPeriod(loanDetails, daysInYear);
-    }
-
-    int totalPeriods;
-    int repaymentPeriods;
-    if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-        // Moratorium included in tenor: same total periods, reduced repayment periods
-        totalPeriods = originalTotalPeriods;
-        repaymentPeriods = originalTotalPeriods - moratoriumPeriodsInRepaymentFreq;
-    } else if (hasMoratorium) {
-        // Moratorium NOT included in tenor: extend total periods, same repayment periods
-        totalPeriods = originalTotalPeriods + moratoriumPeriodsInRepaymentFreq;
-        repaymentPeriods = originalTotalPeriods;
-    } else {
-        // No moratorium
-        totalPeriods = originalTotalPeriods;
-        repaymentPeriods = originalTotalPeriods;
-    }
-
-    if (repaymentPeriods <= 0) {
-        throw new IllegalArgumentException("Moratorium periods cannot exceed or equal total periods.");
-    }
-
-    // Generate due dates
-    List<LocalDate> dueDates = new ArrayList<>();
-    LocalDate currentDate = startDate;
-    int fixedDueDay = startDate.getDayOfMonth();
-    for (int i = 0; i < totalPeriods; i++) {
-        LocalDate dueDate = calculateDueDate(
-                currentDate,
-                loanDetails.getRepaymentFrequency().name(),
-                1,
-                interval,
-                loanDetails.getTenorPeriod().name(),
-                isActual360
-        );
-        if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
-            dueDate = adjustToSameDay(dueDate, fixedDueDay);
-        }
-        dueDates.add(dueDate);
-        currentDate = dueDate;
-    }
-
-    // Set up moratorium periods using converted periods
-    List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
-    for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
-        skipPeriod.set(i, true);
-    }
-
-    // Calculate periodic interest rate
-    int frequencyPerYear = switch (loanDetails.getRepaymentFrequency()) {
-        case DAILY -> daysInYear;
-        case WEEKLY -> 52;
-        case MONTHLY -> 12;
-        case QUARTERLY -> 4;
-        case BI_ANNUALLY -> 2;
-        case ANNUALLY -> 1;
-        case CUSTOM -> throw new IllegalArgumentException("CUSTOM frequency requires special handling");
-        default -> throw new IllegalArgumentException("Unsupported frequency: " + loanDetails.getRepaymentFrequency());
-    };
-    BigDecimal ratePerPeriod = ratePerAnnum
-            .divide(BigDecimal.valueOf(frequencyPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-
-    // Calculate adjusted principal for EMI calculation when moratorium is included in tenor
-    BigDecimal adjustedPrincipal = loanPrincipal;
-    if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-        // Calculate interest that accrues during moratorium periods
-        BigDecimal moratoriumInterest = loanPrincipal
-                .multiply(ratePerPeriod)
-                .multiply(BigDecimal.valueOf(moratoriumPeriodsInRepaymentFreq))
-                .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-        adjustedPrincipal = loanPrincipal.add(moratoriumInterest);
-    }
-
-    // Calculate EMI for reducing balance method using adjusted principal
-    BigDecimal emi = BigDecimal.ZERO;
-    if (ratePerPeriod.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
-        // Standard EMI calculation: P * r * (1+r)^n / ((1+r)^n - 1)
-        BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
-        BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
-        emi = adjustedPrincipal
-                .multiply(ratePerPeriod)
-                .multiply(onePlusRatePowerN)
-                .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-    } else if (ratePerPeriod.compareTo(BigDecimal.ZERO) == 0 && repaymentPeriods > 0) {
-        emi = adjustedPrincipal.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-    }
-
-    // Build schedule entries
-    BigDecimal outstandingPrincipal = loanPrincipal;
-    int gracePeriod = getGracePeriodInDays(product);
-
-    for (int i = 0; i < totalPeriods; i++) {
-        LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), gracePeriod);
-        dto.setScheduleStartDate(i == 0 ? startDate : dueDates.get(i - 1));
-
-        if (skipPeriod.get(i)) {
-            // Moratorium period: handle based on whether moratorium is included in tenor
-            dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-            dto.setPrincipal(BigDecimal.ZERO);
-            dto.setTotalAmount(BigDecimal.ZERO);
-
-            if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-                // Included in tenor: calculate and capitalize interest, no payment required
-                BigDecimal interest = outstandingPrincipal.multiply(ratePerPeriod)
-                        .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-                dto.setInterest(roundBigDecimalAmount(interest));
-
-                // Capitalize interest - add to outstanding balance
-                outstandingPrincipal = outstandingPrincipal.add(interest);
-                dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-            } else {
-                // Not included in tenor: no payments, outstanding balance remains same
-                dto.setInterest(BigDecimal.ZERO);
-                // Outstanding balance remains unchanged during moratorium
-                dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-            }
-        } else {
-            // Regular repayment period
-            BigDecimal interestForPeriod = outstandingPrincipal.multiply(ratePerPeriod)
-                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-            BigDecimal principalForPeriod = emi.subtract(interestForPeriod);
-
-            // Ensure principal payment doesn't exceed outstanding balance
-            if (principalForPeriod.compareTo(outstandingPrincipal) > 0) {
-                principalForPeriod = outstandingPrincipal;
-            }
-
-            // Handle final payment adjustment to clear any remaining balance
-            if (i == totalPeriods - 1 || principalForPeriod.compareTo(outstandingPrincipal) >= 0) {
-                principalForPeriod = outstandingPrincipal;
-                // Recalculate interest for the actual outstanding amount
-                interestForPeriod = outstandingPrincipal.multiply(ratePerPeriod)
-                        .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-            }
-
-            BigDecimal totalPayment = principalForPeriod.add(interestForPeriod);
-
-            dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-            dto.setInterest(roundBigDecimalAmount(interestForPeriod));
-            dto.setPrincipal(roundBigDecimalAmount(principalForPeriod));
-            dto.setTotalAmount(roundBigDecimalAmount(totalPayment));
-
-            outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
-
-            // Ensure outstanding balance doesn't go negative due to rounding
-            if (outstandingPrincipal.compareTo(BigDecimal.ZERO) < 0) {
-                outstandingPrincipal = BigDecimal.ZERO;
-            }
-
-            dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-        }
-
-        schedule.add(dto);
-    }
-
-    return schedule;
-}
-
-    public BigDecimal calculateTotalSimpleInterest(
+    public List<LoanRepaymentScheduleDto> processReducingBalance(
             LoanModel loanDetails,
+            LocalDate startDate,
             BigDecimal loanPrincipal,
-            int daysInYear
+            ProductResponseDto product
     ) {
+        List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
+
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        int daysInYear = (int) computeDays.get("year");
+        String interestComputeType = (String) computeDays.get("computeType");
+        boolean isActual360 = DayCountConvention.ACTUAL_360.name().equals(interestComputeType);
         BigDecimal ratePerAnnum = loanDetails.getInterestRate()
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-        // Calculate loan duration in years
-        BigDecimal tenorInYears = calculateTenorInYears(
+        int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
+                ? loanDetails.getCustomTenor()
+                : 1;
+
+        LocalDate endDate = calculateLoanEndDate(
+                startDate,
+                loanDetails.getTenorValue(),
+                loanDetails.getTenorPeriod().name()
+        );
+        int originalTotalPeriods = calculateTotalRepaymentPeriods(
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name(),
+                loanDetails.getRepaymentFrequency().name(),
+                startDate,
+                endDate,
+                loanDetails.getCustomTenorDuration(),
                 daysInYear
         );
 
-        // Simple Interest = Principal × Rate × Time
-        return loanPrincipal
-                .multiply(ratePerAnnum)
-                .multiply(tenorInYears)
-                .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        boolean hasMoratorium = Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())
+                && loanDetails.getMoratoriumValue() != null
+                && loanDetails.getMoratoriumPeriod() != null;
+
+        // Convert moratorium periods to repayment frequency units
+        int moratoriumPeriodsInRepaymentFreq = 0;
+        if (hasMoratorium) {
+            moratoriumPeriodsInRepaymentFreq = convertMoratoriumToRepaymentPeriods(
+                    loanDetails.getMoratoriumValue(),
+                    loanDetails.getMoratoriumPeriod(),
+                    loanDetails.getRepaymentFrequency(),
+                    daysInYear
+            );
+        }
+
+        // Validate moratorium period compatibility with repayment frequency
+        if (hasMoratorium) {
+            validateMoratoriumPeriod(loanDetails, daysInYear);
+        }
+
+        int totalPeriods;
+        int repaymentPeriods;
+        if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+            // Moratorium included in tenor: same total periods, reduced repayment periods
+            totalPeriods = originalTotalPeriods;
+            repaymentPeriods = originalTotalPeriods - moratoriumPeriodsInRepaymentFreq;
+        } else if (hasMoratorium) {
+            // Moratorium NOT included in tenor: extend total periods, same repayment periods
+            totalPeriods = originalTotalPeriods + moratoriumPeriodsInRepaymentFreq;
+            repaymentPeriods = originalTotalPeriods;
+        } else {
+            // No moratorium
+            totalPeriods = originalTotalPeriods;
+            repaymentPeriods = originalTotalPeriods;
+        }
+
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal total periods.");
+        }
+
+        // Generate due dates
+        List<LocalDate> dueDates = new ArrayList<>();
+        LocalDate currentDate = startDate;
+        int fixedDueDay = startDate.getDayOfMonth();
+        for (int i = 0; i < totalPeriods; i++) {
+            LocalDate dueDate = calculateDueDate(
+                    currentDate,
+                    loanDetails.getRepaymentFrequency().name(),
+                    1,
+                    interval,
+                    loanDetails.getTenorPeriod().name(),
+                    isActual360
+            );
+            if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
+                dueDate = adjustToSameDay(dueDate, fixedDueDay);
+            }
+            dueDates.add(dueDate);
+            currentDate = dueDate;
+        }
+
+        // Set up moratorium periods using converted periods
+        List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
+        for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
+            skipPeriod.set(i, true);
+        }
+
+        // Calculate periodic interest rate
+        int frequencyPerYear = switch (loanDetails.getRepaymentFrequency()) {
+            case DAILY -> daysInYear;
+            case WEEKLY -> 52;
+            case MONTHLY -> 12;
+            case QUARTERLY -> 4;
+            case BI_ANNUALLY -> 2;
+            case ANNUALLY -> 1;
+            case CUSTOM -> throw new IllegalArgumentException("CUSTOM frequency requires special handling");
+            default ->
+                    throw new IllegalArgumentException("Unsupported frequency: " + loanDetails.getRepaymentFrequency());
+        };
+        BigDecimal ratePerPeriod = ratePerAnnum
+                .divide(BigDecimal.valueOf(frequencyPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        // Calculate adjusted principal for EMI calculation when moratorium is included in tenor
+        BigDecimal adjustedPrincipal = loanPrincipal;
+        if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+            // Calculate interest that accrues during moratorium periods
+            BigDecimal moratoriumInterest = loanPrincipal
+                    .multiply(ratePerPeriod)
+                    .multiply(BigDecimal.valueOf(moratoriumPeriodsInRepaymentFreq))
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+            adjustedPrincipal = loanPrincipal.add(moratoriumInterest);
+        }
+
+        // Calculate EMI for reducing balance method using adjusted principal
+        BigDecimal emi = BigDecimal.ZERO;
+        if (ratePerPeriod.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
+            // Standard EMI calculation: P * r * (1+r)^n / ((1+r)^n - 1)
+            BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
+            BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
+            emi = adjustedPrincipal
+                    .multiply(ratePerPeriod)
+                    .multiply(onePlusRatePowerN)
+                    .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        } else if (ratePerPeriod.compareTo(BigDecimal.ZERO) == 0 && repaymentPeriods > 0) {
+            emi = adjustedPrincipal.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        }
+
+        // Build schedule entries
+        BigDecimal outstandingPrincipal = loanPrincipal;
+        int gracePeriod = getGracePeriodInDays(product);
+
+        for (int i = 0; i < totalPeriods; i++) {
+            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), gracePeriod);
+            dto.setScheduleStartDate(i == 0 ? startDate : dueDates.get(i - 1));
+
+            if (skipPeriod.get(i)) {
+                dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                dto.setPrincipal(BigDecimal.ZERO);
+                dto.setTotalAmount(BigDecimal.ZERO);
+
+                if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                    BigDecimal interest = outstandingPrincipal.multiply(ratePerPeriod)
+                            .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                    dto.setInterest(roundBigDecimalAmount(interest));
+                    outstandingPrincipal = outstandingPrincipal.add(interest);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                } else {
+                    dto.setInterest(BigDecimal.ZERO);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                }
+            } else {
+                BigDecimal interestForPeriod = outstandingPrincipal.multiply(ratePerPeriod)
+                        .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                BigDecimal principalForPeriod = emi.subtract(interestForPeriod);
+
+                if (principalForPeriod.compareTo(outstandingPrincipal) > 0) {
+                    principalForPeriod = outstandingPrincipal;
+                }
+
+                if (i == totalPeriods - 1 || principalForPeriod.compareTo(outstandingPrincipal) >= 0) {
+                    principalForPeriod = outstandingPrincipal;
+                    interestForPeriod = outstandingPrincipal.multiply(ratePerPeriod)
+                            .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                }
+
+                BigDecimal totalPayment = principalForPeriod.add(interestForPeriod);
+
+                dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                dto.setInterest(roundBigDecimalAmount(interestForPeriod));
+                dto.setPrincipal(roundBigDecimalAmount(principalForPeriod));
+                dto.setTotalAmount(roundBigDecimalAmount(totalPayment));
+
+                outstandingPrincipal = outstandingPrincipal.subtract(principalForPeriod);
+
+                if (outstandingPrincipal.compareTo(BigDecimal.ZERO) < 0) {
+                    outstandingPrincipal = BigDecimal.ZERO;
+                }
+
+                dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+            }
+
+            schedule.add(dto);
+        }
+
+        return schedule;
     }
 
 
@@ -1008,7 +962,8 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
             case QUARTERLY -> 90;
             case BI_ANNUALLY -> 180;
             case ANNUALLY -> years;
-            case CUSTOM -> throw new IllegalArgumentException("CUSTOM frequency requires special handling for validation");
+            case CUSTOM ->
+                    throw new IllegalArgumentException("CUSTOM frequency requires special handling for validation");
             default -> throw new IllegalArgumentException("Unsupported repayment frequency: " + frequency);
         };
     }
@@ -1096,22 +1051,22 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
             }
 
             dueDates.add(periodEnd);
-            long daysBetween =  ChronoUnit.DAYS.between(periodStart, periodEnd);
+            long daysBetween = ChronoUnit.DAYS.between(periodStart, periodEnd);
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
 
             if (periodEnd.equals(maturityDate)) break;
         }
 
-        long totalEffectiveDays ;
-        long totalLoanDays  =  computeTotalLoanDays(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name().toUpperCase());
+        long totalEffectiveDays;
+        long totalLoanDays = computeTotalLoanDays(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name().toUpperCase());
 
-        if(isFiscalPeriodEnabled) {
+        if (isFiscalPeriodEnabled) {
             FiscalPeriodResponseDto.FiscalPeriodResponseData fiscalPeriodByDateCount = fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalPeriodByDateCount != null;
             totalEffectiveDays = fiscalPeriodByDateCount.getTotal_days();
-        }else {
-            totalEffectiveDays =  effectiveDays.stream().mapToLong(Long::longValue).sum();
+        } else {
+            totalEffectiveDays = effectiveDays.stream().mapToLong(Long::longValue).sum();
         }
 
         BigDecimal totalInterest = loanPrincipal
@@ -1197,7 +1152,7 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
 
     private long getMoratoriumUnit(
             String moratoriumUnit,
-            int    moratoriumValue,
+            int moratoriumValue,
             LocalDate startDate,
             int daysInYear
     ) {
@@ -1230,7 +1185,6 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
                 );
         }
     }
-
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
@@ -1432,7 +1386,6 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
     }
 
 
-
     public static int getGracePeriodInDays(ProductResponseDto productResponseDto) {
         LoggerUtil log = SpringContext.getBean(LoggerUtil.class);
         int gracePeriod = 0;
@@ -1541,7 +1494,7 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
             LoanCustomTenorPeriod customPeriod,
             int years
     ) {
-        int tenorInDays = convertTenorToDays(tenor, tenorUnit,years);
+        int tenorInDays = convertTenorToDays(tenor, tenorUnit, years, startDate, endDate);
         int repaymentPeriodInDays = getRepaymentPeriodInDays(frequency, customPeriod, years);
         int totalPeriods = (int) Math.ceil((double) tenorInDays / repaymentPeriodInDays);
 
@@ -1549,17 +1502,18 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
     }
 
 
-    private int convertTenorToDays(int tenor, String tenorUnit, int years) {
+    private int convertTenorToDays(int tenor, String tenorUnit, int daysInYear, LocalDate startDate, LocalDate endDate) {
         return switch (tenorUnit.toUpperCase()) {
-            case "DAYS" -> tenor;
-            case "WEEKS" -> tenor * 7;
-            case "MONTHS" -> tenor * 30;
-            case "QUARTERS" -> tenor * 90;
-            case "BI_ANNUALLY" -> tenor * 180;
-            case "YEARS" -> tenor * years;
+            case "DAYS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "WEEKS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "MONTHS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "QUARTERS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "BI_ANNUALLY" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "YEARS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
             default -> throw new IllegalArgumentException("Invalid tenor unit: " + tenorUnit);
         };
     }
+
 
 
     private int getRepaymentPeriodInDays(String frequency, LoanCustomTenorPeriod customPeriod, int years) {
@@ -1611,12 +1565,13 @@ public List<LoanRepaymentScheduleDto> processReducingBalance(
         requestDto.setEnd_date(String.valueOf(startDate.plusDays(totalLoanDay)));
         try {
             String token = CommonUtil.getCurrentUserToken();
-            ResponseEntity<FiscalPeriodResponseDto> responseDto = fiscalPeriodClient.fiscalPeriodByDateCount(requestDto, "Bearer "+ token);
-            if(responseDto.getStatusCode().value() == 200 && Objects.requireNonNull(responseDto.getBody()).isSuccess()){
+            ResponseEntity<FiscalPeriodResponseDto> responseDto = fiscalPeriodClient.fiscalPeriodByDateCount(requestDto, "Bearer " + token);
+            if (responseDto.getStatusCode().value() == 200 && Objects.requireNonNull(responseDto.getBody()).isSuccess()) {
                 return responseDto.getBody().getData();
-            }else {
+            } else {
                 throw new BadRequestException("Error retrieving fiscal period details for Loan Request ID: "
-                        + loanDetailDto.getLoanId());            }
+                        + loanDetailDto.getLoanId());
+            }
 
         } catch (Exception e) {
             e.printStackTrace();
