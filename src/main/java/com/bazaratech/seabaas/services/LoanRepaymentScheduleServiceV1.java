@@ -1496,8 +1496,7 @@ public class LoanRepaymentScheduleServiceV1 {
     ) {
         int tenorInDays = convertTenorToDays(tenor, tenorUnit, years, startDate, endDate);
         int repaymentPeriodInDays = getRepaymentPeriodInDays(frequency, customPeriod, years);
-        int totalPeriods = (int) Math.ceil((double) tenorInDays / repaymentPeriodInDays);
-
+        int totalPeriods = tenorInDays / repaymentPeriodInDays;
         return Math.max(1, totalPeriods);
     }
 
@@ -1521,8 +1520,8 @@ public class LoanRepaymentScheduleServiceV1 {
             return switch (customPeriod) {
                 case DAYS -> 1;
                 case WEEKS -> 7;
-                case MONTHS -> 30;
-                case QUARTERS -> 90;
+                case MONTHS -> years / 12;
+                case QUARTERS -> years / 4;
                 case YEARS -> years;
                 default -> throw new IllegalArgumentException("Invalid custom period: " + customPeriod);
             };
@@ -1531,9 +1530,9 @@ public class LoanRepaymentScheduleServiceV1 {
         return switch (frequency.toUpperCase()) {
             case "DAILY" -> 1;
             case "WEEKLY" -> 7;
-            case "MONTHLY" -> 30;
-            case "QUARTERLY" -> 90;
-            case "BI_ANNUALLY" -> 180;
+            case "MONTHLY" -> years / 12;
+            case "QUARTERLY" -> years / 4;
+            case "BI_ANNUALLY" -> years / 2;
             case "ANNUALLY" -> years;
             default -> throw new IllegalArgumentException("Invalid repayment frequency: " + frequency);
         };
