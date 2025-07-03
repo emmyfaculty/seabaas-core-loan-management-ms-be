@@ -1470,10 +1470,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
-            loanRepaymentScheduleDto.setTotalOutstandingBalance(
-                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
-                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
-                            .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+            loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
