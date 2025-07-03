@@ -1680,18 +1680,7 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-    /**
-     * Calculates the total number of repayment periods based on tenor and repayment frequency.
-     * Properly handles different units for tenor and repayment frequency.
-     *
-     * @param tenor The tenor value (e.g., 6 for "6 weeks")
-     * @param tenorUnit The tenor unit (DAYS, WEEKS, MONTHS, QUARTERS, YEARS)
-     * @param frequency The repayment frequency (DAILY, WEEKLY, MONTHLY, etc.)
-     * @param startDate Loan start date
-     * @param endDate Loan end date (calculated from tenor)
-     * @param customPeriod Custom period for CUSTOM frequency
-     * @return Total number of repayment periods
-     */
+
     private int calculateTotalRepaymentPeriods(
             int tenor,
             String tenorUnit,
@@ -1712,13 +1701,7 @@ public class LoanRepaymentScheduleServiceV1 {
         return Math.max(1, totalPeriods); // Ensure at least 1 period
     }
 
-    /**
-     * Converts tenor value and unit to equivalent days.
-     *
-     * @param tenor The tenor value
-     * @param tenorUnit The tenor unit
-     * @return Tenor duration in days
-     */
+
     private int convertTenorToDays(int tenor, String tenorUnit) {
         return switch (tenorUnit.toUpperCase()) {
             case "DAYS" -> tenor;
@@ -1731,13 +1714,7 @@ public class LoanRepaymentScheduleServiceV1 {
         };
     }
 
-    /**
-     * Gets the repayment period duration in days for a given frequency.
-     *
-     * @param frequency The repayment frequency
-     * @param customPeriod Custom period for CUSTOM frequency
-     * @return Repayment period duration in days
-     */
+
     private int getRepaymentPeriodInDays(String frequency, LoanCustomTenorPeriod customPeriod) {
         if ("CUSTOM".equalsIgnoreCase(frequency)) {
             return switch (customPeriod) {
@@ -1761,17 +1738,6 @@ public class LoanRepaymentScheduleServiceV1 {
         };
     }
 
-    /**
-     * Alternative method using actual date calculations for more precision.
-     * Use this when you need exact date-based calculations.
-     *
-     * @param tenor The tenor value
-     * @param tenorUnit The tenor unit
-     * @param frequency The repayment frequency
-     * @param startDate Loan start date
-     * @param customPeriod Custom period for CUSTOM frequency
-     * @return Total number of repayment periods
-     */
     private int calculateTotalRepaymentPeriodsExact(
             int tenor,
             String tenorUnit,
@@ -1786,14 +1752,6 @@ public class LoanRepaymentScheduleServiceV1 {
         return countRepaymentPeriods(startDate, endDate, frequency, customPeriod);
     }
 
-    /**
-     * Calculates the actual end date based on tenor and unit.
-     *
-     * @param startDate Loan start date
-     * @param tenor Tenor value
-     * @param tenorUnit Tenor unit
-     * @return Calculated end date
-     */
     private LocalDate calculateActualEndDate(LocalDate startDate, int tenor, String tenorUnit) {
         return switch (tenorUnit.toUpperCase()) {
             case "DAYS" -> startDate.plusDays(tenor);
@@ -1806,15 +1764,6 @@ public class LoanRepaymentScheduleServiceV1 {
         };
     }
 
-    /**
-     * Counts the actual number of repayment periods between two dates.
-     *
-     * @param startDate Start date
-     * @param endDate End date
-     * @param frequency Repayment frequency
-     * @param customPeriod Custom period for CUSTOM frequency
-     * @return Number of repayment periods
-     */
     private int countRepaymentPeriods(
             LocalDate startDate,
             LocalDate endDate,
