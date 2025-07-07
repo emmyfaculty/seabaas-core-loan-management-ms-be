@@ -552,7 +552,8 @@ public class LoanRepaymentScheduleServiceV1 {
 
         // Generate due dates
         List<LocalDate> dueDates = new ArrayList<>();
-        List<Integer> effectiveDaysList = new ArrayList<>();        LocalDate currentDate = startDate;
+        List<Integer> effectiveDaysList = new ArrayList<>();
+        LocalDate currentDate = startDate;
         int fixedDueDay = startDate.getDayOfMonth();
         for (int i = 0; i < totalPeriods; i++) {
             LocalDate dueDate = calculateDueDate(
@@ -566,20 +567,16 @@ public class LoanRepaymentScheduleServiceV1 {
             if (isActual360 && "MONTHLY".equals(loanDetails.getRepaymentFrequency().name())) {
                 dueDate = adjustToSameDay(dueDate, fixedDueDay);
             }
-            int effectiveDays = (int) ChronoUnit.DAYS.between(startDate, endDate);
-//            calculateEffectiveDays(currentDate, dueDate, isActual360);
+            int effectiveDays = (int) ChronoUnit.DAYS.between(currentDate, dueDate);
             dueDates.add(dueDate);
             effectiveDaysList.add(effectiveDays);
             currentDate = dueDate;
         }
 
-        // Set up moratorium periods using converted periods
         List<Boolean> skipPeriod = new ArrayList<>(Collections.nCopies(totalPeriods, false));
         for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
             skipPeriod.set(i, true);
         }
-
-        // Calculate periodic interest rate
         int frequencyPerYear = switch (loanDetails.getRepaymentFrequency()) {
             case DAILY -> daysInYear;
             case WEEKLY -> 52;
@@ -605,7 +602,6 @@ public class LoanRepaymentScheduleServiceV1 {
             adjustedPrincipal = loanPrincipal.add(moratoriumInterest);
         }
 
-        // Calculate EMI for reducing balance method using adjusted principal
         BigDecimal emi = BigDecimal.ZERO;
         if (ratePerPeriod.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
             // Standard EMI calculation: P * r * (1+r)^n / ((1+r)^n - 1)
@@ -619,7 +615,6 @@ public class LoanRepaymentScheduleServiceV1 {
             emi = adjustedPrincipal.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         }
 
-        // Build schedule entries
         BigDecimal outstandingPrincipal = loanPrincipal;
         int gracePeriod = getGracePeriodInDays(product);
 
@@ -642,7 +637,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setTotalAmount(BigDecimal.ZERO);
 
                 if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-                    BigDecimal interestForPeriod = loanPrincipal.multiply(loanDetails.getInterestRate()
+                    BigDecimal interestForPeriod = outstandingPrincipal.multiply(loanDetails.getInterestRate()
                                     .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                             .multiply(dayFraction);
                     dto.setInterest(roundBigDecimalAmount(interestForPeriod));
@@ -654,7 +649,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
             } else {
 
-                BigDecimal interestForPeriod = loanPrincipal.multiply(loanDetails.getInterestRate()
+                BigDecimal interestForPeriod = outstandingPrincipal.multiply(loanDetails.getInterestRate()
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(dayFraction);
                 BigDecimal principalForPeriod = emi.subtract(interestForPeriod);
@@ -693,16 +688,14 @@ public class LoanRepaymentScheduleServiceV1 {
         if (!Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq()) ||
                 loanDetails.getMoratoriumValue() == null ||
                 loanDetails.getMoratoriumValue() == 0) {
-            return; // No validation needed for zero or null moratorium
+            return;
         }
 
-        // Special handling for weeks with monthly repayment
         if ("WEEKS".equals(loanDetails.getMoratoriumPeriod()) &&
                 LoanRepaymentFrequency.MONTHLY.equals(loanDetails.getRepaymentFrequency())) {
 
-            // 4+ weeks is valid for monthly repayment (4 weeks = 1 month)
             if (loanDetails.getMoratoriumValue() >= 4) {
-                return; // Valid - 4+ weeks is acceptable as 1+ months
+                return;
             } else {
                 throw new IllegalArgumentException(
                         String.format(
