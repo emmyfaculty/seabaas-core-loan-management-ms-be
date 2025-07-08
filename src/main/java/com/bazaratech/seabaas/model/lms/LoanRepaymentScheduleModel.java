@@ -152,5 +152,11 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Transient
     private String currency;
+
+    @Column(name = "lm_periods_in_days")
+    private int periodsInDay;
+
+    @Column(name = "lm_deferred_interest")
+    private BigDecimal deferredInterest;
 }
 
