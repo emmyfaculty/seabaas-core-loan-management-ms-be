@@ -1652,6 +1652,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+            loanRepaymentScheduleDto.setDeferredInterest(loanRepaymentScheduleModel.getDeferredInterest());
+            loanRepaymentScheduleDto.setPeriodsInDay(loanRepaymentScheduleModel.getPeriodsInDay());
 
             if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE) &&  loan.getIsMoratoriumReq()
                     && loanRepaymentScheduleDto.getPrincipal() != null && loanRepaymentScheduleDto.getPrincipal().compareTo(BigDecimal.ZERO) == 0) {
@@ -1687,7 +1689,6 @@ public class LoanRepaymentScheduleService {
         loanRepaymentScheduleResponseDto.setGracePeriod(
                 loan.getIsGraceReq() ? String.format("%s %s", loan.getGraceValue(), loan.getGracePeriod().name())
                         : "0 DAYS");
-
         return loanRepaymentScheduleResponseDto;
     }
 
