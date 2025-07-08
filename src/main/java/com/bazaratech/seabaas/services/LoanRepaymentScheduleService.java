@@ -1470,10 +1470,15 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
-            loanRepaymentScheduleDto.setTotalOutstandingBalance(
-                    handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
-                            loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
-                            .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+            if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE) &&  loan.getIsMoratoriumReq()
+                    && loanRepaymentScheduleDto.getPrincipal() != null && loanRepaymentScheduleDto.getPrincipal().compareTo(BigDecimal.ZERO) == 0) {
+                loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
+            } else {
+                loanRepaymentScheduleDto.setTotalOutstandingBalance(
+                        handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
+                                loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
+                                .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+            }
 
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }

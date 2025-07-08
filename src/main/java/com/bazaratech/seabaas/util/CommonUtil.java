@@ -2133,7 +2133,6 @@ public class CommonUtil {
         return  account;
     }
 
-
     public static Map<String, Object> getComputeDays(ProductResponseDto product) {
         PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
         String raw = cfg.getIntComputeDays();
@@ -2156,8 +2155,12 @@ public class CommonUtil {
                 yearDays = 365;
                 break;
             case "Actual/Actual":
-            case "30E/360":
                 yearDays = Year.now().length();
+                break;
+            case "30E/360":
+                computeType =  DayCountConvention.ACTUAL_30E.name();
+
+                yearDays = 360;
                 break;
             default:
                 String[] parts = raw.split("/");
