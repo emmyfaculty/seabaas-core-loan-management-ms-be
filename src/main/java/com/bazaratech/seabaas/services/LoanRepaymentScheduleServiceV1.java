@@ -741,21 +741,18 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setTotalAmount(BigDecimal.ZERO);
 
                 if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-                    // For INCLUDED_IN_LOAN moratorium, opening balance stays the same (original loan principal)
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(loanPrincipal));
+                    // For INCLUDED_IN_LOAN moratorium, opening balance reflects current outstanding
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
 
-                    // Calculate interest on original principal (not accumulated)
-                    BigDecimal interestForPeriod = loanPrincipal.multiply(loanDetails.getInterestRate()
+                    // Calculate interest on current outstanding principal
+                    BigDecimal interestForPeriod = outstandingPrincipal.multiply(loanDetails.getInterestRate()
                                     .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                             .multiply(dayFraction);
                     dto.setInterest(roundBigDecimalAmount(interestForPeriod));
 
-                    // Outstanding principal balance = original principal + interest for this period only
-                    BigDecimal outstandingForPeriod = loanPrincipal.add(interestForPeriod);
-                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingForPeriod));
-
-                    // For EMI calculation later, we still need to accumulate internally
-//                    outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
+                    // FIXED: Accumulate interest to outstanding balance during moratorium
+                    outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 } else {
                     // For other moratorium types, opening balance reflects current outstanding
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
