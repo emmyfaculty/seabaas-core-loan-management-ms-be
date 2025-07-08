@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import java.math.BigDecimal;
 
+import org.springframework.cglib.core.Local;
+
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 
 @Getter
@@ -45,6 +47,8 @@ public class LoanRepaymentScheduleDto implements Serializable {
     private BigDecimal openingPrincialBalance;
     private LocalDate gracePeriod;
     private LocalDate dateFullyPaid;
+    private int periodsInDay;
+    private BigDecimal deferredInterest;
 
 }
 
