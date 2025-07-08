@@ -289,7 +289,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
     }
 
-
     public List<LoanRepaymentScheduleDto> processFixedPayment(
             LoanModel loanDetails,
             LocalDate startDate,
@@ -407,6 +406,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal fixedPrincipalPayment = loanPrincipal
                 .divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
+        // Calculate total moratorium interest for INCLUDED_IN_LOAN
         BigDecimal totalMoratoriumInterest = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
@@ -419,6 +419,7 @@ public class LoanRepaymentScheduleServiceV1 {
             }
         }
 
+        // Calculate deferred interest per repayment period
         BigDecimal deferredInterestPerPeriod = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                 && totalMoratoriumInterest.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
@@ -441,14 +442,18 @@ public class LoanRepaymentScheduleServiceV1 {
             dto.setScheduleStartDate(periodStartDate);
             int effectiveDays = effectiveDaysList.get(i);
 
+            // Set periods in day (effective days for this period)
             dto.setPeriodsInDay(effectiveDays);
 
-
+            // Set deferred interest based on whether this is a moratorium or repayment period
             if (skipPeriod.get(i)) {
+                // Moratorium periods have no deferred interest
                 dto.setDeferredInterest(BigDecimal.ZERO);
             } else if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                // Repayment periods get the distributed moratorium interest only for INCLUDED_IN_LOAN
                 dto.setDeferredInterest(roundBigDecimalAmount(deferredInterestPerPeriod));
             } else {
+                // No deferred interest for non-INCLUDED_IN_LOAN scenarios
                 dto.setDeferredInterest(BigDecimal.ZERO);
             }
 
@@ -459,26 +464,36 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setTotalAmount(BigDecimal.ZERO);
 
                 if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                    // For INCLUDED_IN_LOAN moratorium, opening balance stays the same (original loan principal)
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(loanPrincipal));
 
+                    // Calculate interest on original principal (not accumulated) using day fraction
                     BigDecimal interestForPeriod = loanPrincipal.multiply(loanDetails.getInterestRate()
                                     .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                             .multiply(dayFraction);
                     dto.setInterest(roundBigDecimalAmount(interestForPeriod));
 
+                    // Add interest to outstanding principal for this period
                     outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 } else {
+                    // For NOT_INCLUDED_IN_LOAN or other moratorium types, no interest during moratorium
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                    BigDecimal interestForPeriod = outstandingPrincipal.multiply(dailyInterestRate)
-                            .multiply(BigDecimal.valueOf(effectiveDays));
-                    dto.setInterest(roundBigDecimalAmount(interestForPeriod));
-
-                    outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
+                    dto.setInterest(BigDecimal.ZERO);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
             } else {
                 long daysInPeriod = isActual360 ? CommonUtil.DAYS_IN_MONTH : ChronoUnit.DAYS.between(periodStartDate, periodEndDate);
+
+                BigDecimal openingBalanceForPeriod;
+                if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration()) && i == moratoriumPeriodsInRepaymentFreq) {
+                    // For the first repayment period after INCLUDED_IN_LOAN moratorium, use original principal
+                    openingBalanceForPeriod = loanPrincipal;
+                    outstandingPrincipal = loanPrincipal.add(totalMoratoriumInterest); // Reset to original + accumulated interest
+                } else {
+                    openingBalanceForPeriod = outstandingPrincipal;
+                }
+
                 BigDecimal interestForPeriod = loanPrincipal
                         .multiply(dailyInterestRate)
                         .multiply(BigDecimal.valueOf(daysInPeriod));
@@ -500,7 +515,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     finalTotalPayment = totalPayment.add(deferredInterestPerPeriod);
                 }
 
-                dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+                dto.setOpeningPrincialBalance(roundBigDecimalAmount(openingBalanceForPeriod));
                 dto.setInterest(roundBigDecimalAmount(interestForPeriod));
                 dto.setPrincipal(roundBigDecimalAmount(principalForPeriod));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
@@ -662,6 +677,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         BigDecimal emi = BigDecimal.ZERO;
         if (ratePerPeriod.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
+            // Standard EMI calculation: P * r * (1+r)^n / ((1+r)^n - 1)
             BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
             BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
             emi = adjustedPrincipal
@@ -678,6 +694,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal annualInterest = loanPrincipal.multiply(loanDetails.getInterestRate())
                 .divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
+        // Calculate total moratorium interest for INCLUDED_IN_LOAN
         BigDecimal totalMoratoriumInterest = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             for (int i = 0; i < moratoriumPeriodsInRepaymentFreq; i++) {
@@ -690,6 +707,7 @@ public class LoanRepaymentScheduleServiceV1 {
             }
         }
 
+        // Calculate deferred interest per repayment period
         BigDecimal deferredInterestPerPeriod = BigDecimal.ZERO;
         if (totalMoratoriumInterest.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
             deferredInterestPerPeriod = totalMoratoriumInterest.divide(
@@ -704,11 +722,15 @@ public class LoanRepaymentScheduleServiceV1 {
             dto.setScheduleStartDate(i == 0 ? startDate : dueDates.get(i - 1));
             int effectiveDays = effectiveDaysList.get(i);
 
+            // Set periods in day (effective days for this period)
             dto.setPeriodsInDay(effectiveDays);
 
+            // Set deferred interest based on whether this is a moratorium or repayment period
             if (skipPeriod.get(i)) {
+                // Moratorium periods have no deferred interest
                 dto.setDeferredInterest(BigDecimal.ZERO);
             } else {
+                // Repayment periods get the distributed moratorium interest
                 dto.setDeferredInterest(roundBigDecimalAmount(deferredInterestPerPeriod));
             }
 
@@ -719,18 +741,23 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setTotalAmount(BigDecimal.ZERO);
 
                 if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                    // For INCLUDED_IN_LOAN moratorium, opening balance stays the same (original loan principal)
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(loanPrincipal));
 
+                    // Calculate interest on original principal (not accumulated)
                     BigDecimal interestForPeriod = loanPrincipal.multiply(loanDetails.getInterestRate()
                                     .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                             .multiply(dayFraction);
                     dto.setInterest(roundBigDecimalAmount(interestForPeriod));
 
+                    // Outstanding principal balance = original principal + interest for this period only
                     BigDecimal outstandingForPeriod = loanPrincipal.add(interestForPeriod);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingForPeriod));
 
-                    outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
+                    // For EMI calculation later, we still need to accumulate internally
+//                    outstandingPrincipal = outstandingPrincipal.add(interestForPeriod);
                 } else {
+                    // For other moratorium types, opening balance reflects current outstanding
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                     dto.setInterest(BigDecimal.ZERO);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
@@ -1067,6 +1094,8 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel
                     .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
+            loanRepaymentScheduleModel.setDeferredInterest(LoanRepaymentScheduleDto.getDeferredInterest());
+            loanRepaymentScheduleModel.setPeriodsInDay(LoanRepaymentScheduleDto.getPeriodsInDay());
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
             if (loanDetails.getIsMoratoriumReq()) {
