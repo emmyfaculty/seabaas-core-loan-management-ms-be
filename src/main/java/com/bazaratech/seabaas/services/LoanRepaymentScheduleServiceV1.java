@@ -44,7 +44,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -714,12 +713,14 @@ public class LoanRepaymentScheduleServiceV1 {
 
             if (skip.get(i)) {
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
-
                 BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(dayFrac);
-
-                dto.setInterest(roundBigDecimalAmount(interestThis));
+                if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                    dto.setInterest(roundBigDecimalAmount(interestThis));
+                } else {
+                    dto.setInterest(BigDecimal.ZERO);
+                }
                 dto.setPrincipal(BigDecimal.ZERO);
                 dto.setTotalAmount(BigDecimal.ZERO); // No payment during moratorium
                 dto.setDeferredInterest(BigDecimal.ZERO);
