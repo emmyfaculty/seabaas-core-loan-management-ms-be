@@ -694,6 +694,7 @@ public class LoanService {
             loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
+            loanRequestModel.setPerformanceCategoryGroup(PerfomanceConfigurationEnum.Closed);
             loanRequestModel.setIsLoanRequest(true);
             loanRequestModel.setIsLoanRecord(false);
 
@@ -808,6 +809,7 @@ public class LoanService {
             loanModel.setLoanRequestType(LoanRequestType.WRITE_OFF);
             loanModel.setApplicationStage(LoanActivityState.CLOSED);
             loanModel.setStatus(LoanStatus.CLOSED_WRITTEN_OFF);
+            loanModel.setPerformanceCategoryGroup(PerfomanceConfigurationEnum.Closed);
             LoanModel updatedLoan = loanRepository.save(loanModel);
 
             //Store the loan request model
