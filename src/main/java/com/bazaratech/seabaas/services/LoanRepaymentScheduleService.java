@@ -1470,6 +1470,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
             loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+            loanRepaymentScheduleDto.setDeferredInterest(loanRepaymentScheduleModel.getDeferredInterest());
+            loanRepaymentScheduleDto.setPeriodsInDay(loanRepaymentScheduleModel.getPeriodsInDay());
             if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE) &&  loan.getIsMoratoriumReq()
                     && loanRepaymentScheduleDto.getPrincipal() != null && loanRepaymentScheduleDto.getPrincipal().compareTo(BigDecimal.ZERO) == 0) {
                 loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
