@@ -1339,10 +1339,12 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
 
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
+                    "Bearer " + token, CUSTOMER_CATEGORY);
             commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
