@@ -1775,7 +1775,9 @@ public class LoanService {
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
+                    "Bearer " + token, CUSTOMER_CATEGORY );
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
