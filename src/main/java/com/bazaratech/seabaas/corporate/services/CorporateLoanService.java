@@ -180,7 +180,8 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
-                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
                 commonUtil.customerWithinAllowedObligorLimit(
                         request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
