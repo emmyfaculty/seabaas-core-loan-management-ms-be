@@ -1308,9 +1308,9 @@ public class CommonUtil {
         }
     }
 
-    private BigDecimal retrieveGlobalObligorLimit(String token) {
+    private BigDecimal retrieveGlobalObligorLimit(String token, String customerCategory) {
         try {
-            return retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+            return retrieveProductDetails.retrieveGlobalObligorLimit(customerCategory, "Bearer " + token);
         } catch (Exception e) {
             log.error("Failed to retrieve global obligor limit", e);
             throw new ObligorLimitException("Failed to retrieve global obligor limit", e);
@@ -1340,7 +1340,7 @@ public class CommonUtil {
         }
     }
 
-    public BigDecimal determineApplicableObligorLimit(String customerId, String token) {
+    public BigDecimal determineApplicableObligorLimit(String customerId, String token, String customerCategory) {
         BigDecimal individualLimit = retrieveIndividualObligorLimit(customerId, token);
         if (individualLimit != null) {
             log.info("Using individual obligor limit set on  customer: {} - Amount: {}",
@@ -1348,7 +1348,7 @@ public class CommonUtil {
             return individualLimit;
         }
 
-        BigDecimal globalLimit = retrieveGlobalObligorLimit(token);
+        BigDecimal globalLimit = retrieveGlobalObligorLimit(token, customerCategory);
         if (globalLimit != null) {
             log.info("Using global obligor limit for customer: {} - Amount: {}",
                     customerId, globalLimit);
