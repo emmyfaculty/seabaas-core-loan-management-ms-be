@@ -365,7 +365,7 @@ public class LoanService {
         }
 
         try {
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token);
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token, CUSTOMER_CATEGORY);
 
             if (obligorLimit == null) {
                 log.warn("No obligor limit found for customer: {} - using individual and global limit", loanDto.getCustomerId());
@@ -538,7 +538,8 @@ public class LoanService {
             //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
 
-            validateObligorLimit(request.getLoan(), token, false);
+//            validateObligorLimit(request.getLoan(), token, false);
+            validateObligorLimitNew(request.getLoan(), token, false);
 
 //            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
             boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
