@@ -460,6 +460,7 @@ public class CommonUtil {
         LoanTenorPeriod tenorPeriod;
         BigDecimal principal;
         BigDecimal interestRate;
+        LoanRepaymentPattern repaymentPattern;
 
         // Checking if a loan term was modified
         boolean isTenorValueChanged = !request.getTenorValue()
@@ -470,23 +471,27 @@ public class CommonUtil {
         boolean isInterestRateChanged = request.getInterestRate().compareTo(loan.getInterestRate()) != 0;
         boolean repaymentStartDateChanged = request.getRepaymentStartDate() != null;
 
+        boolean repaymentPatternChanged = !request.getRepaymentPattern().equals(loan.getRepaymentPattern());
+
         // Determine the updated loan terms
         if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged
-                || repaymentStartDateChanged) {
+                || repaymentStartDateChanged || repaymentPatternChanged) {
             tenorValue = request.getTenorValue();
             tenorPeriod = request.getTenorPeriod();
             principal = request.getPrincipal();
             interestRate = request.getInterestRate();
+            repaymentPattern = request.getRepaymentPattern();
             isAtLeastOneLoanTermModified = true;
         } else {
             tenorValue = loan.getTenorValue();
             tenorPeriod = loan.getTenorPeriod();
             principal = loan.getPrincipal();
             interestRate = loan.getInterestRate();
+            repaymentPattern = request.getRepaymentPattern();
         }
 
         return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate, isAtLeastOneLoanTermModified,
-                request.getRepaymentStartDate());
+                request.getRepaymentStartDate(), repaymentPattern);
     }
 
     public static UserProfileDto getCurrentUserProfile() {
