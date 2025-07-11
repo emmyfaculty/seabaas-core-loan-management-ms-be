@@ -66,6 +66,7 @@ import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 
 /**
  * Service class responsible for managing loan operations.
@@ -121,6 +122,8 @@ public class LoanService {
     private final ProductRepository productRepository;
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
+    private final CustomerObligorLimitRepository customerObligorLimitRepository;
+    private final OverdraftContractRepository overdraftContractRepository;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -137,7 +140,9 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper) {
+                       ObjectMapper objectMapper,
+                       CustomerObligorLimitRepository customerObligorLimitRepository,
+                       OverdraftContractRepository overdraftContractRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -166,6 +171,8 @@ public class LoanService {
         this.productRepository = productRepository;
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
+        this.customerObligorLimitRepository = customerObligorLimitRepository;
+        this.overdraftContractRepository = overdraftContractRepository;
     }
 
     @SneakyThrows
@@ -186,7 +193,8 @@ public class LoanService {
 
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+//            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+            validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
 
 //            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
@@ -349,6 +357,27 @@ public class LoanService {
 
 
         commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
+    }
+
+    public void validateObligorLimitNew(LoanDto loanDto, String token, boolean isALoanBookingRequest){
+        if (loanDto == null || !StringUtils.hasText(loanDto.getCustomerId())) {
+            throw new BadRequestException("An error occurred: CustomerId missing!");
+        }
+
+        try {
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token);
+
+            if (obligorLimit == null) {
+                log.warn("No obligor limit found for customer: {} - using individual and global limit", loanDto.getCustomerId());
+                return;
+            }
+
+            commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
+
+        } catch (ObligorLimitException e) {
+            log.error("Failed to validate obligor limit for customer: {}", loanDto.getCustomerId(), e);
+            throw new InsufficientFundsException("Unable to validate obligor limit. Please try again later.");
+        }
     }
 
     private void validateDisbursementDate(LoanDto loanDto) {
