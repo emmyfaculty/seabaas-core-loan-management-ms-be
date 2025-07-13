@@ -2166,10 +2166,10 @@ public class CommonUtil {
                 break;
             case "Actual/Actual":
                 yearDays = Year.now().length();
+                computeType =  DayCountConvention.ACTUAL_ACTUAL.name();
                 break;
             case "30E/360":
                 computeType =  DayCountConvention.ACTUAL_30E.name();
-
                 yearDays = 360;
                 break;
             default:
