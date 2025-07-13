@@ -420,9 +420,13 @@ public class LoanRepaymentScheduleServiceV1 {
             // schdule endate is know
 //            BigDecimal dayFrac = BigDecimal.valueOf(days)
 //                    .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-
-            BigDecimal dayFrac =  BigDecimal.valueOf(days)
-                    .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            BigDecimal dayFrac = BigDecimal.ZERO;
+            if(DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
+                 dayFrac =  getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
+            }else {
+                 dayFrac =  BigDecimal.valueOf(days)
+                        .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            }
 
             if (skip.get(i)) {
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
@@ -647,9 +651,13 @@ public class LoanRepaymentScheduleServiceV1 {
             dto.setPeriodsInDay(days);
 //            BigDecimal dayFrac = BigDecimal.valueOf(days)
 //                    .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-            BigDecimal dayFrac =  BigDecimal.valueOf(days)
-                    .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-
+            BigDecimal dayFrac = BigDecimal.ZERO;
+            if(DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
+                dayFrac =  getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
+            }else {
+                dayFrac =  BigDecimal.valueOf(days)
+                        .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            }
             if (skip.get(i)) {
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
@@ -843,9 +851,13 @@ public class LoanRepaymentScheduleServiceV1 {
 //            BigDecimal dayFrac = BigDecimal.valueOf(days)
 //                    .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
-            BigDecimal dayFrac =  BigDecimal.valueOf(days)
-                    .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-
+            BigDecimal dayFrac = BigDecimal.ZERO;
+            if(DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
+                dayFrac =  getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
+            }else {
+                dayFrac =  BigDecimal.valueOf(days)
+                        .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            }
 
             if (skip.get(i)) {
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
@@ -1114,9 +1126,13 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
 
-            BigDecimal dayFrac =  BigDecimal.valueOf(days)
-                    .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-
+            BigDecimal dayFrac = BigDecimal.ZERO;
+            if(DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
+                dayFrac =  getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
+            }else {
+                dayFrac =  BigDecimal.valueOf(days)
+                        .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            }
             BigDecimal periodInterest = loanPrincipal.multiply(loanDetails.getInterestRate()
                             .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                     .multiply(dayFrac);
@@ -1550,23 +1566,17 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate scheduleStartDate,
             LocalDate scheduleEndDate
     ) {
-        switch (DayCountConvention.valueOf(interestComputeType)) {
-            case ACTUAL_30E:
-//                return BigDecimal.valueOf(360);
-            return actualActualFraction(scheduleStartDate, scheduleEndDate);
-            case ACTUAL_365:
-                return BigDecimal.valueOf(365);
-            case ACTUAL_360:
-                return BigDecimal.valueOf(360);
-            case ACTUAL_ACTUAL:
-                return actualActualFraction(scheduleStartDate, scheduleEndDate);
-            default:
-                throw new BadRequestException(
-                        "Invalid interest compute type for product "
-                                + product.getResponseData().getId()
-                                + ": " + interestComputeType
-                );
-        }
+        return switch (DayCountConvention.valueOf(interestComputeType)) {
+            case ACTUAL_30E -> BigDecimal.valueOf(360);
+            case ACTUAL_365 -> BigDecimal.valueOf(365);
+            case ACTUAL_360 -> BigDecimal.valueOf(360);
+            case ACTUAL_ACTUAL -> actualActualFraction(scheduleStartDate, scheduleEndDate);
+            default -> throw new BadRequestException(
+                    "Invalid interest compute type for product "
+                            + product.getResponseData().getId()
+                            + ": " + interestComputeType
+            );
+        };
     }
 
     private BigDecimal actualActualFraction(LocalDate start, LocalDate end) {
