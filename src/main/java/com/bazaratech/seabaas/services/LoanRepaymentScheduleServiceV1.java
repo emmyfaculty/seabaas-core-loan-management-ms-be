@@ -1269,6 +1269,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
             loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
             loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
+            loanRepaymentScheduleModel.setScheduleStartDate(LoanRepaymentScheduleDto.getScheduleStartDate());
             loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
             loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
             loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
