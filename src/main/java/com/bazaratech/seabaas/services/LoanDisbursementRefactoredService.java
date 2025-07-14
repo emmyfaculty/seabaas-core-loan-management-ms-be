@@ -571,7 +571,7 @@ public class LoanDisbursementRefactoredService {
 
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
-                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRequest(true);
                 loanRequest.setIsLoanRecord(false);
                 loanRequest.setIsLoanDraft(false);
                 loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
@@ -676,7 +676,7 @@ public class LoanDisbursementRefactoredService {
 
             updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
-            loanRequest.setIsLoanRequest(false);
+            loanRequest.setIsLoanRequest(true);
             loanRequest.setIsLoanRecord(false);
             loanRequest.setIsLoanDraft(false);
             loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
