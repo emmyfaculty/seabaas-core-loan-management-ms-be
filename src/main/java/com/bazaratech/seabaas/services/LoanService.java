@@ -224,7 +224,7 @@ public class LoanService {
                 loanRequestModel.setLoanAccount(null);
                 loanRequestModel.setIsLoanDraft(false);
                 loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
-                loanRequestModel.setIsLoanRequest(false);
+                loanRequestModel.setIsLoanRequest(true);
                 loanRequestModel.setIsLoanRecord(false);
                 loanRequestModel.setProductName(product.getResponseData().getName());
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
@@ -1565,7 +1565,7 @@ public class LoanService {
             existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             existingLoan.setLastModifiedById(userProfile.getId());
             existingLoan.setLastModifiedDate(getCurrentTimestamp());
-            existingLoan.setIsLoanRequest(false);
+            existingLoan.setIsLoanRequest(true);
             existingLoan.setIsLoanRecord(false);
 
             loanRequestRepository.save(existingLoan);

@@ -208,7 +208,7 @@ public class CorporateLoanService {
                     loanRequestModel.setIsLoanDraft(false);
                     loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
                     loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
-                    loanRequestModel.setIsLoanRequest(false);
+                    loanRequestModel.setIsLoanRequest(true);
                     loanRequestModel.setIsLoanRecord(false);
                     loanRequestModel.setCreditLineId(request.getLoan().getCreditLineId());
                     loanRequestModel.setProductName(product.getResponseData().getName());
@@ -446,7 +446,7 @@ public class CorporateLoanService {
                 loanTranchRequest.setReviewerBranch(branchCode);
                 loanTranchRequest.setReviewerComment("Superuser approval");
                 loanTranchRequest.setStatus(LoanStatus.APPROVED);
-                loanTranchRequest.setIsLoanRequest(false);
+                loanTranchRequest.setIsLoanRequest(true);
                 loanTranchRequest.setIsLoanRecord(true);
                 loanTranchRequest.setReviewedById(userProfile.getId());
                 loanTranchRequest.setReviewedBy(userProfile.getUsername());
@@ -575,7 +575,7 @@ public class CorporateLoanService {
             loanTranchRequest.setLastModifiedById(userProfile.getId());
             loanTranchRequest.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
             loanTranchRequest.setReviewerBranch(branchCode);
-            loanTranchRequest.setIsLoanRequest(false);
+            loanTranchRequest.setIsLoanRequest(true);
             loanTranchRequest.setIsLoanRecord(true);
             loanTranchRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
             loanTranchRequest.setTranches(singleton(tranchModel));
@@ -1189,7 +1189,7 @@ public class CorporateLoanService {
             existingLoanRequest.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             existingLoanRequest.setLastModifiedById(userProfile.getId());
             existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-            existingLoanRequest.setIsLoanRequest(false);
+            existingLoanRequest.setIsLoanRequest(true);
             existingLoanRequest.setIsLoanRecord(false);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
