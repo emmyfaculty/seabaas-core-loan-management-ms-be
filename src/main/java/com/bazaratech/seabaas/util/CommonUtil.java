@@ -623,11 +623,11 @@ public class CommonUtil {
         return sumOfContracts;
     }
 
-    public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
+    public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest, LocalDate cobDate) {
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
-                && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now())
-                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
+                && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(cobDate)
+                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(cobDate))
                 && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
     }
 

@@ -46,6 +46,7 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -148,7 +149,7 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRunTriggerLoanRepayment.getCobDate());
 
 
 //                        CompletableFuture<Void> loanInterestAccrual = null;
@@ -224,7 +225,7 @@ public class EODService {
                 try {
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto);
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.get(0).getCobDate());
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                                 .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
@@ -360,13 +361,13 @@ public class EODService {
         }
 
         private void processScheduledDisbursement(Map<String, String> loanMap,
-                        HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto) {
+                                                  HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
                                                                 LoanTypesEnum.INDIVIDUAL.name()))
                                 .stream()
-                                .filter(CommonUtil::hasAnyDueDisbursement)
+                                .filter((data) -> CommonUtil.hasAnyDueDisbursement(data, cobDate))
                                 .forEach(loanRequest -> {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
