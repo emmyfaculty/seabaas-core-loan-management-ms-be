@@ -513,12 +513,10 @@ public class LoanService {
             loanTermRequest.setTenorPeriod(request.getLoan().getTenorPeriod());
             loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
             loanTermRequest.setRepaymentStartDate(request.getLoan().getRepaymentStartDate());
+            loanTermRequest.setRepaymentPattern(request.getLoan().getRepaymentPattern());
 
-            //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
-
             validateObligorLimit(request.getLoan(), token, false);
-
             boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
 
             if (!isValidationSuccess) {

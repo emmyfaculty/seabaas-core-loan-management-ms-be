@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.dto;
 
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,4 +21,5 @@ public class LoanTermsDto {
     private BigDecimal interestRate;
     private Boolean isAtLeastOneLoanTermModified;
     private LocalDate repaymentStartDate;
+    private LoanRepaymentPattern repaymentPattern;
 }

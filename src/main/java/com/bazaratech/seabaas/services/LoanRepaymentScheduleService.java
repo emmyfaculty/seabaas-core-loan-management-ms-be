@@ -267,6 +267,7 @@ public class LoanRepaymentScheduleService {
             loanTermRequest.setTenorPeriod(request.getTenorPeriod());
             loanTermRequest.setInterestRate(request.getInterestRate());
             loanTermRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+            loanTermRequest.setRepaymentPattern(request.getRepaymentPattern());
             // This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil
                     .determineLoanTerms(loanTermRequest, oldLoanRequest, loanOutstandingBalanceDto);
