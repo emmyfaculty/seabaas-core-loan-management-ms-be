@@ -701,7 +701,6 @@ public class DashboardFiltersCommonUtil {
         spec = spec.and((root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("isPlacement"), false)
         );
-        //Account number search should out weigh all other parameters
         if(StringUtils.isNotBlank(acctNo)) {
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("acctNo"), acctNo));
