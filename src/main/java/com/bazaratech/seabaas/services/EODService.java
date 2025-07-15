@@ -107,7 +107,7 @@ public class EODService {
         public void runEODService(HttpServletRequest httpServletRequest,
                                   Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
                 LocalDateTime startTime = LocalDateTime.now();
-                log.info("EodActivitiesService | STARTED");
+                log.info("EodActivitiesService | STARTED {}", eodRequestDto);
 
                 try {
 
