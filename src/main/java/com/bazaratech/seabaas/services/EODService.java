@@ -361,6 +361,7 @@ public class EODService {
 
         private void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
+                log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
