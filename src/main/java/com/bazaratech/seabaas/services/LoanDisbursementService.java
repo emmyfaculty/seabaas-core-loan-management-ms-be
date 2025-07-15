@@ -401,7 +401,7 @@ public class LoanDisbursementService {
 
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
-                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRequest(true);
                 loanRequest.setIsLoanRecord(false);
                 loanRequest.setIsLoanDraft(false);
                 loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
@@ -506,7 +506,7 @@ public class LoanDisbursementService {
 
             updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
-            loanRequest.setIsLoanRequest(false);
+            loanRequest.setIsLoanRequest(true);
             loanRequest.setIsLoanRecord(false);
             loanRequest.setIsLoanDraft(false);
             loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);

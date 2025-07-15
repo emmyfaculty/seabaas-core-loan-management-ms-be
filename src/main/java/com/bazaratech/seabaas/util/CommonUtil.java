@@ -38,6 +38,7 @@ import java.util.stream.Stream;
 import com.bazaratech.seabaas.client.user.*;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.enums.DayCountConvention;
+import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
@@ -477,7 +478,7 @@ public class CommonUtil {
         LoanTenorPeriod tenorPeriod;
         BigDecimal principal;
         BigDecimal interestRate;
-
+        LoanRepaymentPattern repaymentPattern;
         // Checking if a loan term was modified
         boolean isTenorValueChanged = !request.getTenorValue()
                 .equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
@@ -486,24 +487,28 @@ public class CommonUtil {
                 .compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
         boolean isInterestRateChanged = request.getInterestRate().compareTo(loan.getInterestRate()) != 0;
         boolean repaymentStartDateChanged = request.getRepaymentStartDate() != null;
+        boolean repaymentPatternChanged = !request.getRepaymentPattern().equals(loan.getRepaymentPattern());
+
 
         // Determine the updated loan terms
         if (isTenorValueChanged || isTenorPeriodChanged || isPrincipalChanged || isInterestRateChanged
-                || repaymentStartDateChanged) {
+                || repaymentStartDateChanged || repaymentPatternChanged) {
             tenorValue = request.getTenorValue();
             tenorPeriod = request.getTenorPeriod();
             principal = request.getPrincipal();
             interestRate = request.getInterestRate();
+            repaymentPattern = request.getRepaymentPattern();
             isAtLeastOneLoanTermModified = true;
         } else {
             tenorValue = loan.getTenorValue();
             tenorPeriod = loan.getTenorPeriod();
             principal = loan.getPrincipal();
+            repaymentPattern = request.getRepaymentPattern();
             interestRate = loan.getInterestRate();
         }
 
         return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate, isAtLeastOneLoanTermModified,
-                request.getRepaymentStartDate());
+                request.getRepaymentStartDate(),repaymentPattern);
     }
 
     public static UserProfileDto getCurrentUserProfile() {
@@ -635,11 +640,11 @@ public class CommonUtil {
         return sumOfContracts;
     }
 
-    public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest) {
+    public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest, LocalDate cobDate) {
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
-                && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(LocalDate.now())
-                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now()))
+                && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(cobDate)
+                || disbursement.getScheduledDisbursementDate().toLocalDate().isEqual(cobDate))
                 && disbursement.getDisbursementStatus().equals(DisbursementStatusEnum.PENDING))));
     }
 
@@ -2156,6 +2161,7 @@ public class CommonUtil {
                 break;
             case "Actual/Actual":
                 yearDays = Year.now().length();
+                computeType =  DayCountConvention.ACTUAL_ACTUAL.name();
                 break;
             case "30E/360":
                 computeType =  DayCountConvention.ACTUAL_30E.name();
