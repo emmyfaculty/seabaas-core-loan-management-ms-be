@@ -34,6 +34,7 @@ import com.bazaratech.seabaas.util.CommonUtil;
 import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.simpleframework.xml.core.Complete;
@@ -107,7 +108,7 @@ public class EODService {
         public void runEODService(HttpServletRequest httpServletRequest,
                                   Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
                 LocalDateTime startTime = LocalDateTime.now();
-                log.info("EodActivitiesService | STARTED");
+                log.info("EodActivitiesService | STARTED ");
 
                 try {
 
@@ -362,6 +363,9 @@ public class EODService {
 
         private void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
+
+                log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
+
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -369,8 +373,7 @@ public class EODService {
                                 .stream()
                                 .filter((data) -> CommonUtil.hasAnyDueDisbursement(data, cobDate))
                                 .forEach(loanRequest -> {
-                                        log.info("Processing Loan disbursement for Loan Request ID ["
-                                                        + loanRequest.getRequestId() + "]");
+                                        log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                                         try {
                                                 Collection<LoanTranchModel> loanDisbursements = loanTranchRepository
                                                                 .findAllByRequestId(loanRequest.getRequestId());

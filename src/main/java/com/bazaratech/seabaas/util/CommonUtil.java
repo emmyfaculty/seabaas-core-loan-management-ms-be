@@ -624,6 +624,7 @@ public class CommonUtil {
     }
 
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest, LocalDate cobDate) {
+        log.info("hasAnyDueDisbursement {}" + loanRequest);
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
                 && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(cobDate)
