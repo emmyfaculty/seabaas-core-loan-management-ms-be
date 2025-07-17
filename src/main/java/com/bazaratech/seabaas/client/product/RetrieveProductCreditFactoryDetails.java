@@ -1,5 +1,6 @@
 package com.bazaratech.seabaas.client.product;
 
+import com.bazaratech.seabaas.dto.IndividualObligorResponse;
 import com.bazaratech.seabaas.dto.ObligorLimitResponseDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.exceptions.InternalErrorException;
@@ -83,6 +84,38 @@ public class RetrieveProductCreditFactoryDetails {
         } catch(Exception ex) {
             log.error("RetrieveProductCreditFactoryDetails | retrieveGlobalObligorLimit | {} not found", customerCategory);
         }
+        return null;
+    }
+
+    /**
+     * Fetches individual obligor limit for a specific customer
+     */
+    public IndividualObligorResponse fetchIndividualObligorLimit(String customerId, String token) {
+        try {
+            log.debug("Fetching individual obligor limit for customer: {}", customerId);
+
+            ResponseEntity<IndividualObligorResponse> response =
+                    productRetrieverClient.fetchIndividualObligorLimitDetails(customerId, token);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                IndividualObligorResponse responseBody = response.getBody();
+                if (responseBody != null && responseBody.isStatus()) {
+                    log.debug("Successfully retrieved individual obligor limit for customer: {}", customerId);
+                    return responseBody;
+                }
+            } else if (response.getStatusCode().is4xxClientError()) {
+                log.debug("Individual obligor limit not found for customer: {} - Status: {}",
+                        customerId, response.getStatusCode());
+            } else {
+                log.warn("Failed to fetch individual obligor limit for customer: {} - Status: {}",
+                        customerId, response.getStatusCode());
+            }
+
+        } catch (Exception ex) {
+            log.warn("Exception while fetching individual obligor limit for customer: {} - {}",
+                    customerId, ex.getMessage());
+        }
+
         return null;
     }
 }

@@ -36,8 +36,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
@@ -83,12 +85,6 @@ import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.configs.PropConfigs;
-import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
-import com.bazaratech.seabaas.dto.LoanTermsDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
@@ -100,10 +96,6 @@ import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.exceptions.AccountOperationException;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.CustomerKYCException;
-import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
 import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
@@ -160,6 +152,7 @@ public class CommonUtil {
     public static final int HOURS_IN_DAY = 24;
     public static final int WEEKS_IN_MONTH = 4;
     public static final int DAY_VALUE = 1;
+    private static final String CUSTOMER_CATEGORY = "Individual";
 
     public static final int DECIMAL_RESOLUTION = 10;
     public static final int maxPercent = 100;
@@ -187,6 +180,7 @@ public class CommonUtil {
     private final AccountManagementClient accountManagementClient;
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final AccountsRepository accountsRepository;
+    private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -1303,14 +1297,76 @@ public class CommonUtil {
             }
 
             if (obligorLimit != null && obligorLimit.compareTo(totalAfterNewLoan) < 0) {
-                throw new InsufficientFundsException(String.format(
-                        "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
-                        obligorLimit.setScale(2, RoundingMode.CEILING),
-                        totalLoanObligation.setScale(2, RoundingMode.CEILING)));
+                String errorMessage = String.format(
+                        "Customer's total loan obligation exceeds the allowed obligor limit. " +
+                                "Configured obligor limit: '%s', Current obligations: '%s', " +
+                                "Requested amount: '%s', Total after new loan: '%s'. " +
+                                "Please reduce the principal amount to proceed.",
+                        formatAmount(obligorLimit),
+                        formatAmount(totalLoanObligation),
+                        formatAmount(requestedPrincipal),
+                        formatAmount(totalAfterNewLoan)
+                );
+                throw new InsufficientFundsException(errorMessage);
             }
         } else {
             throw new InsufficientFundsException("An error occurred: CustomerId missing!");
         }
+    }
+
+    private BigDecimal retrieveGlobalObligorLimit(String token, String customerCategory) {
+        try {
+            return retrieveProductDetails.retrieveGlobalObligorLimit(customerCategory, "Bearer " + token);
+        } catch (Exception e) {
+            log.error("Failed to retrieve global obligor limit", e);
+            throw new ObligorLimitException("Failed to retrieve global obligor limit", e);
+        }
+    }
+    private BigDecimal retrieveIndividualObligorLimit(String customerId, String token) {
+        try {
+            log.debug("Fetching individual obligor limit for customer: {}", customerId);
+
+            IndividualObligorResponse response = retrieveProductDetails
+                    .fetchIndividualObligorLimit(customerId, "Bearer " + token);
+
+            if (response != null && response.isStatus() && response.getResponseData() != null) {
+                BigDecimal limit = response.getResponseData().getIndividualObligorLimit();
+                if (limit != null && limit.compareTo(BigDecimal.ZERO) > 0) {
+                    return limit;
+                }
+            }
+
+            log.debug("No individual obligor limit found via API for customer: {}", customerId);
+            return null;
+
+        } catch (Exception e) {
+            log.warn("Failed to retrieve individual obligor limit for customer: {} - {}",
+                    customerId, e.getMessage());
+            return null;
+        }
+    }
+
+    public BigDecimal determineApplicableObligorLimit(String customerId, String token, String customerCategory) {
+        BigDecimal individualLimit = retrieveIndividualObligorLimit(customerId, token);
+        if (individualLimit != null) {
+            log.info("Using individual obligor limit set on  customer: {} - Amount: {}",
+                    customerId, individualLimit);
+            return individualLimit;
+        }
+
+        BigDecimal globalLimit = retrieveGlobalObligorLimit(token, customerCategory);
+        if (globalLimit != null) {
+            log.info("Using global obligor limit for customer: {} - Amount: {}",
+                    customerId, globalLimit);
+            return globalLimit;
+        }
+
+        log.warn("No obligor limit found for customer: {} - neither individual nor global", customerId);
+        return null;
+    }
+
+    private String formatAmount(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.CEILING).toString();
     }
 
     public BigDecimal calculateTotalCustomerLoanObligation(

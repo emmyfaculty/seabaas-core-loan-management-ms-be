@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.client.product;
 
 import com.bazaratech.seabaas.configs.FeignClientConfig;
+import com.bazaratech.seabaas.dto.IndividualObligorResponse;
 import com.bazaratech.seabaas.dto.ObligorLimitResponseDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -19,4 +20,7 @@ public interface ProductRetrieverClient {
 
     @GetMapping(value = "${client.integrations.fetch-obligor-limit-uri}/{customerCategory}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ObligorLimitResponseDto> fetchObligorLimitDetails(@PathVariable("customerCategory") String customerCategory, @RequestHeader("Authorization")  String token);
+
+    @GetMapping(value = "${client.integrations.fetch-individual-obligor-limit-uri}/{customerId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<IndividualObligorResponse> fetchIndividualObligorLimitDetails(@PathVariable("customerCategory") String customerId, @RequestHeader("Authorization")  String token);
 }
