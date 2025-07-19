@@ -218,6 +218,9 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
                     loanRequestModel.setProductName(product.getResponseData().getName());
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                     loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+
+                    loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
+
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
                     loanRequestModel.setCreditLine(request.getLoan().getIsCreditLine());
