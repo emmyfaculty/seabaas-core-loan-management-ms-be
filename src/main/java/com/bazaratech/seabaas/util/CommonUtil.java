@@ -961,6 +961,7 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanRequestModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanRequestModel.getEmails()));
+        loanResponseDto.setProductCategoryName(loanRequestModel.getProductCategoryName());
         return loanResponseDto;
     }
 
@@ -973,6 +974,7 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
+        loanResponseDto.setProductCategoryName(loanModel.getProductCategoryName());
         return loanResponseDto;
     }
 
