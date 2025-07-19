@@ -310,6 +310,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_product_category_name")
     private String productCategoryName;
 
+    @Column(name = "lm_product_type_name")
+    private String productTypeName;
+
     @Column(name = "lm_initiator_branch")
     private String initiatorBranch;
 
