@@ -67,6 +67,7 @@ public class LoanResponseDto {
     private UUID productId;
     private UUID productType;
     private String productCategoryName;
+    private String productTypeName;
     private String initiatorBranch;
     private String reviewerBranch;
     private String reviewer;
