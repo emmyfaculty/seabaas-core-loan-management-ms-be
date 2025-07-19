@@ -219,6 +219,9 @@ public interface LoanModelInterface {
         String getProductCategoryName();
         void setProductCategoryName(String productCategoryName);
 
+        String getProductTypeName();
+        void setProductTypeName(String productTypeName);
+
         String getInitiatorBranch();
         void setInitiatorBranch(String initiatorBranch);
 
