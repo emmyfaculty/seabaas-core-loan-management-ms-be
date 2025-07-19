@@ -231,6 +231,7 @@ public class LoanService {
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
 
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
 
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
