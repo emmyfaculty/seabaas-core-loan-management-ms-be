@@ -66,6 +66,7 @@ public class LoanResponseDto {
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
     private UUID productType;
+    private String productCategoryName;
     private String initiatorBranch;
     private String reviewerBranch;
     private String reviewer;
