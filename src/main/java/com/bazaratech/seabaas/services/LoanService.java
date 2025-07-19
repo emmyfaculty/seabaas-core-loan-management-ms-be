@@ -229,6 +229,10 @@ public class LoanService {
                 loanRequestModel.setProductName(product.getResponseData().getName());
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+
+                loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
+
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
                 loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
