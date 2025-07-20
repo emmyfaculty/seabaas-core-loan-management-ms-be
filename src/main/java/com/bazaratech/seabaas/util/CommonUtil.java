@@ -1388,9 +1388,14 @@ public class CommonUtil {
             String customerId, LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository) {
 
+//        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
+//                customerId, RequestStatusEnum.ACTIVE, true).stream()
+//                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
+//                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
-                customerId, RequestStatusEnum.ACTIVE, true).stream()
-                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
+                        customerId, RequestStatusEnum.ACTIVE, true).stream()
+                .map(LoanModel::getPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
