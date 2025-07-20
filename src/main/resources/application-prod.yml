@@ -61,6 +61,7 @@ client:
         #        Fiscal period  api
         fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
+        date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
     client:
         config:
             default:

@@ -63,6 +63,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -127,6 +128,7 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
+    private final FiscalPolicyService fiscalPolicyService;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -141,6 +143,12 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
             tokenMap.put("ACCESS_TOKEN", token);
             UUID creditLineId = request.getLoan().getCreditLineId();
+
+            BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now(), request.getLoan());
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving date fiscal policy");
+            }
+
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
                     throw new BadRequestException("Credit Line Id cannot be null. Credit line Id required for loan contract booking");
@@ -195,6 +203,7 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
             // validate dates & percentages specified for disbursement tranches
             validateDisbursementTranchesInputs(request);
 
+
             //TODO: Should be removed as soon as Kayode implements the email field on the frontend and begins to send email address(es) for email notifications
             // This fetches customer's email from customer-management.
             List<String> notificationEmails = commonUtil.getCustomerNotificationEmailAddresses(request);
@@ -218,7 +227,13 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
                     loanRequestModel.setProductName(product.getResponseData().getName());
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                     loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-
+                    Timestamp bookingDate;
+                    if(businessData.isBusinessDay()) {
+                        bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
+                    }else {
+                        bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getNextBusinessDay()).atTime(LocalTime.now()));
+                    }
+                    loanRequestModel.setBookingDate(bookingDate);
                     loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
 

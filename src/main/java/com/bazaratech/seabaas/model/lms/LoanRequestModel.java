@@ -313,6 +313,11 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_product_type_name")
     private String productTypeName;
 
+
+    @Column(name = "lm_booking_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp bookingDate;
+
     @Column(name = "lm_initiator_branch")
     private String initiatorBranch;
 
