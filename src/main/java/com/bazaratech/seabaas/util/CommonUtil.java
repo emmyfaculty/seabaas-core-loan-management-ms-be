@@ -1348,7 +1348,11 @@ public class CommonUtil {
                         : BigDecimal.ZERO;
             }
 
-            BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
+//            BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
+
+            log.info("Obligor Limit used: {}", obligorLimit);
+            log.info("Requested Principal: {}", requestedPrincipal);
+            log.info("Total Obligation of the customer: {}", totalLoanObligation );
 
             Optional<CustomerObligorLimitModel> customerObligorLimitModel = customerObligorLimitRepository
                     .findByCustomerId(loanDto.getCustomerId());
@@ -1359,7 +1363,10 @@ public class CommonUtil {
                 // TODO: Include customer group obligor limit when a customer group is created
             }
 
-            if (obligorLimit != null && obligorLimit.compareTo(totalAfterNewLoan) < 0) {
+            BigDecimal remainingBalance = obligorLimit.subtract(totalLoanObligation);
+            log.info("Remaining Balance : {}", remainingBalance);
+
+            if (requestedPrincipal.compareTo(remainingBalance) > 0) {
                 String errorMessage = String.format(
                         "Customer's total loan obligation exceeds the allowed obligor limit. " +
                                 "Configured obligor limit: '%s', Current obligations: '%s', " +
@@ -1368,7 +1375,7 @@ public class CommonUtil {
                         formatAmount(obligorLimit),
                         formatAmount(totalLoanObligation),
                         formatAmount(requestedPrincipal),
-                        formatAmount(totalAfterNewLoan)
+                        formatAmount(remainingBalance)
                 );
                 throw new InsufficientFundsException(errorMessage);
             }
