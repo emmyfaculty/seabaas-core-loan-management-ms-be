@@ -14,6 +14,7 @@ import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.response.BusinessData;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -56,6 +57,8 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -120,8 +123,7 @@ public class LoanService {
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
     private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
-    private final CustomerObligorLimitRepository customerObligorLimitRepository;
-    private final OverdraftContractRepository overdraftContractRepository;
+    private final FiscalPolicyService fiscalPolicyService;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -140,8 +142,7 @@ public class LoanService {
                        LoanDisbursementRefactoredService loanDisbursementRefactoredService,
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper,
-                       CustomerObligorLimitRepository customerObligorLimitRepository,
-                       OverdraftContractRepository overdraftContractRepository) {
+                       FiscalPolicyService fiscalPolicyService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -171,8 +172,7 @@ public class LoanService {
         this.loanDisbursementRefactoredService = loanDisbursementRefactoredService;
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
-        this.customerObligorLimitRepository = customerObligorLimitRepository;
-        this.overdraftContractRepository = overdraftContractRepository;
+        this.fiscalPolicyService = fiscalPolicyService;
     }
 
     @SneakyThrows
@@ -187,6 +187,10 @@ public class LoanService {
 
         CommonUtil.validateCustomerKYCProfile(request, customerProfileRetrieverService);
 
+        BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now(), request.getLoan());
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving date fiscal policy");
+        }
 
         //retrieving the product to validate all the product related checks before creating the loan request
         try {
@@ -232,7 +236,13 @@ public class LoanService {
 
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                 loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
-
+                Timestamp bookingDate;
+                if(businessData.isBusinessDay()) {
+                    bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
+                }else {
+                    bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getNextBusinessDay()).atTime(LocalTime.now()));
+                }
+                loanRequestModel.setBookingDate(bookingDate);
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
                 loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));

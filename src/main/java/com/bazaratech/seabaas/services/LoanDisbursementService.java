@@ -378,6 +378,7 @@ public class LoanDisbursementService {
                 } else {
                     loanModel.setStatus(LoanStatus.DISBURSED);
                     loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+                    commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                     loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 }
                 loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
@@ -439,6 +440,7 @@ public class LoanDisbursementService {
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
                         loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                         loanRepository.save(loanModel);
                     }
                     // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
@@ -482,6 +484,7 @@ public class LoanDisbursementService {
                 loanModel.setStatus(LoanStatus.DISBURSED);
                 loanModel.setApplicationStage(LoanActivityState.PERFORMING);
                 loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
             }
             loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
             loanModel.setIsLoanRecord(true);

@@ -314,6 +314,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_reviewer_comment")
     private String reviewerComment;
 
+    @Column(name = "lm_booking_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp bookingDate;
+
+
     @Column(name = "lm_product_name")
     private String productName;
 

@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -35,6 +36,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.bazaratech.seabaas.client.fiscalperiod.FiscalPeriodRequestDto;
+import com.bazaratech.seabaas.client.fiscalperiod.FiscalPeriodResponseDto;
 import com.bazaratech.seabaas.client.user.*;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
@@ -2292,5 +2295,16 @@ public class CommonUtil {
 
     private static BigDecimal getActualMonthAverageDays() {
         return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
+    }
+
+
+    public   void checkAndUpdateLoanLoanEffectiveDate(LoanModel loanDetails) {
+        if (loanDetails.getInterestValueScheduledDate() == null
+                && !loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
+                && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.ON_APPROVAL)
+
+        ) {
+            loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+        }
     }
 }
