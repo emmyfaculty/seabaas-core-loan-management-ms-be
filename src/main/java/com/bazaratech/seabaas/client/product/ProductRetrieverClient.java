@@ -22,5 +22,5 @@ public interface ProductRetrieverClient {
     ResponseEntity<ObligorLimitResponseDto> fetchObligorLimitDetails(@PathVariable("customerCategory") String customerCategory, @RequestHeader("Authorization")  String token);
 
     @GetMapping(value = "${client.integrations.fetch-individual-obligor-limit-uri}/{customerId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<IndividualObligorResponse> fetchIndividualObligorLimitDetails(@PathVariable("customerCategory") String customerId, @RequestHeader("Authorization")  String token);
+    ResponseEntity<IndividualObligorResponse> fetchIndividualObligorLimitDetails(@PathVariable("customerId") String customerId, @RequestHeader("Authorization")  String token);
 }
