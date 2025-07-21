@@ -57,14 +57,14 @@ public class LoanDisbursementSchedule {
             log.info(" :: Running loan schedule disbursement... " + currentDate);
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
-                throw new BadRequestException("Error retrieving date fiscal policy");
+                throw new BadRequestException("Error Running loan schedule disbursement");
             }
             Map<String, String> loanMap = new HashMap<>();
             LocalDate localDate = LocalDate.parse(businessData.getDate());
             processScheduledDisbursement(loanMap, localDate);
         } catch (Exception exception) {
             exception.printStackTrace();
-            log.error("::: Error in performance status update job: " + exception.getMessage());
+            log.error("::: Running loan schedule disbursement job: " + exception.getMessage());
         }
     }
 

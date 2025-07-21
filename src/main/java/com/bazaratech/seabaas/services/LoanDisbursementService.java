@@ -224,7 +224,7 @@ public class LoanDisbursementService {
                             auditMetaInfoDto.setDebitAccountLedgers(loanRequest.getLoanAccount());
                             auditMetaInfoDto.setCreditAccountLedgers(recipientAccountNumber);
 
-                            tranchRequest.setCreatedById(UUID.fromString("Loan Disbursement"));
+                            tranchRequest.setCreatedById(loanDetailDto.getCreatedById());
                             tranchRequest.setCreatedBy("Loan Disbursement");
                             tranchRequest.setDateCreated(LocalDateTime.now());
                             updatedTranchModels.add(tranchRequest);
