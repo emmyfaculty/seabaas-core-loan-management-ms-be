@@ -144,7 +144,7 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
             tokenMap.put("ACCESS_TOKEN", token);
             UUID creditLineId = request.getLoan().getCreditLineId();
 
-            BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now(), request.getLoan());
+            BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now());
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving date fiscal policy");
             }

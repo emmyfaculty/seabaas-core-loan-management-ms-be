@@ -119,7 +119,9 @@ public class LoanDisbursementService {
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+
+
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
 
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
@@ -222,8 +224,8 @@ public class LoanDisbursementService {
                             auditMetaInfoDto.setDebitAccountLedgers(loanRequest.getLoanAccount());
                             auditMetaInfoDto.setCreditAccountLedgers(recipientAccountNumber);
 
-                            tranchRequest.setCreatedById(userProfile.getId());
-                            tranchRequest.setCreatedBy(getUsername(userProfile));
+                            tranchRequest.setCreatedById(UUID.fromString("Loan Disbursement"));
+                            tranchRequest.setCreatedBy("Loan Disbursement");
                             tranchRequest.setDateCreated(LocalDateTime.now());
                             updatedTranchModels.add(tranchRequest);
 

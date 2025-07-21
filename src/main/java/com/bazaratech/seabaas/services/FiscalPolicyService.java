@@ -30,7 +30,7 @@ public class FiscalPolicyService {
     }
 
 
-    public BusinessData fiscalPeriodByDateCount(LocalDate currentDate, LoanDto loanDetailDto) {
+    public BusinessData fiscalPeriodByDateCount(LocalDate currentDate) {
 
         FiscalPolicyDateRequest fiscalPolicyDateRequest = new FiscalPolicyDateRequest();
         fiscalPolicyDateRequest.setDate(String.valueOf(currentDate));
