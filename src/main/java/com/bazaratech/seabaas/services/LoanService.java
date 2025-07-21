@@ -62,6 +62,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -688,6 +691,16 @@ public class LoanService {
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
                     false, createdLoanRequest.getRequestId());
             emailNotificationService.sendNewLoanRequestsEmailNotification(createdLoanRequest);
+            if (loanRequestModel.getSuperUser()) {
+                RequestReviewDto  requestReviewDto = new RequestReviewDto();
+                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
+                requestReviewDto.setApproverComment("Approved by Super User");
+                requestReviewDto.setIsOverdraw(true);
+                reviewLoanModificationRequest(requestReviewDto);
+                ExecutorService executor = Executors.newFixedThreadPool(10);
+                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto), executor);
+            }
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
 

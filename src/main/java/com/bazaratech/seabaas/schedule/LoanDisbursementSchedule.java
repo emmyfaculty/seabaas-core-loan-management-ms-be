@@ -16,6 +16,7 @@ import com.bazaratech.seabaas.services.LoanDisbursementService;
 import com.bazaratech.seabaas.util.CommonUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,11 @@ public class LoanDisbursementSchedule {
 
     @Scheduled(cron = "${job.schedules.loan-disbursement-cron}")
     @Transactional
+    @SchedulerLock(
+            name = "loan-repayment-task",
+            lockAtMostFor = "20m",                      // Maximum lock duration
+            lockAtLeastFor = "2m"
+    )
     public void loanDisbursement() {
         try {
             String currentDate = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
