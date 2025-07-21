@@ -1385,13 +1385,22 @@ public class CommonUtil {
             String customerId, LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository) {
 
+        List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+        List<LoanActivityState> loanActivityStates = List.of(
+                LoanActivityState.APPROVED,
+                LoanActivityState.NON_PERFORMING,
+                LoanActivityState.PERFORMING
+        );
+
 //        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
 //                customerId, RequestStatusEnum.ACTIVE, true).stream()
 //                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
 //                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
-                        customerId, RequestStatusEnum.ACTIVE, true).stream()
+
+        BigDecimal totalLoans = loanRepository
+                .findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(customerId,
+                        loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates).stream()
                 .map(LoanModel::getPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
