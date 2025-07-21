@@ -362,6 +362,8 @@ public class EODService {
         private void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
                 log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
+                String accessToken = CommonUtil.getCurrentUserToken();
+
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -376,7 +378,7 @@ public class EODService {
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                                                 loanDisbursements, loanMap,
-                                                                auditMetaInfoDto);
+                                                                auditMetaInfoDto, accessToken);
                                         } catch (Exception e) {
                                                 log.error(
                                                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

@@ -7,6 +7,7 @@ import static com.bazaratech.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverClient;
 import com.bazaratech.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
 import com.bazaratech.seabaas.client.charge.ChargeDetailRetriever;
 import com.bazaratech.seabaas.client.journal.TransactionJournalCreatorClient;
 import com.bazaratech.seabaas.client.journal.JournalTransactionReversalClient;
@@ -117,7 +118,7 @@ public class LoanDisbursementService {
 //    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
-                                       AuditMetaInfoDto auditMetaInfoDto) {
+                                       AuditMetaInfoDto auditMetaInfoDto, String accessToken) {
 
 
 
@@ -192,7 +193,7 @@ public class LoanDisbursementService {
                 if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
                         && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()) {
                     loanRequest.setEquityContributionRequired(true);
-                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
+                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest, accessToken);
                 }
 
                 BigDecimal finalApprovedPrincipleAmount = approvedPrincipleAmount;
@@ -232,9 +233,9 @@ public class LoanDisbursementService {
                             // Ensures that fees & taxes that apply at loan disbursement stage, are only applied once - during the initial disbursement of funds into customer's account.
                             if (tranchRequest.getTranchId() == 1) {
                                 // calculate and apply upfront charge deductions on loanRequest
-                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
+                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels, accessToken);
                                 // calculate and apply upfront tax deductions on loanRequest
-                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels);
+                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, chargeAndTaxModels, accessToken);
                             }
                         });
 
@@ -626,7 +627,8 @@ public class LoanDisbursementService {
     public void applyUpfrontChargeDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel loanDisbursement,
                                                             BigDecimal approvedPrincipleAmount, ProductResponseDto productResponseDto,
                                                             AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
-                                                            List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
+                                                            List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                            String accessToken) {
 
         List<ChargeResponseDto> listOfChargesAndTaxes;
         log.info("loanDetailDto.isApplyDefaultProductFees(): " + loanDetailDto.isApplyDefaultProductFees());
@@ -670,12 +672,10 @@ public class LoanDisbursementService {
                                     // create a chargeAndTax object representing the transaction that will later be logged into the database
                                     ChargeAndTaxModel chargeModel = createChargeObjectAppendToCollections(loanDetailDto, loanDisbursement, charge, totalPayableCharge);
                                     chargeAndTaxModels.add(chargeModel);
-
                                     // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
                                     if (charge.getChargeApplicableTaxArray() != null) {
                                         charge.getChargeApplicableTaxArray().stream()
                                                 .forEach((applicableTax) -> {
-                                                    String accessToken = CommonUtil.getCurrentUserToken();
 
                                                     TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
                                                     if (taxResponseBodyDto != null) {
@@ -791,9 +791,9 @@ public class LoanDisbursementService {
     public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel disbursementModel,
                                                          BigDecimal approvedPrincipleAmount, final ProductResponseDto productResponseDto,
                                                          AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
-                                                         List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
+                                                         List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                         String accessToken) {
 
-        String accessToken = CommonUtil.getCurrentUserToken();
         String disbursementType = (loanDetailDto.isTranchEnabled() ? "Tranch Disbursement" : "Principal Disbursement");
 
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
@@ -1253,9 +1253,8 @@ public class LoanDisbursementService {
     }
 
     @SneakyThrows
-    private boolean isEquityContributionFunded(LoanRequestModel loanRequest) {
+    private boolean isEquityContributionFunded(LoanRequestModel loanRequest, String accessToken) {
         try {
-            String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountdetails;
             //String disbursementAccount = loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT) ? loanRequest.getDisburseAcct() : loanRequest.getAcctNo();
             String disbursementAccount = loanRequest.getAcctNo();
