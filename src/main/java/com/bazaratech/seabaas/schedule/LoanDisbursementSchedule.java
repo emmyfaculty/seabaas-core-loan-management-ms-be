@@ -1,6 +1,7 @@
 package com.bazaratech.seabaas.schedule;
 
 
+import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.response.BusinessData;
 import com.bazaratech.seabaas.dto.response.EocDateChangeResponse;
@@ -42,6 +43,8 @@ public class LoanDisbursementSchedule {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanTranchRepository loanTranchRepository;
     private final CamsService camsService;
+    private SystemUserAuthenticationService systemUserAuthenticationService;
+
 
 
     @Scheduled(cron = "${job.schedules.loan-disbursement-cron}")
@@ -72,6 +75,8 @@ public class LoanDisbursementSchedule {
     private void processScheduledDisbursement(Map<String, String> loanMap, LocalDate cobDate) {
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
+        String accessToken = systemUserAuthenticationService.getSystemUserToken();
+
         loanRequestRepository
                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                         Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -86,7 +91,7 @@ public class LoanDisbursementSchedule {
                                 .findAllByRequestId(loanRequest.getRequestId());
                         loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                 loanDisbursements, loanMap,
-                                auditMetaInfoDto);
+                                auditMetaInfoDto, accessToken);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

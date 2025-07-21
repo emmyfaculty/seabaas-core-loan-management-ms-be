@@ -263,5 +263,5 @@ kafka:
 
 credentials:
     system-account:
-        username: ${SYSTEM_USER:loanmgt@seabaas.system}
-        password: ${SYSTEM_PASSWORD:Loanmgt@@5}
+        username: ${SYSTEM_USER:admin@peerless.com}
+        password: ${SYSTEM_PASSWORD:Password@@1}
