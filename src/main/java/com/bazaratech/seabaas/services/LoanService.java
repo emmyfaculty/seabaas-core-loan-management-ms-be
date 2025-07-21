@@ -15,6 +15,7 @@ import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
 import com.bazaratech.seabaas.dto.response.BusinessData;
+import com.bazaratech.seabaas.dto.response.EocDateChangeResponse;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -126,7 +127,7 @@ public class LoanService {
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
     private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
-    private final FiscalPolicyService fiscalPolicyService;
+    private final CamsService camsService;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -144,8 +145,7 @@ public class LoanService {
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanDisbursementRefactoredService loanDisbursementRefactoredService,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper,
-                       FiscalPolicyService fiscalPolicyService) {
+                       ObjectMapper objectMapper, CamsService camsService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -175,7 +175,7 @@ public class LoanService {
         this.loanDisbursementRefactoredService = loanDisbursementRefactoredService;
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
-        this.fiscalPolicyService = fiscalPolicyService;
+        this.camsService = camsService;
     }
 
     @SneakyThrows
@@ -190,7 +190,7 @@ public class LoanService {
 
         CommonUtil.validateCustomerKYCProfile(request, customerProfileRetrieverService);
 
-        BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now());
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving date fiscal policy");
         }
@@ -239,12 +239,7 @@ public class LoanService {
 
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                 loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
-                Timestamp bookingDate;
-                if(businessData.isBusinessDay()) {
-                    bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
-                }else {
-                    bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getNextBusinessDay()).atTime(LocalTime.now()));
-                }
+                Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
                 loanRequestModel.setBookingDate(bookingDate);
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
