@@ -1410,6 +1410,7 @@ public class LoanRepaymentScheduleServiceV1 {
             } else {
                 requestModel.setRepaymentStartDate(request.getRepaymentStartDate());
             }
+
             requestModel.setCustomTenor(request.getCustomTenor());
             requestModel.setCustomTenorDuration(request.getCustomTenorDuration());
             return generateLoanRepaymentSchedule(requestModel, isLoanRequest,
