@@ -128,7 +128,7 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
     private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
-    private final FiscalPolicyService fiscalPolicyService;
+    private final CamsService camsService;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -144,7 +144,7 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
             tokenMap.put("ACCESS_TOKEN", token);
             UUID creditLineId = request.getLoan().getCreditLineId();
 
-            BusinessData businessData = fiscalPolicyService.fiscalPeriodByDateCount(LocalDate.now());
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving date fiscal policy");
             }
@@ -227,16 +227,10 @@ private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
                     loanRequestModel.setProductName(product.getResponseData().getName());
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                     loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-                    Timestamp bookingDate;
-                    if(businessData.isBusinessDay()) {
-                        bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
-                    }else {
-                        bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getNextBusinessDay()).atTime(LocalTime.now()));
-                    }
+                    Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
                     loanRequestModel.setBookingDate(bookingDate);
                     loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
-
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
                     loanRequestModel.setCreditLine(request.getLoan().getIsCreditLine());
