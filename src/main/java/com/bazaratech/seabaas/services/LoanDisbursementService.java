@@ -270,7 +270,7 @@ public class LoanDisbursementService {
                             .daoCode(loanRequest.getRelationshipOfficerCode())
                             .build();
                     String customerJournalRequestString = objectMapper.writeValueAsString(transactionJournalDto);
-                    journalStatusResponse = postJournalEntry(transactionJournalDto);
+                    journalStatusResponse = postJournalEntryJob(transactionJournalDto, accessToken);
                     successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                     if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
                         if (!chargeAndTaxCreditEntries.isEmpty() && !chargeAndTaxDebitEntries.isEmpty()) {
@@ -296,7 +296,7 @@ public class LoanDisbursementService {
                                     .daoCode(loanRequest.getRelationshipOfficerCode())
                                     .build();
 
-                            journalStatusResponse = postJournalEntry(transactionJournalDto);
+                            journalStatusResponse = postJournalEntryJob(transactionJournalDto,accessToken);
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }
 
@@ -305,7 +305,7 @@ public class LoanDisbursementService {
                                 && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
                                 loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
                             log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
-                            journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
+                            journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels, accessToken);
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }
 
@@ -1120,6 +1120,74 @@ public class LoanDisbursementService {
         return CommonUtil.roundBigDecimalAmount(totalTax);
     }
 
+
+    @SneakyThrows
+    public JournalResponseStatus postJournalEntryJob(TransactionJournalDto transactionJournalDto, String accessToken) {
+
+        JournalResponseStatus journalResponseStatus;
+        String errors = null;
+        String token =  "Bearer " + accessToken;
+        String requestId = transactionJournalDto.getRequestId();
+        ResponseEntity<String> response;
+        try {
+            log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
+            response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
+
+            JsonNode journalResponseNode = getJsonNode(response);
+
+            log.info("postJournalEntry() received response: {}", response.getBody());
+
+            String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
+            errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
+            String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
+            String value = journalResponseNode.has("Value") ? "Value" : "value";
+            String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
+            String journalTransactionId;
+
+            if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
+                journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
+                log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
+            } else {
+                // Addresses the issue where CAMs actually executes the transaction successfully but then returns an error in the response.
+                // This code segment will query CAMs to confirm whether there is a transaction with this request Id.
+                if (requestId != null && HttpStatus.INTERNAL_SERVER_ERROR.equals(response.getStatusCode())) {
+                    TransactionResponseBodyDto transactionResponse = accountTransactionsRetriever.getTransactionByRequestId(requestId);
+                    Optional<TransactionResponseBodyDto.Transaction> transactionOptional = transactionResponse.getTransactions()
+                            .stream()
+                            .filter(transaction -> CommonUtil.bigDecimalFuzzyCompare(transaction.getTransactionAmount(),
+                                    transactionJournalDto.getDebitEntries()
+                                            .stream().map(TransactionJournalDto.DebitEntries::getDebitAmount)
+                                            .reduce(BigDecimal.ZERO, BigDecimal::add), BigDecimal.valueOf(0.01)) == 0)
+                            .findFirst();
+                    if (transactionOptional.isPresent()) {
+                        TransactionResponseBodyDto.Transaction transaction = transactionOptional.get();
+                        return JournalResponseStatus.builder()
+                                .transactionId(transaction.getTransactionId())
+                                .is_posting_success(true)
+                                .journal_response_body(journalResponseNode.toString())
+                                .build();
+                    }
+                }
+                errors = journalResponseNode.get(errors).asText() + " | " + journalResponseNode.get(errorMessage).asText();
+                log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
+                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + objectMapper.writeValueAsString(journalResponseNode));
+            }
+            journalResponseStatus = JournalResponseStatus.builder()
+                    .transactionId(journalTransactionId)
+                    .is_posting_success(journalResponseNode.get(isSuccessLabel).asBoolean())
+                    .journal_response_body(journalResponseNode.toString())
+                    .error_message(errors)
+                    .build();
+
+        } catch (Exception exception) {
+            log.error("An error occurred while trying to post journal transaction: Exception details: {},  {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors), objectMapper.writeValueAsString(transactionJournalDto));
+            throw exception;
+        }
+        return journalResponseStatus;
+    }
+
+
+
     @SneakyThrows
     public JournalResponseStatus postJournalEntry(TransactionJournalDto transactionJournalDto) {
 
@@ -1296,7 +1364,8 @@ public class LoanDisbursementService {
      *  DR customer pri. A/C with principle + equity
      *  CR Disbursement A/C with principle + equity
      */
-    private JournalResponseStatus transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(LoanRequestModel loanRequest, List<TransactionJournalDto.CreditEntries> primaryCreditEntries, List<TransactionJournalDto.DebitEntries> primaryDebitEntries, Collection<EquityContributionModel> equityContributionModels) {
+    private JournalResponseStatus transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(LoanRequestModel loanRequest, List<TransactionJournalDto.CreditEntries> primaryCreditEntries, List<TransactionJournalDto.DebitEntries> primaryDebitEntries,
+                                                                                                     Collection<EquityContributionModel> equityContributionModels, String accessToken) {
         log.info("LoanDisbursementService | transferEquityContributionAmount |  initiating equity contribution deductions for loan request id [{}] ", loanRequest.getRequestId());
         JournalResponseStatus journalResponse = null;
         Optional<EquityContributionModel> equity = equityContributionRepository.findEquityByRequestId(loanRequest.getRequestId());
@@ -1344,7 +1413,7 @@ public class LoanDisbursementService {
 
                 log.info("LoanDisbursementService | transferEquityContributionAmount | customerJournalDto: {}",objectMapper.writeValueAsString(transactionJournalDto));
 
-                journalResponse = postJournalEntry(transactionJournalDto);
+                journalResponse = postJournalEntryJob(transactionJournalDto, accessToken);
                 // logs the transaction in equity_contribution table
                 EquityContributionModel equityContributionModel = new EquityContributionModel();
                 equityContributionModel.setRequestId(loanRequest.getRequestId());
