@@ -849,13 +849,10 @@ public class LoanDisbursementRefactoredService {
                                     // create a chargeAndTax object representing the transaction that will later be logged into the database
                                     ChargeAndTaxModel chargeModel = createChargeObjectAppendToCollections(loanDetailDto, loanDisbursement, charge, totalPayableCharge);
                                     chargeAndTaxModels.add(chargeModel);
-
-                                    // if this charge is subject to tax, then calculate the tax amount and create a journal for each of the applicable tax.
+                                    String accessToken = CommonUtil.getCurrentUserToken();
                                     if (charge.getChargeApplicableTaxArray() != null) {
                                         charge.getChargeApplicableTaxArray().stream()
                                                 .forEach((applicableTax) -> {
-                                                    String accessToken = CommonUtil.getCurrentUserToken();
-
                                                     TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
                                                     if (taxResponseBodyDto != null) {
                                                         BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
