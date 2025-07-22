@@ -1611,7 +1611,7 @@ public class LoanRepaymentScheduleServiceV1 {
         }
         if("CUSTOM".equals(loan.getRepaymentFrequency().name()) && loan.getInterestValueScheduledDate() != null
                 && loan.getDisburseDate() != null
-                && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
+                && loan.getInterestValueScheduledDate().toLocalDateTime().isAfter(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
         }
     }
