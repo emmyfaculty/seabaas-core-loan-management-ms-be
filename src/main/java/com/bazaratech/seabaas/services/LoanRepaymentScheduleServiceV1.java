@@ -1609,9 +1609,9 @@ public class LoanRepaymentScheduleServiceV1 {
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
         }
-        if("CUSTOM".equals(loan.getRepaymentFrequency().name()) && loan.getInterestValueScheduledDate() != null
+        if(loan.getInterestValueScheduledDate() != null
                 && loan.getDisburseDate() != null
-                && loan.getInterestValueScheduledDate().toLocalDateTime().isAfter(loan.getDisburseDate().toLocalDateTime())) {
+                && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
         }
     }
