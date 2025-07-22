@@ -355,7 +355,7 @@ public class LoanDisbursementRefactoredService {
                 }
             }
             if (!loanRequest.isPlacement()) {
-                loanRequest.setLoanAccount(null);
+//                loanRequest.setLoanAccount(null);
             }
             loanRequestRepository.save(loanRequest);
             log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | loanRequest disbursement error: ", exception);
@@ -527,7 +527,7 @@ public class LoanDisbursementRefactoredService {
     // Helper method to handle journal posting failure
     private void handleJournalPostingFailure(LoanRequestModel loanRequest, JournalResponseStatus journalStatusResponse) {
         if (!loanRequest.isPlacement()) {
-            loanRequest.setLoanAccount(null);
+//            loanRequest.setLoanAccount(null);
         }
         loanRequestRepository.save(loanRequest);
         log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Disbursement Failed. Journal posting could not be completed: error: {} ",
