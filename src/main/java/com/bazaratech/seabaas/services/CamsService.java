@@ -30,7 +30,6 @@ public class CamsService {
         try {
             ResponseEntity<EocDateChangeResponse> responseDto = camClient.getBusinessDate();
             if (responseDto.getStatusCode().value() == 200 && Objects.requireNonNull(responseDto.getBody()).getResponseCode().equals("000")) {
-                log.info("Error retrieving business date  details from cams: "  +  responseDto.getBody().getValue().getDate() + " " + responseDto.getBody().getValue().getNextBusinessDay());
                 return responseDto.getBody().getValue();
             } else {
                 log.error("Error retrieving business date  details from cams: " + Objects.requireNonNull(responseDto.getBody()).getMessage() + " " +responseDto.getBody().getErrorMessage());
