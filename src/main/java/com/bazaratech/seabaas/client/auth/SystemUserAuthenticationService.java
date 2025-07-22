@@ -1,5 +1,8 @@
 package com.bazaratech.seabaas.client.auth;
 
+import com.bazaratech.seabaas.client.user.DecodeDto;
+import com.bazaratech.seabaas.client.user.RetrieveUserDetailsService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.request.UserLoginDto;
 import com.bazaratech.seabaas.dto.response.UserAuthResponseDto;
 import com.bazaratech.seabaas.exceptions.AuthenticationException;
@@ -8,8 +11,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -24,10 +37,13 @@ public class SystemUserAuthenticationService {
 
     private final UserAuthenticatorClient userAuthenticatorClient;
     private final AuthTokenValidatorClient authTokenValidatorClient;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
-    public SystemUserAuthenticationService(UserAuthenticatorClient userAuthenticatorClient, AuthTokenValidatorClient authTokenValidatorClient) {
+
+    public SystemUserAuthenticationService(UserAuthenticatorClient userAuthenticatorClient, AuthTokenValidatorClient authTokenValidatorClient, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.userAuthenticatorClient = userAuthenticatorClient;
         this.authTokenValidatorClient = authTokenValidatorClient;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     public String getSystemUserToken() {
@@ -43,6 +59,37 @@ public class SystemUserAuthenticationService {
                         .build();
                 ResponseEntity<UserAuthResponseDto> responseEntity = userAuthenticatorClient.getAccessToken(userLoginDto);
                 UserAuthResponseDto authResponse = responseEntity.getBody();
+
+
+                DecodeDto decodeDto = new DecodeDto();
+                decodeDto.setToken(authResponse.getAccess());
+
+                UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, authResponse.getAccess());
+
+                // Create or modify the SecurityContext here
+                SecurityContext context = SecurityContextHolder.createEmptyContext();
+
+                List<SimpleGrantedAuthority> permissions = userProfile.getPermissions() != null ?
+                        userProfile.getPermissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
+
+
+                if(Boolean.TRUE.equals(userProfile.getIs_superuser())) {
+                    permissions.add(new SimpleGrantedAuthority("SUPER_ADMIN"));
+                }
+
+                UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                        userProfile,
+                        authResponse.getAccess(),
+                        permissions);
+
+//                authenticationToken.setDetails(
+//                        new WebAuthenticationDetailsSource().buildDetails(request)
+//                );
+
+                context.setAuthentication(authenticationToken);
+                SecurityContextHolder.setContext(context);
+
+
                 systemAccountAccessTokenMap.put(SYSTEM_ACCOUNT, authResponse.getAccess());
             } catch (Exception e) {
                 log.error("CommonUtil | getSystemUserToken | Exception occurred while authenticating system account user | Exception: {}", e.getLocalizedMessage());

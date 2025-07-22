@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.schedule;
 
 
 import com.bazaratech.seabaas.client.auth.SystemUserAuthenticationService;
+import com.bazaratech.seabaas.client.user.UserProfileDto;
 import com.bazaratech.seabaas.dto.AuditMetaInfoDto;
 import com.bazaratech.seabaas.dto.response.BusinessData;
 import com.bazaratech.seabaas.dto.response.EocDateChangeResponse;
@@ -51,7 +52,7 @@ public class LoanDisbursementSchedule {
     @Transactional
     @SchedulerLock(
             name = "loan-repayment-task",
-            lockAtMostFor = "20m",                      // Maximum lock duration
+            lockAtMostFor = "5m",                      // Maximum lock duration
             lockAtLeastFor = "2m"
     )
     public void loanDisbursement() {
@@ -76,7 +77,6 @@ public class LoanDisbursementSchedule {
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
         String accessToken = systemUserAuthenticationService.getSystemUserToken();
-
         loanRequestRepository
                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                         Arrays.asList(LoanTypesEnum.CORPORATE.name(),
@@ -92,7 +92,7 @@ public class LoanDisbursementSchedule {
                                 .findAllByRequestId(loanRequest.getRequestId());
                         loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                 loanDisbursements, loanMap,
-                                auditMetaInfoDto, accessToken);
+                                auditMetaInfoDto);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["
