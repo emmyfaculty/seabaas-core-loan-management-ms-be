@@ -143,7 +143,7 @@ public class LoanDisbursementService {
             if (loanRequest.isCreditLine()) {
                 persistLoanUpdates(loanRequest, tranches,
                         loanMap, auditMetaInfoDto, updatedTranchModels, null,
-                        null, equityContributionModels, chargeAndTaxModels);
+                        null, equityContributionModels, chargeAndTaxModels, accessToken);
             }
             else if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                     (tranches == null || tranches.isEmpty())) {
@@ -313,7 +313,7 @@ public class LoanDisbursementService {
                             try {
                                 persistLoanUpdates(loanRequest, tranches,
                                         loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
-                                        customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
+                                        customerJournalRequestString, equityContributionModels, chargeAndTaxModels, accessToken);
                             } catch (Exception exception) {
                                 log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
                                         exception.getLocalizedMessage());
@@ -361,8 +361,7 @@ public class LoanDisbursementService {
                                    Map<String, String> loanMap,
                                    AuditMetaInfoDto auditMetaInfoDto,
                                    Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
-                                   Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+                                   Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels, String accessToken) {
         UUID loanId = loanRequest.getLoanId();
         LoanModel updatedLoanModel = null;
         try {
@@ -391,7 +390,7 @@ public class LoanDisbursementService {
                 loanId = updatedLoanModel.getLoanId();
                 updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 
-                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
+                updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
                 loanRequest.setIsLoanRequest(false);
                 loanRequest.setIsLoanRecord(false);
@@ -439,8 +438,8 @@ public class LoanDisbursementService {
 
                     if (loanModel != null) {
                         loanModel.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
-                        loanModel.setLastModifiedBy(userProfile.getUsername());
-                        loanModel.setLastModifiedById(userProfile.getId());
+                        loanModel.setLastModifiedBy(loanModel.getLastModifiedBy());
+                        loanModel.setLastModifiedById(loanModel.getLastModifiedById());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
                         loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                         commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
@@ -498,7 +497,7 @@ public class LoanDisbursementService {
             loanId = updatedLoanModel.getLoanId();
             updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 
-            updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
+            updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
             loanRequest.setIsLoanRequest(true);
             loanRequest.setIsLoanRecord(false);
@@ -576,7 +575,7 @@ public class LoanDisbursementService {
     }
 
 
-    private void updateLoanRestructureWithLoanId(LoanRequestModel loanRequestModel, LoanModel loanModel, UserProfileDto userProfile) {
+    private void updateLoanRestructureWithLoanId(LoanRequestModel loanRequestModel, LoanModel loanModel) {
 
         Optional<LoanRestructuring> optionalLoanRestructuring = loanRestructuringRepository.findByLoanRequestId(loanRequestModel.getRequestId());
         if (optionalLoanRestructuring.isEmpty()) {
@@ -584,12 +583,12 @@ public class LoanDisbursementService {
             return;
         }
 
-        String modifier = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        String modifier = String.format(loanModel.getLastModifiedBy());
         LoanRestructuring loanRestructuring = optionalLoanRestructuring.get();
         loanRestructuring.setLoanId(loanModel.getLoanId());
         loanRestructuring.setLastModifiedBy(modifier);
         loanRestructuring.setLastModifiedDate(getCurrentTimestamp());
-        loanRestructuring.setLastModifiedById(userProfile.getId());
+        loanRestructuring.setLastModifiedById(loanModel.getLastModifiedById());
         loanRestructuringRepository.save(loanRestructuring);
     }
 
@@ -635,7 +634,7 @@ public class LoanDisbursementService {
 
         try {
             if (loanDetailDto.isApplyDefaultProductFees()) {
-                listOfChargesAndTaxes = formulateChargeResponseDto(productResponseDto, eventName);
+                listOfChargesAndTaxes = formulateChargeResponseDto(productResponseDto, eventName,accessToken);
             } else {
                 listOfChargesAndTaxes = chargeService.getAllChargesByLoanIdOrRequestId(loanDetailDto.getId());
             }
@@ -716,7 +715,7 @@ public class LoanDisbursementService {
         }
     }
 
-    public List<ChargeResponseDto> formulateChargeResponseDto(ProductResponseDto productResponseDto, AccountEventEnum eventName) {
+    public List<ChargeResponseDto> formulateChargeResponseDto(ProductResponseDto productResponseDto, AccountEventEnum eventName, String accessToken) {
         List<ChargeResponseDto> listOfChargesAndTaxes = new ArrayList<>();
         if (productResponseDto.getResponseData().getChargeAndTaxResponse() != null) {
             ChargeAndTaxResponse chargeAndTaxResponseDto = productResponseDto.getResponseData().getChargeAndTaxResponse();
@@ -725,7 +724,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach(charge -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
 
                             List<ChargeValue> chargeValues = new ArrayList<>();
                             List<ChargeApplicableTaxDto> taxes = new ArrayList<>();
