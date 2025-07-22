@@ -83,6 +83,7 @@ public class LoanDisbursementSchedule {
                                 LoanTypesEnum.INDIVIDUAL.name()))
                 .stream()
                 .filter((loanRequestModel) -> CommonUtil.hasAnyDueDisbursement(loanRequestModel, cobDate))
+                .filter((loanRequestModel) -> loanRequestModel.getLoanAccount() != null)
                 .forEach(loanRequest -> {
                     log.info("Processing Loan disbursement for Loan Request ID ["
                             + loanRequest.getRequestId() + "]");
