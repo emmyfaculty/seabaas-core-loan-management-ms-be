@@ -231,7 +231,9 @@ public class LoanRepaymentScheduleServiceV1 {
          if(loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }else {
-            startDate = LocalDate.from(loanDetails.getBookingDate().toLocalDateTime());
+             if(loanDetails.getBookingDate() != null) {
+                 startDate = LocalDate.from(loanDetails.getBookingDate().toLocalDateTime());
+             }
         }
         ProductResponseDto product = getProduct(loanDetails);
 
