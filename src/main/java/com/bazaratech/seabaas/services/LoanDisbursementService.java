@@ -205,7 +205,20 @@ public class LoanDisbursementService {
                                 || (LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())))
                         .forEach(tranchRequest -> {
 
-                            String recipientAccountNumber = loanDetailDto.getIsDisbursementToOtherAccount() ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
+                            String recipientAccountNumber = "";
+                            Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.DefaultDisbursementAccount);
+                            if (accountingEntryOptional.isPresent()) {
+                                //CreditAccount is defaultDisbursementAccount from product object
+                                AccountingEntryDto accountingEntry = accountingEntryOptional.get();
+                                recipientAccountNumber = accountingEntry.getAccountingEntryLedgers().stream()
+                                    .filter(ledger -> ledger.getType().equalsIgnoreCase("Credit"))
+                                    .map(AccountingEntryDto.Ledger::getAccountNumber)
+                                    .findFirst()
+                                    .orElse(null);
+                            }
+                            if (recipientAccountNumber == null || recipientAccountNumber.isEmpty()) {
+                                recipientAccountNumber = loanDetailDto.getIsDisbursementToOtherAccount() ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
+                            }
 
                             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
@@ -393,7 +406,7 @@ public class LoanDisbursementService {
 
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
-                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRequest(true);
                 loanRequest.setIsLoanRecord(false);
                 loanRequest.setIsLoanDraft(false);
                 loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);

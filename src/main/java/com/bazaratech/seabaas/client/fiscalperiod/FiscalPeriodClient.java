@@ -18,7 +18,6 @@ public interface FiscalPeriodClient {
     @PostMapping(value = "${client.integrations.date-info-count-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<FiscalPeriodResponseDto> fiscalPeriodByDateCount(@RequestBody FiscalPeriodRequestDto request, @RequestHeader("Authorization") String token);
 
-
     @PostMapping(value = "${client.integrations.date-info-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<BusinessDayInfo> fiscalPeriodByDate(@RequestBody Object request, @RequestHeader("Authorization") String token);
 }

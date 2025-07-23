@@ -65,7 +65,6 @@ client:
 
         cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
         cams-get-business-date-uri: ${DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
-
     client:
         config:
             default:

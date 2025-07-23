@@ -363,7 +363,6 @@ public class EODService {
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
                 log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
                 String accessToken = CommonUtil.getCurrentUserToken();
-
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),

@@ -67,8 +67,8 @@ public class ProductResponseDto {
         @JsonProperty("productEligibilityCriteria")
         private ProductEligibilityCriteriaDto productEligibilityCriteria;
         @JsonProperty("chargeAndTaxResponse")
-        private ChargeAndTaxResponse chargeAndTaxResponse;
 
+        private ChargeAndTaxResponse chargeAndTaxResponse;
         @JsonProperty("pricingConfiguration")
         private PricingConfiguration pricingConfiguration;
     }

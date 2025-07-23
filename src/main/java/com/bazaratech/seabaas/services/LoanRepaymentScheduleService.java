@@ -75,9 +75,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -359,8 +361,13 @@ public class LoanRepaymentScheduleService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
         LocalDate startDate = LocalDate.now();
+        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
+                .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+        }
+
+
         /*
          * if (loanDetails.getInterestValueScheduledDate() != null){
          * startDate =
@@ -765,7 +772,7 @@ public class LoanRepaymentScheduleService {
                     } else {
 
                         nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
-                        nextLoanSchedule.setInterest(installmentInterest);
+                        nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                         nextLoanSchedule
                                 .setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
 
@@ -808,7 +815,7 @@ public class LoanRepaymentScheduleService {
 
                 } else {
                     nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
-                    nextLoanSchedule.setInterest(installmentInterest);
+                    nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
                     nextLoanSchedule
                                 .setTotalAmount(roundBigDecimalAmount(installmentPrincipal.add(installmentInterest)));
                     nextLoanSchedule
@@ -989,7 +996,7 @@ public class LoanRepaymentScheduleService {
                         repaymentDateDto.getStartDate(), moveAccrualsToNewSchedule);
             }
 
-            return finalLoanSchedule;
+            return adjustLoanSchedulePrincipal(finalLoanSchedule, loanDetails.getPrincipal());
         }
 
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
@@ -1004,8 +1011,41 @@ public class LoanRepaymentScheduleService {
                     repaymentDateDto.getStartDate(), moveAccrualsToNewSchedule);
         }
 
-        return finalLoanSchedule;
+        return adjustLoanSchedulePrincipal(finalLoanSchedule, loanDetails.getPrincipal());
+    }
 
+
+    public LoanRepaymentScheduleDto[] adjustLoanSchedulePrincipal(
+            LoanRepaymentScheduleDto[] finalLoanSchedule,
+            BigDecimal loanPrincipal) {
+
+        if (finalLoanSchedule == null || finalLoanSchedule.length == 0 || loanPrincipal == null) {
+            return finalLoanSchedule;
+        }
+
+        BigDecimal totalPrincipal = Arrays.stream(finalLoanSchedule)
+                .map(LoanRepaymentScheduleDto::getPrincipal)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+
+        if (totalPrincipal.compareTo(loanPrincipal) != 0) {
+            BigDecimal difference = loanPrincipal.subtract(totalPrincipal);
+
+            LoanRepaymentScheduleDto lastItem = finalLoanSchedule[finalLoanSchedule.length - 1];
+            BigDecimal originalPrincipal = lastItem.getPrincipal() != null
+                    ? lastItem.getPrincipal()
+                    : BigDecimal.ZERO;
+
+            BigDecimal originalTotalAmount = lastItem.getTotalAmount() != null
+                    ? lastItem.getTotalAmount()
+                    : BigDecimal.ZERO;
+
+            lastItem.setPrincipal(originalPrincipal.add(difference));
+            lastItem.setTotalAmount(originalTotalAmount.add(difference));
+        }
+
+        return finalLoanSchedule;
     }
 
     private void checkMoratorium(RepaymentDateDto repaymentDateDto) {
@@ -1352,7 +1392,7 @@ public class LoanRepaymentScheduleService {
 
 
         if (interestRate != null && interestRate.compareTo(BigDecimal.ZERO) != 0) {
-            return interestRate.divide(denominator, 6, RoundingMode.HALF_UP);
+            return interestRate.divide(denominator, DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
         }
 
         return BigDecimal.ZERO;

@@ -375,11 +375,13 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < totalPeriods; i++) {
             LocalDate next = calculateDueDate(
                     endDate,
+
                     cursor,
                     loanDetails.getRepaymentFrequency().name(),
                     1,
                     interval,
                     loanDetails,
+                    loanDetails.getTenorPeriod().name(),
                     isActual360
             );
             int days = (int) ChronoUnit.DAYS.between(cursor, next);
@@ -991,7 +993,6 @@ public class LoanRepaymentScheduleServiceV1 {
         };
     }
 
-
     private void validateMoratoriumPeriod(LoanModel loanDetails, int daysInYear) {
         if (!Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq()) ||
                 loanDetails.getMoratoriumValue() == null ||
@@ -1077,7 +1078,6 @@ public class LoanRepaymentScheduleServiceV1 {
         return "MONTHLY".equals(loanDetails.getRepaymentFrequency().name()) &&
                 "WEEKS".equals(loanDetails.getMoratoriumPeriod());
     }
-
 
 
     private String generateValidationSuggestion(
@@ -1412,7 +1412,6 @@ public class LoanRepaymentScheduleServiceV1 {
             } else {
                 requestModel.setRepaymentStartDate(request.getRepaymentStartDate());
             }
-
             requestModel.setCustomTenor(request.getCustomTenor());
             requestModel.setCustomTenorDuration(request.getCustomTenorDuration());
             return generateLoanRepaymentSchedule(requestModel, isLoanRequest,

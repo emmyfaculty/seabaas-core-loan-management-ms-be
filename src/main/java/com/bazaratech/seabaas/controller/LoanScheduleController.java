@@ -110,6 +110,24 @@ public class LoanScheduleController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleV1(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
+                                                                           @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+
+
+        if (isRequest.equals("TRUE"))
+            isRequest = true;
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
+
+        return ResponseEntity.ok(response);
+    }
+
+
+
 
     @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> generateRepaymentScheduleV1(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
@@ -145,6 +163,8 @@ public class LoanScheduleController {
      *         represents the repayment schedule, which may include installment amounts, due dates, interest rates,
      *         and other relevant loan repayment details.
      **/
+
+
     @Operation(summary = "Generate repayment schedule using loan terms", description = "Generate repayment schedule by passing loan terms")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
@@ -161,6 +181,7 @@ public class LoanScheduleController {
 
         return ResponseEntity.ok(response);
     }
+
 
 
     /**

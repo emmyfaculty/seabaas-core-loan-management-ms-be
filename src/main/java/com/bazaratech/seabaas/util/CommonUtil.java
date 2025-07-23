@@ -457,8 +457,6 @@ public class CommonUtil {
         BigDecimal principal;
         BigDecimal interestRate;
         LoanRepaymentPattern repaymentPattern;
-
-
         // Checking if a loan term was modified
         boolean isTenorValueChanged = !request.getTenorValue()
                 .equals(loanOutstandingBalanceDto.getRemainingTenorCountInDays());
@@ -483,6 +481,7 @@ public class CommonUtil {
             tenorValue = loan.getTenorValue();
             tenorPeriod = loan.getTenorPeriod();
             principal = loan.getPrincipal();
+            repaymentPattern = request.getRepaymentPattern();
             interestRate = loan.getInterestRate();
             repaymentPattern = request.getRepaymentPattern();
 
@@ -1012,6 +1011,14 @@ public class CommonUtil {
 
     public static LoanResponseDto convertModelToDto(LoanModel loanModel) {
         return fromEntity(loanModel);
+    }
+
+    private static String maskBVN(String bvn) {
+        if (bvn == null || bvn.length() < 6) {
+            return bvn;
+        }
+        int length = bvn.length();
+        return bvn.substring(0, length - 6) + "******";
     }
 
     public static List<String> emailStringToListDeserializer(String emailsString) {
@@ -2250,7 +2257,6 @@ public class CommonUtil {
         log.info("Retrieved replicated account number: {}", account);
         return  account;
     }
-
 
     public static Map<String, Object> getComputeDays(ProductResponseDto product) {
         PricingConfiguration cfg = product.getResponseData().getPricingConfiguration();
