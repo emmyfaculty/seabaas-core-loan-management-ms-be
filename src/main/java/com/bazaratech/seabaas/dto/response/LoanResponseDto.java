@@ -3,7 +3,6 @@ package com.bazaratech.seabaas.dto.response;
 import com.bazaratech.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.persistence.Column;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -77,8 +76,8 @@ public class LoanResponseDto {
     private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
-    private LoanCustomTenorPeriod customTenor;
-    private String customTenorDuration;
+    private String  customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
     private String accountUUID;

@@ -777,6 +777,7 @@ public class CommonUtil {
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
+        loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
 
@@ -967,8 +968,18 @@ public class CommonUtil {
         loanResponseDto.setEmails(emailStringToListDeserializer(loanRequestModel.getEmails()));
         loanResponseDto.setProductCategoryName(loanRequestModel.getProductCategoryName());
         loanResponseDto.setProductTypeName(loanRequestModel.getProductTypeName());
+        LocalDate startDate = loanRequestModel.getRepaymentStartDate();
+        if (startDate != null) {
+            Timestamp ts = Timestamp.valueOf(startDate.atStartOfDay());
+            loanResponseDto.setCustomStartDate(ts);
+        } else {
+            loanResponseDto.setCustomStartDate(null);
+        }
+        loanResponseDto.setCustomTenorDuration(loanRequestModel.getCustomTenorDuration());
+        loanResponseDto.setCustomTenor(String.valueOf(loanRequestModel.getCustomTenor()));
         return loanResponseDto;
     }
+
 
     public static LoanResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
         return fromEntity(loanRequestModel);

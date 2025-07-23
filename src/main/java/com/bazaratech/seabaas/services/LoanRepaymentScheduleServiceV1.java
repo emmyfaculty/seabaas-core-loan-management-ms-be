@@ -231,7 +231,9 @@ public class LoanRepaymentScheduleServiceV1 {
          if(loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }else {
-            startDate = LocalDate.from(loanDetails.getBookingDate().toLocalDateTime());
+             if(loanDetails.getBookingDate() != null) {
+                 startDate = LocalDate.from(loanDetails.getBookingDate().toLocalDateTime());
+             }
         }
         ProductResponseDto product = getProduct(loanDetails);
 
@@ -1609,7 +1611,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
         }
-        if("CUSTOM".equals(loan.getRepaymentFrequency().name()) && loan.getInterestValueScheduledDate() != null
+        if(loan.getInterestValueScheduledDate() != null
                 && loan.getDisburseDate() != null
                 && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
