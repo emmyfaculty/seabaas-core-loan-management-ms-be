@@ -129,6 +129,26 @@ public class LoanScheduleController {
 
 
 
+    @GetMapping(value = "generate-schedule/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> generateRepaymentScheduleV1(@PathVariable("loanId") UUID loanId, @RequestParam( value = "isRequest", required = false, defaultValue = "TRUE") Boolean isRequest,
+                                                                           @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+
+
+        if (isRequest.equals("TRUE"))
+            isRequest = true;
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success");
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(loanId, isRequest, false, false, false));
+
+        return ResponseEntity.ok(response);
+    }
+
+
+
+
+
     /**
      * Defines an endpoint to generate a repayment schedule using loan terms.
      *

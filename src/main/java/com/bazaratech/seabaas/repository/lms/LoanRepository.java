@@ -73,6 +73,13 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     Page<LoanModel> findAllByAcctNoAndStatusInAndRequestStatusAndApplicationStageIn(String acctNo, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
     Page<LoanModel> findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(String customerId, List<LoanStatus> statuses, RequestStatusEnum requestStatus, List<LoanActivityState> applicationStages, Pageable pageable);
+
+    List<LoanModel> findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(
+            String customerId,
+            List<LoanStatus> status,
+            RequestStatusEnum requestStatus,
+            List<LoanActivityState> applicationStage
+    );
     Page<LoanModel> findAllByCustomerId(String customerId, Pageable pageable);
 
     @Query("SELECT new com.bazaratech.seabaas.dto.response.LoanSuggestionDto(l.productName, l.loanId) FROM LoanModel l WHERE LOWER(l.acctNo) = LOWER(:acctNoOrLoanAccount) OR " +
@@ -140,4 +147,10 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
 
     @Query("SELECT l FROM LoanModel l WHERE l.loanAccount = :loanAccount")
     LoanModel findByLoanAccountNumber(@Param("loanAccount") String loanAccount);
+
+    Optional<LoanModel> findByLoanIdAndStatusIn(UUID loanId, List<LoanStatus> list);
+
+
+    @Query("SELECT l.loanAccount FROM LoanModel l WHERE l.productId = :productId ")
+    List<String> findAllLoanAccountNumbersByProductId(UUID productId);
 }

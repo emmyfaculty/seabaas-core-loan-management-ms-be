@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -35,10 +36,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.bazaratech.seabaas.client.fiscalperiod.FiscalPeriodRequestDto;
+import com.bazaratech.seabaas.client.fiscalperiod.FiscalPeriodResponseDto;
 import com.bazaratech.seabaas.client.user.*;
+import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
-import com.bazaratech.seabaas.enums.DayCountConvention;
-import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
+import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
 import org.apache.commons.lang3.StringUtils;
@@ -84,12 +88,6 @@ import com.bazaratech.seabaas.client.dms.CollateralDocumentsClient;
 import com.bazaratech.seabaas.client.dms.CollateralResponseWrapper;
 import com.bazaratech.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import com.bazaratech.seabaas.configs.PropConfigs;
-import com.bazaratech.seabaas.dto.AccountingEntryDto;
-import com.bazaratech.seabaas.dto.LoanDto;
-import com.bazaratech.seabaas.dto.LoanOutstandingBalanceDto;
-import com.bazaratech.seabaas.dto.LoanTermsDto;
-import com.bazaratech.seabaas.dto.ProductResponseDto;
-import com.bazaratech.seabaas.dto.SupportingDocumentDto;
 import com.bazaratech.seabaas.dto.request.ImpactedLedgerDto;
 import com.bazaratech.seabaas.dto.request.OverdraftContractDto;
 import com.bazaratech.seabaas.dto.request.Personalization;
@@ -101,27 +99,6 @@ import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.enums.AccountEventEnum;
-import com.bazaratech.seabaas.enums.DisbursementMethodEnum;
-import com.bazaratech.seabaas.enums.DisbursementStatusEnum;
-import com.bazaratech.seabaas.enums.EmailNotificationStatus;
-import com.bazaratech.seabaas.enums.LoanActivityState;
-import com.bazaratech.seabaas.enums.LoanCustomTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanFilterRecordStatus;
-import com.bazaratech.seabaas.enums.LoanRepaymentFrequency;
-import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
-import com.bazaratech.seabaas.enums.LoanRequestType;
-import com.bazaratech.seabaas.enums.LoanStatus;
-import com.bazaratech.seabaas.enums.LoanTenorPeriod;
-import com.bazaratech.seabaas.enums.LoanTypesEnum;
-import com.bazaratech.seabaas.enums.NotificationEventType;
-import com.bazaratech.seabaas.enums.PerfomanceConfigurationEnum;
-import com.bazaratech.seabaas.enums.RequestStatusEnum;
-import com.bazaratech.seabaas.enums.TranchMethodEnum;
-import com.bazaratech.seabaas.exceptions.AccountOperationException;
-import com.bazaratech.seabaas.exceptions.BadRequestException;
-import com.bazaratech.seabaas.exceptions.CustomerKYCException;
-import com.bazaratech.seabaas.exceptions.InsufficientFundsException;
 import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
 import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
@@ -205,6 +182,7 @@ public class CommonUtil {
     private final AccountManagementClient accountManagementClient;
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final AccountsRepository accountsRepository;
+    private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -505,10 +483,12 @@ public class CommonUtil {
             principal = loan.getPrincipal();
             repaymentPattern = request.getRepaymentPattern();
             interestRate = loan.getInterestRate();
+            repaymentPattern = request.getRepaymentPattern();
+
         }
 
         return new LoanTermsDto(tenorValue, tenorPeriod, principal, interestRate, isAtLeastOneLoanTermModified,
-                request.getRepaymentStartDate(),repaymentPattern);
+                request.getRepaymentStartDate(), repaymentPattern);
     }
 
     public static UserProfileDto getCurrentUserProfile() {
@@ -641,6 +621,7 @@ public class CommonUtil {
     }
 
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest, LocalDate cobDate) {
+        log.info("hasAnyDueDisbursement {}" + loanRequest);
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
                 && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(cobDate)
@@ -667,6 +648,7 @@ public class CommonUtil {
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
         loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setBookedDate(existingLoan.getBookingDate());
         loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setInitiatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
@@ -794,6 +776,7 @@ public class CommonUtil {
         loanResponse.setLoanRequestType(existingLoanRequest.getLoanRequestType());
         loanResponse.setCreatedOn(existingLoanRequest.getDateCreated());
         loanResponse.setReviewedOn(existingLoanRequest.getReviewedDate());
+        loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setBookedDate(existingLoanRequest.getDateCreated());
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
@@ -983,8 +966,20 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanRequestModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanRequestModel.getEmails()));
+        loanResponseDto.setProductCategoryName(loanRequestModel.getProductCategoryName());
+        loanResponseDto.setProductTypeName(loanRequestModel.getProductTypeName());
+        LocalDate startDate = loanRequestModel.getRepaymentStartDate();
+        if (startDate != null) {
+            Timestamp ts = Timestamp.valueOf(startDate.atStartOfDay());
+            loanResponseDto.setCustomStartDate(ts);
+        } else {
+            loanResponseDto.setCustomStartDate(null);
+        }
+        loanResponseDto.setCustomTenorDuration(loanRequestModel.getCustomTenorDuration());
+        loanResponseDto.setCustomTenor(String.valueOf(loanRequestModel.getCustomTenor()));
         return loanResponseDto;
     }
+
 
     public static LoanResponseDto convertModelToDto(LoanRequestModel loanRequestModel) {
         return fromEntity(loanRequestModel);
@@ -995,14 +990,18 @@ public class CommonUtil {
         LoanResponseDto loanResponseDto = new LoanResponseDto();
         modelMapper.map(loanModel, loanResponseDto);
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
-        if(loanModel.getRepaymentStartDate() != null){
-            loanResponseDto.setRepaymentStartDate(loanModel.getRepaymentStartDate());
+        loanResponseDto.setProductCategoryName(loanModel.getProductCategoryName());
+        loanResponseDto.setProductTypeName(loanModel.getProductTypeName());
+        loanResponse.setBookedDate(loanModel.getBookingDate());
+        LocalDate startDate = loanModel.getRepaymentStartDate();
+        if (startDate != null) {
+            Timestamp ts = Timestamp.valueOf(startDate.atStartOfDay());
+            loanResponseDto.setCustomStartDate(ts);
+        } else {
+            loanResponseDto.setCustomStartDate(null);
         }
-
-        if (loanModel.getBvn() != null) {
-            loanResponseDto.setBvn(maskBVN(loanModel.getBvn()));
-        }
-
+        loanResponseDto.setCustomTenorDuration(loanModel.getCustomTenorDuration());
+        loanResponseDto.setCustomTenor(String.valueOf(loanModel.getCustomTenor()));
         return loanResponseDto;
     }
 
@@ -1306,8 +1305,63 @@ public class CommonUtil {
 
     }
 
+    private BigDecimal retrieveGlobalObligorLimit(String token, String customerCategory) {
+        try {
+            return retrieveProductDetails.retrieveGlobalObligorLimit(customerCategory, "Bearer " + token);
+        } catch (Exception e) {
+            log.error("Failed to retrieve global obligor limit", e);
+            throw new ObligorLimitException("Failed to retrieve global obligor limit", e);
+        }
+    }
+    private BigDecimal retrieveIndividualObligorLimit(String customerId, String token) {
+        try {
+            log.debug("Fetching individual obligor limit for customer: {}", customerId);
+
+            IndividualObligorResponse response = retrieveProductDetails
+                    .fetchIndividualObligorLimit(customerId, "Bearer " + token);
+
+            if (response != null && response.isStatus() && response.getResponseData() != null) {
+                BigDecimal limit = response.getResponseData().getIndividualObligorLimit();
+                if (limit != null && limit.compareTo(BigDecimal.ZERO) > 0) {
+                    return limit;
+                }
+            }
+
+            log.debug("No individual obligor limit found via API for customer: {}", customerId);
+            return null;
+
+        } catch (Exception e) {
+            log.warn("Failed to retrieve individual obligor limit for customer: {} - {}",
+                    customerId, e.getMessage());
+            return null;
+        }
+    }
+
+    public BigDecimal determineApplicableObligorLimit(String customerId, String token, String customerCategory) {
+        BigDecimal individualLimit = retrieveIndividualObligorLimit(customerId, token);
+        if (individualLimit != null) {
+            log.info("Using individual obligor limit set on  customer: {} - Amount: {}",
+                    customerId, individualLimit);
+            return individualLimit;
+        }
+
+        BigDecimal globalLimit = retrieveGlobalObligorLimit(token, customerCategory);
+        if (globalLimit != null) {
+            log.info("Using global obligor limit for customer: {} - Amount: {}",
+                    customerId, globalLimit);
+            return globalLimit;
+        }
+
+        log.warn("No obligor limit found for customer: {} - neither individual nor global", customerId);
+        return null;
+    }
+
+    private String formatAmount(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.CEILING).toString();
+    }
+
     public void customerWithinAllowedObligorLimit(LoanDto loanDto, BigDecimal obligorLimit,
-            boolean isALoanBookingRequest) {
+                                                  boolean isALoanBookingRequest) {
         String customerId = "";
         if (loanDto != null && loanDto.getCustomerId() != null) {
             customerId = loanDto.getCustomerId();
@@ -1323,7 +1377,11 @@ public class CommonUtil {
                         : BigDecimal.ZERO;
             }
 
-            BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
+//            BigDecimal totalAfterNewLoan = totalLoanObligation.add(requestedPrincipal);
+
+            log.info("Obligor Limit used: {}", obligorLimit);
+            log.info("Requested Principal: {}", requestedPrincipal);
+            log.info("Total Obligation of the customer: {}", totalLoanObligation );
 
             Optional<CustomerObligorLimitModel> customerObligorLimitModel = customerObligorLimitRepository
                     .findByCustomerId(loanDto.getCustomerId());
@@ -1334,11 +1392,21 @@ public class CommonUtil {
                 // TODO: Include customer group obligor limit when a customer group is created
             }
 
-            if (obligorLimit != null && obligorLimit.compareTo(totalAfterNewLoan) < 0) {
-                throw new InsufficientFundsException(String.format(
-                        "The customer's principal loan amount exceeds the allowed obligor limit. Configured obligor limit: '%s'. Total principal amounts: '%s'. Please reduce the principal amount to proceed",
-                        obligorLimit.setScale(2, RoundingMode.CEILING),
-                        totalLoanObligation.setScale(2, RoundingMode.CEILING)));
+            BigDecimal remainingBalance = obligorLimit.subtract(totalLoanObligation);
+            log.info("Remaining Balance : {}", remainingBalance);
+
+            if (requestedPrincipal.compareTo(remainingBalance) > 0) {
+                String errorMessage = String.format(
+                        "Customer's total loan obligation exceeds the allowed obligor limit. " +
+                                "Configured obligor limit: '%s', Current obligations: '%s', " +
+                                "Requested amount: '%s', Total after new loan: '%s'. " +
+                                "Please reduce the principal amount to proceed.",
+                        formatAmount(obligorLimit),
+                        formatAmount(totalLoanObligation),
+                        formatAmount(requestedPrincipal),
+                        formatAmount(remainingBalance)
+                );
+                throw new InsufficientFundsException(errorMessage);
             }
         } else {
             throw new InsufficientFundsException("An error occurred: CustomerId missing!");
@@ -1349,13 +1417,28 @@ public class CommonUtil {
             String customerId, LoanRepository loanRepository,
             OverdraftContractRepository overdraftContractRepository) {
 
-        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
-                customerId, RequestStatusEnum.ACTIVE, true).stream()
-                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
+        List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+        List<LoanActivityState> loanActivityStates = List.of(
+                LoanActivityState.APPROVED,
+                LoanActivityState.NON_PERFORMING,
+                LoanActivityState.PERFORMING
+        );
+
+//        BigDecimal totalLoans = loanRepository.findByCustomerIdAndRequestStatusAndIsLoanRecord(
+//                customerId, RequestStatusEnum.ACTIVE, true).stream()
+//                .map(loan -> getPrincipalBalance(loan.getLoanAccount()))
+//                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+
+        BigDecimal totalLoans = loanRepository
+                .findAllByCustomerIdAndStatusInAndRequestStatusAndApplicationStageIn(customerId,
+                        loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates).stream()
+                .map(LoanModel::getPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOverdraft = overdraftContractRepository.findAllByCustomerId(UUID.fromString(customerId))
-                .stream().map(OverdraftContractModel::getTotalPrincipal)
+                .stream().filter(overdraft -> overdraft.getStatus() == OverdraftContractStatus.ACTIVE)
+                .map(OverdraftContractModel::getTotalPrincipal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return totalLoans.add(totalOverdraft);
@@ -1382,6 +1465,43 @@ public class CommonUtil {
             case YEARS ->
                 DAYS_IN_MONTH * MONTHS_IN_YEAR;
         };
+    }
+
+    public boolean validatePortfolio(ProductResponseDto product, LoanDto loan, boolean updateBalance){
+        boolean isValidationSuccess = true;
+
+        BigDecimal portfolioLimit = extractPortfolioLimit(product);
+        if(portfolioLimit.equals(BigDecimal.ZERO)){
+            return isValidationSuccess;
+        }
+
+        log.info("The portfolio limit for product Id: {} is {}", product.getResponseData().getId(), portfolioLimit);
+
+        List<String> loanAccountNumbers = loanRepository.findAllLoanAccountNumbersByProductId(product.getResponseData().getId());
+
+        BigDecimal sumOfAllClearBalances = accountsRepository.getTotalClearBalance(loanAccountNumbers);
+        log.info("Total clear balances for this product id: {} is: {}", product.getResponseData().getId(), sumOfAllClearBalances);
+
+        if(sumOfAllClearBalances == null){
+            sumOfAllClearBalances = BigDecimal.ZERO;
+        }else{
+            sumOfAllClearBalances = sumOfAllClearBalances.abs();
+        }
+        if (updateBalance) {
+            BigDecimal amountToAdd = loan.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)
+                    ? loan.getDisburseAmount() : loan.getPrincipal();
+            sumOfAllClearBalances = sumOfAllClearBalances.add(amountToAdd);
+        }else{
+            sumOfAllClearBalances = sumOfAllClearBalances.add(loan.getPrincipal());
+        }
+        log.info("CommonUtil  | validatePortfolioLimit | Product ID: {} | Loan Request Type: {} | Set portfolio Limit: {} | Consumed portfolio: {}",
+                loan.getProductId(), loan.getLoanRequestType(), portfolioLimit,sumOfAllClearBalances);
+
+        if (portfolioLimit.compareTo(BigDecimal.ZERO) > 0 && sumOfAllClearBalances.compareTo(portfolioLimit) > 0) {
+            isValidationSuccess = false; // Portfolio limit exceeded
+        }
+
+        return isValidationSuccess;
     }
 
     public boolean validatePortfolioLimit(ProductResponseDto product, LoanDto loan, boolean updateBalance) {
@@ -2165,7 +2285,6 @@ public class CommonUtil {
                 break;
             case "30E/360":
                 computeType =  DayCountConvention.ACTUAL_30E.name();
-
                 yearDays = 360;
                 break;
             default:
@@ -2225,5 +2344,16 @@ public class CommonUtil {
 
     private static BigDecimal getActualMonthAverageDays() {
         return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
+    }
+
+
+    public   void checkAndUpdateLoanLoanEffectiveDate(LoanModel loanDetails) {
+        if (loanDetails.getInterestValueScheduledDate() == null
+                && !loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
+                && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.ON_APPROVAL)
+
+        ) {
+            loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+        }
     }
 }

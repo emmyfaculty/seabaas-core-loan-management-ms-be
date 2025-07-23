@@ -1,4 +1,4 @@
-name: Peerless Image Build and Push
+name: Seabaas Demo Build and Deploy
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -6,21 +6,36 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
-      DEPLOY_TARGET:
-        description: 'Environment'
+      image_tag:
+        description: 'Image Tag'
         required: true
-        default: 'seabaas'
+        default: 'latest'
+      target_repo:
+        description: 'Target GitOps Repository'
+        required: true
+        type: choice
+        options:
+          - seabaas-gitops
+          - seabaas-core
 
 permissions:
   contents: read
 
 jobs:
-  build-and-push:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Repository
+    - name: Checkout Source Repository
       uses: actions/checkout@v3
+      with:
+        fetch-depth: 0
+
+    - name: Set Environment Variables
+      run: |
+        echo "REPO_NAME=$(basename '${{ github.repository }}')" >> $GITHUB_ENV
+        echo "BASE_TAG=${{ github.event.inputs.image_tag }}" >> $GITHUB_ENV
+        echo "TARGET_REPO=${{ github.event.inputs.target_repo }}" >> $GITHUB_ENV
 
     - name: Login to GitHub Container Registry
       uses: docker/login-action@v3
@@ -29,84 +44,116 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GH_ACTIONS_PAT }}
 
-    - name: Extract organization and repository name
-      id: microservice-name
-      run: |
-        REPO="${{ github.repository }}"
-        REPO_NAME=$(echo $REPO | cut -d'/' -f2)
-        echo "Repo Name: $REPO_NAME"
-        echo "REPO_NAME=$REPO_NAME" >> $GITHUB_ENV  # Set REPO_NAME as environment variable
-
     - name: Find Dockerfiles
       id: find_dockerfiles
       run: |
-        # Find all Dockerfiles in the root directory, join them into a comma-separated string, and store it in the GITHUB_ENV
+        # Find all Dockerfiles in the root directory, join them into a comma-separated string
         dockerfiles=$(find . -maxdepth 1 -name 'Dockerfile*' | sort | tr '\n' ',')
         dockerfiles=${dockerfiles%,}  # Remove trailing comma
-        echo "dockerfiles=${dockerfiles}" >> $GITHUB_ENV  # Store dockerfiles as env var for later steps
+        echo "dockerfiles=${dockerfiles}" >> $GITHUB_ENV
         echo "Found Dockerfiles: $dockerfiles"
 
-    - name: Build and Push Images
+    - name: Build and Push Docker Images
       run: |
-        for dockerfile in $dockerfiles; do
-          # Check if it's the default Dockerfile
+        # Split the dockerfiles into an array
+        IFS=',' read -ra dockerfiles <<< "${dockerfiles}"
+
+        for dockerfile in "${dockerfiles[@]}"; do
+          # Determine tag based on Dockerfile name
           if [[ "$dockerfile" == "./Dockerfile" ]]; then
-            # Default image tag
-            image_tag="${{ github.ref_name }}"
+            # Default image tag for main Dockerfile
+            image_tag="${BASE_TAG}"
           else
-            # Extract prefix from other Dockerfiles
-            prefix=$(basename "$dockerfile" | cut -d. -f2)
-            image_tag="${{ github.ref_name }}-${prefix}"
+            # Extract prefix for additional Dockerfiles (Dockerfile-suffix becomes -suffix)
+            prefix=$(basename "$dockerfile" | sed 's/Dockerfile//' | sed 's/-//')
+            image_tag="${BASE_TAG}-${prefix}"
           fi
 
-          # Build and push the image
-          echo "Building and pushing image for $REPO_NAME with tag ${{ github.ref_name }}"
+          echo "Building and pushing image from $dockerfile with tag $image_tag"
           
-          docker build -f "$dockerfile" -t "ghcr.io/${{ github.event.inputs.DEPLOY_TARGET }}-co/v1/${REPO_NAME}:${image_tag}" .
-          docker push "ghcr.io/${{ github.event.inputs.DEPLOY_TARGET }}-co/v1/${REPO_NAME}:${image_tag}"
-          
+          docker build -f "$dockerfile" -t "ghcr.io/seabaas-co/v1/${REPO_NAME}:${image_tag}" .
+          docker push "ghcr.io/seabaas-co/v1/${REPO_NAME}:${image_tag}"
         done
       env:
         dockerfiles: ${{ env.dockerfiles }}
-    
+
     - name: Checkout GitOps Repository
       uses: actions/checkout@v3
       with:
-        repository: 'seabaas-co/seabaas-gitops'
-        path: seabaas-gitops
+        repository: seabaas-co/${{ github.event.inputs.target_repo }}
+        path: ${{ github.event.inputs.target_repo }}
         token: ${{ secrets.GH_ACTIONS_PAT }}
         ref: main
 
-    - name: Update Helm Chart with new image tag
+    # Handle seabaas-gitops + update Helm values.yaml
+    - name: Update Helm values.yaml (if seabaas-gitops)
+      if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
       run: |
-        # Install yq (if not already installed)
         if ! command -v yq &> /dev/null; then
           sudo wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O /usr/local/bin/yq
           sudo chmod +x /usr/local/bin/yq
         fi
-    
-        # Confirm yq is installed and display its version
-        yq --version
-    
-        # Define the new tag and update the values.yaml file
-        export NEW_TAG="${{ github.ref_name }}"
-        yq eval --inplace '.loanManagementMsBe.loanManagementMsBeApp.image.tag = env(NEW_TAG)' ./seabaas-gitops/helm-chart/${REPO_NAME}/values.yaml
-        echo "Updated values.yaml:"
 
-    - name: Commit and Push Changes
+        yq eval --inplace \
+          '.loanManagementMsBe.loanManagementMsBeApp.image.tag = env(BASE_TAG)' \
+          ./seabaas-gitops/helm-chart/${REPO_NAME}/values.yaml
+
+        echo "Updated Helm chart for ${REPO_NAME} with tag ${BASE_TAG}"
+
+    - name: Commit and Push Helm change to seabaas-gitops
+      if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
       run: |
         cd seabaas-gitops
-
-        # Ensure we're on the target branch
-        git fetch origin main
-        git checkout main
-
-        # Configure Git user
         git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
         git config user.name "$GITHUB_ACTOR"
-
-        # Stage, commit, and push changes
         git add ./helm-chart/${REPO_NAME}/values.yaml
-        git commit -m "Deploy ${REPO_NAME} to ${{ github.event.inputs.DEPLOY_TARGET }}-co" || echo "No changes to commit"
+        git commit -m "Update ${REPO_NAME} image tag to ${BASE_TAG}" || echo "No changes to commit"
+        git pull --rebase origin main
+        git push origin main
+
+    # Checkout hauwei-cloud repo and update tenants-seabaas YAML
+    - name: Update tenants YAML in hauwei-cloud repo
+      if: ${{ github.event.inputs.target_repo == 'seabaas-gitops' }}
+      run: |
+        git clone https://x-access-token:${{ secrets.GH_ACTIONS_PAT }}@github.com/seabaas-co/hauwei-cloud.git
+        cd hauwei-cloud
+
+        DEPLOY_FILE="tenants-seabaas/applications/backend/${REPO_NAME}.yaml"
+        if [ ! -f "$DEPLOY_FILE" ]; then
+          echo "Deployment file $DEPLOY_FILE not found!"
+          exit 1
+        fi
+
+        sed -i '/^  image:/{:a;n;/^    tag:/s/\(tag: \).*/\1'"$BASE_TAG"'/;Ta}' "$DEPLOY_FILE"
+        echo "Updated image tag in $DEPLOY_FILE to $BASE_TAG"
+
+        git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+        git config user.name "$GITHUB_ACTOR"
+        git add "$DEPLOY_FILE"
+        git commit -m "Update image tag to ${BASE_TAG}" || echo "No changes to commit"
+        git pull --rebase origin main
+        git push origin main
+
+    # Handle seabaas-core updates
+    - name: Update deployment file (if seabaas-core)
+      if: ${{ github.event.inputs.target_repo == 'seabaas-core' }}
+      run: |
+        DEPLOY_FILE="./seabaas-core/application/backend/${REPO_NAME}.yaml"
+        if [ ! -f "$DEPLOY_FILE" ]; then
+          echo "Deployment file $DEPLOY_FILE not found!"
+          exit 1
+        fi
+
+        sed -i '/^  image:/{:a;n;/^    tag:/s/\(tag: \).*/\1'"$BASE_TAG"'/;Ta}' "$DEPLOY_FILE"
+        echo "Updated image tag in $DEPLOY_FILE to $BASE_TAG"
+
+    - name: Commit and Push to seabaas-core
+      if: ${{ github.event.inputs.target_repo == 'seabaas-core' }}
+      run: |
+        cd seabaas-core
+        git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+        git config user.name "$GITHUB_ACTOR"
+        git add ./application/backend/${REPO_NAME}.yaml
+        git commit -m "Update ${REPO_NAME} image tag to ${BASE_TAG}" || echo "No changes to commit"
         git pull --rebase origin main
         git push origin main

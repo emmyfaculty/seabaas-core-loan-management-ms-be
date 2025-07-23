@@ -216,6 +216,12 @@ public interface LoanModelInterface {
         UUID getProductType();
         void setProductType(UUID productType);
 
+        String getProductCategoryName();
+        void setProductCategoryName(String productCategoryName);
+
+        String getProductTypeName();
+        void setProductTypeName(String productTypeName);
+
         String getInitiatorBranch();
         void setInitiatorBranch(String initiatorBranch);
 
@@ -281,4 +287,10 @@ public interface LoanModelInterface {
 
         String getAccountId();
         void setAccountId(String accountId);
+
+        String getLoanOriginatingStaff();
+        void setLoanOriginatingStaff(String loanOriginatingStaff);
+
+        String getLoanOriginatingBranch();
+        void setLoanOriginatingBranch(String loanOriginatingBranch);
 }

@@ -94,3 +94,5 @@ nb-configuration.xml
 ##############################
 .github/workflows/mizan-build-deploy.yml
 /src/main/resources/application-local.yml
+/src/main/resources/application-arm-local.yml
+/src/main/resources/application-localcore.yml

@@ -107,7 +107,7 @@ public class EODService {
         public void runEODService(HttpServletRequest httpServletRequest,
                                   Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
                 LocalDateTime startTime = LocalDateTime.now();
-                log.info("EodActivitiesService | STARTED");
+                log.info("EodActivitiesService | STARTED {}", eodRequestDto);
 
                 try {
 
@@ -149,7 +149,7 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto,  eodRunTriggerLoanRepayment.getCobDate());
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRunTriggerLoanRepayment.getCobDate());
 
 //                        CompletableFuture<Void> loanInterestAccrual = null;
 //                        CompletableFuture<Void> overdraftInterestAccrual = null;
@@ -224,7 +224,7 @@ public class EODService {
                 try {
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto,eodRequestDto.getFirst().getCobDate());
+                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.getFirst().getCobDate());
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                                 .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
@@ -361,12 +361,14 @@ public class EODService {
 
         private void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
+                log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
+                String accessToken = CommonUtil.getCurrentUserToken();
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
                                                                 LoanTypesEnum.INDIVIDUAL.name()))
                                 .stream()
-                                .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel,cobDate))
+                                .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, cobDate))
                                 .forEach(loanRequest -> {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
@@ -375,7 +377,7 @@ public class EODService {
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                                                 loanDisbursements, loanMap,
-                                                                auditMetaInfoDto);
+                                                                auditMetaInfoDto, "");
                                         } catch (Exception e) {
                                                 log.error(
                                                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

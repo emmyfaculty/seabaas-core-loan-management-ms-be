@@ -63,6 +63,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -115,6 +116,7 @@ public class CorporateLoanService {
     LoanActivityModel loanActivityModel = new LoanActivityModel();
 
     Map<String, String> loanMap = new HashMap<>();
+    //    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     ObligorLimitResponseDto obligorLimitResponseDto = new ObligorLimitResponseDto();
     private static final String CUSTOMER_CATEGORY = "Corporate";
@@ -125,6 +127,8 @@ public class CorporateLoanService {
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
+    private final CamsService camsService;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -139,6 +143,12 @@ public class CorporateLoanService {
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
             tokenMap.put("ACCESS_TOKEN", token);
             UUID creditLineId = request.getLoan().getCreditLineId();
+
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving date fiscal policy");
+            }
+
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
                     throw new BadRequestException("Credit Line Id cannot be null. Credit line Id required for loan contract booking");
@@ -172,12 +182,14 @@ public class CorporateLoanService {
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+//                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+                boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
 
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
-                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
                 commonUtil.customerWithinAllowedObligorLimit(
                         request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
@@ -190,6 +202,7 @@ public class CorporateLoanService {
 
             // validate dates & percentages specified for disbursement tranches
             validateDisbursementTranchesInputs(request);
+
 
             //TODO: Should be removed as soon as Kayode implements the email field on the frontend and begins to send email address(es) for email notifications
             // This fetches customer's email from customer-management.
@@ -214,6 +227,10 @@ public class CorporateLoanService {
                     loanRequestModel.setProductName(product.getResponseData().getName());
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                     loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+                    Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
+                    loanRequestModel.setBookingDate(bookingDate);
+                    loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                    loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
                     loanRequestModel.setCreditLine(request.getLoan().getIsCreditLine());
@@ -455,7 +472,9 @@ public class CorporateLoanService {
                 loanTranchRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
                 loanTranchRequest.setTranches(singleton(tranchModel));
 
-                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+//                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanDisbursementRefactoredService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
                 loanModelOptional = loanRepository.findById(loanId);
                 loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
                 loanResponseBody = commonUtil.getLoanResponseBodyDto(loan, false);
@@ -581,7 +600,10 @@ public class CorporateLoanService {
             loanTranchRequest.setTranches(singleton(tranchModel));
 
             if (LoanStatus.APPROVED.equals(request.getTranchStatus())) {
-                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
+//                loanDisbursementService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+                loanDisbursementRefactoredService.disburseLoanToCustomer(loanTranchRequest, singleton(tranchModel), loanMap, new AuditMetaInfoDto());
+
                 loanModelOptional = loanRepository.findById(loanId);
                 loan = loanModelOptional.isEmpty() ? null : loanModelOptional.get();
                 loanResponseBody = commonUtil.getLoanResponseBodyDto(loan, false);
@@ -777,7 +799,8 @@ public class CorporateLoanService {
             tokenMap.put("ACCESS_TOKEN", token);
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
             commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
 
@@ -1098,7 +1121,8 @@ public class CorporateLoanService {
                 }
 
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
+                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, tranches, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
@@ -1266,7 +1290,8 @@ public class CorporateLoanService {
             if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
 
                 ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
@@ -1327,7 +1352,8 @@ public class CorporateLoanService {
 
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 

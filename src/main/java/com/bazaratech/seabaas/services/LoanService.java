@@ -14,6 +14,8 @@ import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
+import com.bazaratech.seabaas.dto.response.BusinessData;
+import com.bazaratech.seabaas.dto.response.EocDateChangeResponse;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
 import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -21,27 +23,9 @@ import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
-import com.bazaratech.seabaas.model.lms.AdditionalFacilityDetailsModel;
-import com.bazaratech.seabaas.model.lms.ConsumedPortfolioModel;
-import com.bazaratech.seabaas.model.lms.LoanActivityModel;
-import com.bazaratech.seabaas.model.lms.LoanAssetModel;
-import com.bazaratech.seabaas.model.lms.LoanModel;
-import com.bazaratech.seabaas.model.lms.LoanRequestModel;
-import com.bazaratech.seabaas.model.lms.LoanTranchModel;
-import com.bazaratech.seabaas.model.lms.ProductModel;
-import com.bazaratech.seabaas.model.lms.SupportingDocument;
-import com.bazaratech.seabaas.model.lms.WaiverRequestModel;
-import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
-import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.ProductRepository;
-import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
-import com.bazaratech.seabaas.repository.lms.WaiverRequestRepository;
+import com.bazaratech.seabaas.model.lms.*;
+import com.bazaratech.seabaas.repository.lms.*;
 import com.bazaratech.seabaas.util.CommonUtil;
-import com.bazaratech.seabaas.util.LoggerUtil;
 import com.bazaratech.seabaas.util.ModelMapperUtil;
 import com.bazaratech.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -74,14 +58,20 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static com.bazaratech.seabaas.util.CommonUtil.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 
 /**
  * Service class responsible for managing loan operations.
@@ -134,6 +124,10 @@ public class LoanService {
     private final RedisTemplate<String, String> redisTemplate;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
     private final ProductRepository productRepository;
+    private final LoanLiquidationRepository loanLiquidationRepository;
+    private final ObjectMapper objectMapper;
+    private final LoanDisbursementRefactoredService loanDisbursementRefactoredService;
+    private final CamsService camsService;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -148,7 +142,10 @@ public class LoanService {
                        LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, PropConfigs propConfigs, CustomerProfileRetrieverService customerProfileRetrieverService,
                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, WaiverRequestRepository waiverRequestRepository, InvestmentCashLockClient investmentCashLockClient,
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
-                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository) {
+                       final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
+                       LoanDisbursementRefactoredService loanDisbursementRefactoredService,
+                       LoanLiquidationRepository loanLiquidationRepository,
+                       ObjectMapper objectMapper, CamsService camsService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -175,6 +172,10 @@ public class LoanService {
         this.redisTemplate = redisTemplate;
         this.consumedPortfolioRepo = consumedPortfolioRepo;
         this.productRepository = productRepository;
+        this.loanDisbursementRefactoredService = loanDisbursementRefactoredService;
+        this.loanLiquidationRepository = loanLiquidationRepository;
+        this.objectMapper = objectMapper;
+        this.camsService = camsService;
     }
 
     @SneakyThrows
@@ -189,16 +190,22 @@ public class LoanService {
 
         CommonUtil.validateCustomerKYCProfile(request, customerProfileRetrieverService);
 
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving date fiscal policy");
+        }
 
         //retrieving the product to validate all the product related checks before creating the loan request
         try {
 
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+//            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+            validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
 
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
@@ -229,6 +236,11 @@ public class LoanService {
                 loanRequestModel.setProductName(product.getResponseData().getName());
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+
+                loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
+                Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
+                loanRequestModel.setBookingDate(bookingDate);
                 loanRequestModel.setTranchedDisbursementEnabled(false);
                 loanRequestModel.setLoanId(null);
                 loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
@@ -357,6 +369,27 @@ public class LoanService {
 
 
         commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
+    }
+
+    public void validateObligorLimitNew(LoanDto loanDto, String token, boolean isALoanBookingRequest){
+        if (loanDto == null || !StringUtils.hasText(loanDto.getCustomerId())) {
+            throw new BadRequestException("An error occurred: CustomerId missing!");
+        }
+
+        try {
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token, CUSTOMER_CATEGORY);
+
+            if (obligorLimit == null) {
+                log.warn("No obligor limit found for customer: {} - using individual and global limit", loanDto.getCustomerId());
+                return;
+            }
+
+            commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
+
+        } catch (ObligorLimitException e) {
+            log.error("Failed to validate obligor limit for customer: {}", loanDto.getCustomerId(), e);
+            throw new InsufficientFundsException("Unable to validate obligor limit. Please try again later.");
+        }
     }
 
     private void validateDisbursementDate(LoanDto loanDto) {
@@ -514,10 +547,14 @@ public class LoanService {
             loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
             loanTermRequest.setRepaymentStartDate(request.getLoan().getRepaymentStartDate());
             loanTermRequest.setRepaymentPattern(request.getLoan().getRepaymentPattern());
-
+            //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
-            validateObligorLimit(request.getLoan(), token, false);
-            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
+
+//            validateObligorLimit(request.getLoan(), token, false);
+            validateObligorLimitNew(request.getLoan(), token, false);
+
+//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
+            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
 
             if (!isValidationSuccess) {
                 throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");
@@ -649,6 +686,15 @@ public class LoanService {
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
                     false, createdLoanRequest.getRequestId());
             emailNotificationService.sendNewLoanRequestsEmailNotification(createdLoanRequest);
+            if (loanRequestModel.getSuperUser()) {
+                RequestReviewDto  requestReviewDto = new RequestReviewDto();
+                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
+                requestReviewDto.setApproverComment("Approved by Super User");
+                requestReviewDto.setIsOverdraw(true);
+                ExecutorService executor = Executors.newFixedThreadPool(10);
+                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto), executor);
+            }
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
 
@@ -979,6 +1025,30 @@ public class LoanService {
 
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
+//            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto)) {
+//                //Get a copy of LoanModel for generating repayment schedule
+//                LoanModel loanCopy = new LoanModel();
+//                modelMapper.map(loanRequestModel, loanCopy);
+//                loanCopy.setEquityContributionRequired(false);
+//                loanCopy.setEquityContribution(null);
+//
+//                boolean usePartialLiquidationFeature = false;
+//
+//                if (!isTenorPeriodChanged && !isTenorValueChanged) {
+//
+//                    if (loanRequestModel.getRepaymentStartDate() == null) {
+//                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+//                        usePartialLiquidationFeature = true;
+//                    } else {
+//                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
+//                    }
+//                }
+//
+//                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+//                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
+//
+//            }
+
             //Cache original loan term values
             LoanTermsDto originalLoanTermValues = new LoanTermsDto();
             originalLoanTermValues.setTenorValue(loanRecordToBeModified.getTenorValue());
@@ -1032,7 +1102,7 @@ public class LoanService {
                     }
                 }
 
-                List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+                List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(updatedLoanModel, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
                 log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.size(), updatedLoanModel.getLoanId());
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
@@ -1113,8 +1183,10 @@ public class LoanService {
             tokenMap.put("ACCESS_TOKEN", token);
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
+                    "Bearer " + token, CUSTOMER_CATEGORY );
             commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
 
             LoanResponseBodyDto loanResponse;
@@ -1407,7 +1479,8 @@ public class LoanService {
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
 
-                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+//                    loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                    loanDisbursementRefactoredService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
                 }
 
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
@@ -1461,7 +1534,8 @@ public class LoanService {
             existingLoanRequest.setTranches(disbursements);
 
             if (request.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
-                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+//                loanDisbursementService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
+                loanDisbursementRefactoredService.disburseLoanToCustomer(existingLoanRequest, disbursements, loanMap, auditMetaInfoDto);
             }
         }
 
@@ -1556,34 +1630,53 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        if (existingLoan.getCreatedById().equals(userProfile.getId())) {
-            existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
-            existingLoan.setDeleteBy(userProfile.getUsername());
-            existingLoan.setDeletedById(userProfile.getId());
-            existingLoan.setDeletedDate(getCurrentTimestamp());
-            existingLoan.setApplicationStage(LoanActivityState.DELETED);
-            existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
-            existingLoan.setLastModifiedById(userProfile.getId());
-            existingLoan.setLastModifiedDate(getCurrentTimestamp());
-            existingLoan.setIsLoanRequest(true);
-            existingLoan.setIsLoanRecord(false);
-
-            loanRequestRepository.save(existingLoan);
-
-            updateConsumedPortfolioLimit(modelMapper.map(existingLoan,LoanDto.class), consumedPortfolioRepo);
-
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
-                    "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
-
-            commonUtil.logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
-        } else {
+         if(!existingLoan.getCreatedById().equals(userProfile.getId())){
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
                     "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerName(), existingLoan.getAcctNo(), httpServletRequest);
             throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
         }
 
+        LoanRequestType requestType = existingLoan.getLoanRequestType();
+        if (requestType == LoanRequestType.FULL_LIQUIDATION || requestType == LoanRequestType.PARTIAL_LIQUIDATION ||
+                requestType == LoanRequestType.OVERDRAW_LIQUIDATION) {
+            List<LoanLiquidationModel> liquidations = loanLiquidationRepository
+                    .findAllByLoanRequestIdAndLiquidationEventAndLiquidationStatusNative(
+                            loanId, requestType.name(), LiquidationStatus.PENDING_APPROVAL.name());
+
+            log.info("liquidation request from db before update: {}", objectMapper.writeValueAsString(liquidations));
+
+            LoanLiquidationModel targetLiquidation = liquidations.stream().findFirst()
+                    .orElseThrow(() -> new BadRequestException(
+                            "Cannot delete. No pending liquidation request found for this loan."));
+
+            targetLiquidation.setStatus(LiquidationStatus.WITHDRAW_DELETED);
+            targetLiquidation.setReviewedBy(userProfile.getUsername());
+            targetLiquidation.setDateReviewed(LocalDateTime.now());
+            loanLiquidationRepository.save(targetLiquidation);
+            log.info("liquidation from db after update: {}", objectMapper.writeValueAsString(targetLiquidation));
+        }
+
+        existingLoan.setRequestStatus(RequestStatusEnum.INACTIVE);
+        existingLoan.setDeleteBy(userProfile.getUsername());
+        existingLoan.setDeletedById(userProfile.getId());
+        existingLoan.setDeletedDate(getCurrentTimestamp());
+        existingLoan.setApplicationStage(LoanActivityState.DELETED);
+        existingLoan.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        existingLoan.setLastModifiedById(userProfile.getId());
+        existingLoan.setLastModifiedDate(getCurrentTimestamp());
+        existingLoan.setIsLoanRequest(true);
+        existingLoan.setIsLoanRecord(false);
+
+        loanRequestRepository.save(existingLoan);
+
+        updateConsumedPortfolioLimit(modelMapper.map(existingLoan,LoanDto.class), consumedPortfolioRepo);
+
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "delete-loan", loanMap.toString(),
+                "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
+
+        commonUtil.logLoanActivities(loanId, "DELETED", "Individual loan booking deleted by " + userProfile.getFirstname(), userProfile, "", loanActivityRepository);
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), null);
     }
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> retrieveLoanByLoanId(UUID loanId) {
@@ -1661,7 +1754,9 @@ public class LoanService {
             if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
 
                 ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
+                        "Bearer " + token, CUSTOMER_CATEGORY );
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
@@ -1726,7 +1821,9 @@ public class LoanService {
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
+                    "Bearer " + token, CUSTOMER_CATEGORY );
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 

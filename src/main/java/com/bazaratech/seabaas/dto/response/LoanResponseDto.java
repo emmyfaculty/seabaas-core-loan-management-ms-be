@@ -67,6 +67,8 @@ public class LoanResponseDto {
     private InterestAccrualOptionEnum interestAccrualOption;
     private UUID productId;
     private UUID productType;
+    private String productCategoryName;
+    private String productTypeName;
     private String initiatorBranch;
     private String reviewerBranch;
     private String reviewer;
@@ -75,8 +77,8 @@ public class LoanResponseDto {
     private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
-    private LoanCustomTenorPeriod customTenor;
-    private String customTenorDuration;
+    private String  customTenor;
+    private LoanCustomTenorPeriod customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;
     private String accountUUID;
@@ -103,5 +105,7 @@ public class LoanResponseDto {
     private String performanceCategoryName;
     private boolean isApplyDefaultProductFees;
     private String performanceCategoryGroup;
+    private String loanOriginatingStaff;
+    private String loanOriginatingBranch;
     private LocalDate repaymentStartDate;
 }

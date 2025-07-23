@@ -12,6 +12,7 @@ public enum AccountEventEnum {
     OverdraftUsage,
     OverdraftMapping,
     Restructuring,
+    ChargesAndTaxes,
     All,
     DefaultDisbursementAccount
 }

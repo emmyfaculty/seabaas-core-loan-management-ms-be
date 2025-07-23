@@ -296,6 +296,12 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_product_type")
     private UUID productType;
 
+    @Column(name = "lm_product_category_name")
+    private String productCategoryName;
+
+    @Column(name = "lm_product_type_name")
+    private String productTypeName;
+
     @Column(name = "lm_initiator_branch")
     private String initiatorBranch;
 
@@ -307,6 +313,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_reviewer_comment")
     private String reviewerComment;
+
+    @Column(name = "lm_booking_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp bookingDate;
+
 
     @Column(name = "lm_product_name")
     private String productName;
@@ -445,7 +456,13 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
 
     @Column(name = "lm_penal_interest")
-    private String penalInterest;
+    private String penalInterest = "12";
+
+    @Column(name = "lm_originating_staff")
+    private String loanOriginatingStaff;
+
+    @Column(name = "lm_originating_branch")
+    private String loanOriginatingBranch;
 
 /*
     @JsonManagedReference

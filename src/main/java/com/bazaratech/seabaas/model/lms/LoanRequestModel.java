@@ -307,6 +307,17 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_product_type")
     private UUID productType;
 
+    @Column(name = "lm_product_category_name")
+    private String productCategoryName;
+
+    @Column(name = "lm_product_type_name")
+    private String productTypeName;
+
+
+    @Column(name = "lm_booking_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp bookingDate;
+
     @Column(name = "lm_initiator_branch")
     private String initiatorBranch;
 
@@ -442,6 +453,13 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_skip_customer_kyc_validation")
     private boolean skipCustomerKYCValidation;
+
+    @Column(name = "lm_originating_staff")
+    private String loanOriginatingStaff;
+
+    @Column(name = "lm_originating_branch")
+    private String loanOriginatingBranch;
+
 
 
     @Transient
