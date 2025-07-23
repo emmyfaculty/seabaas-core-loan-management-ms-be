@@ -992,6 +992,15 @@ public class CommonUtil {
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
         loanResponseDto.setProductCategoryName(loanModel.getProductCategoryName());
         loanResponseDto.setProductTypeName(loanModel.getProductTypeName());
+        LocalDate startDate = loanModel.getRepaymentStartDate();
+        if (startDate != null) {
+            Timestamp ts = Timestamp.valueOf(startDate.atStartOfDay());
+            loanResponseDto.setCustomStartDate(ts);
+        } else {
+            loanResponseDto.setCustomStartDate(null);
+        }
+        loanResponseDto.setCustomTenorDuration(loanModel.getCustomTenorDuration());
+        loanResponseDto.setCustomTenor(String.valueOf(loanModel.getCustomTenor()));
         return loanResponseDto;
     }
 
