@@ -88,6 +88,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_MONTH;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_WEEK;
 import static com.bazaratech.seabaas.util.CommonUtil.DAYS_IN_YEAR;
 import static com.bazaratech.seabaas.util.CommonUtil.DAY_VALUE;
+import static com.bazaratech.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
 import static com.bazaratech.seabaas.util.CommonUtil.MONTHS_IN_QUARTER;
 import static com.bazaratech.seabaas.util.CommonUtil.MONTHS_IN_YEAR;
 import static com.bazaratech.seabaas.util.CommonUtil.WEEKS_IN_YEAR;
@@ -430,7 +431,7 @@ public class LoanRepaymentScheduleService {
 
             if (BigDecimal.ZERO.equals(effectiveInterestRatePerPeriod.getPeriodRate())) {
                 periodicRepaymentAmount = outstandingPrincipal.divide(
-                        new BigDecimal(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        new BigDecimal(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
             } else {
 
@@ -446,7 +447,7 @@ public class LoanRepaymentScheduleService {
                                                     repaymentDateDto.getRemainTenure()
                                                             - repaymentDateDto.getMoratoriumTenure())
                                                     - 1),
-                                    CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                                    DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
 
@@ -461,7 +462,7 @@ public class LoanRepaymentScheduleService {
                                                     repaymentDateDto.getRemainTenure()
                                                             - repaymentDateDto.getMoratoriumTenure())
                                                     - 1),
-                                    CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                                    DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
                 } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest))  {
                     periodicRepaymentAmount = outstandingPrincipal
@@ -472,7 +473,7 @@ public class LoanRepaymentScheduleService {
                                     .valueOf(
                                             Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
                                                     repaymentDateDto.getRemainTenure()) - 1),
-                                    CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                                    DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                 } else {
                     log.info("No Moratorium");
                     periodicRepaymentAmount = outstandingPrincipal
@@ -483,7 +484,7 @@ public class LoanRepaymentScheduleService {
                                     .valueOf(
                                             Math.pow((1 + effectiveInterestRatePerPeriod.getPeriodRate().doubleValue()),
                                                     repaymentDateDto.getRemainTenure()) - 1),
-                                    CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+                                    DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
                 }
 
             }
@@ -653,36 +654,36 @@ public class LoanRepaymentScheduleService {
             if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_only)) {
                 installmentPrincipal = loanPrincipal.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()),
-                        CommonUtil.DECIMAL_RESOLUTION,
+                        DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
 
                 BigDecimal totalMoratoriumInterest  = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
                 installmentInterest = totalMoratoriumInterest.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
 
             } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Interest_only)) {
                 installmentPrincipal = loanPrincipal.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
                 checkMoratorium(repaymentDateDto);
                 BigDecimal totalMoratoriumInterest  = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
                 installmentInterest = totalMoratoriumInterest.divide(
                         BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()),
-                        CommonUtil.DECIMAL_RESOLUTION,
+                        DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
 
             } else if (loanDetails.getIsMoratoriumReq() && repaymentDateDto.getMoratoriumType().equals(MoratoriumTypeEnum.Principal_and_interest)) {
                 installmentPrincipal = loanPrincipal.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
                 BigDecimal totalMoratoriumInterest  = totalInterestOnLoan.multiply(BigDecimal.valueOf(loanDetails.getTenorValue()));
                 installmentInterest = totalMoratoriumInterest.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure() - repaymentDateDto.getMoratoriumTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
             } else {
                 installmentPrincipal = loanPrincipal.divide(
-                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                         RoundingMode.HALF_EVEN);
 //                installmentInterest = totalInterestOnLoan.divide(
 //                        BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
@@ -904,7 +905,7 @@ public class LoanRepaymentScheduleService {
                 if (loanDetails.getBulletType().equals(BulletType.PRINCIPAL_REPAYMENT)) {
 
                     periodicRepaymentAmount = outstandingPrincipal.divide(
-                            BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                            BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                             RoundingMode.HALF_EVEN);
                     princpalPerSchedule = periodicRepaymentAmount;
                     interestPerSchedule = BigDecimal.ZERO;
@@ -935,7 +936,7 @@ public class LoanRepaymentScheduleService {
                 } else {
 
                     periodicRepaymentAmount = totalInterestOnLoan.divide(
-                            BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), CommonUtil.DECIMAL_RESOLUTION,
+                            BigDecimal.valueOf(repaymentDateDto.getRemainTenure()), DECIMAL_RESOLUTION,
                             RoundingMode.HALF_EVEN);
                     princpalPerSchedule = BigDecimal.ZERO;
 
