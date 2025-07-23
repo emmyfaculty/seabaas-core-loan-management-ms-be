@@ -375,13 +375,11 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < totalPeriods; i++) {
             LocalDate next = calculateDueDate(
                     endDate,
-
                     cursor,
                     loanDetails.getRepaymentFrequency().name(),
                     1,
                     interval,
                     loanDetails,
-                    loanDetails.getTenorPeriod().name(),
                     isActual360
             );
             int days = (int) ChronoUnit.DAYS.between(cursor, next);
