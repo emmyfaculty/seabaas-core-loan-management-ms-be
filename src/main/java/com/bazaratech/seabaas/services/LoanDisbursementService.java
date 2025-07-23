@@ -118,7 +118,7 @@ public class LoanDisbursementService {
 //    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
-                                       AuditMetaInfoDto auditMetaInfoDto) {
+                                       AuditMetaInfoDto auditMetaInfoDto, String accessToken) {
 
 
 
@@ -494,7 +494,7 @@ public class LoanDisbursementService {
             loanModel.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanModel);
             //classify loan
-            commonUtil.loanPerformance(updatedLoanModel,LocalDate.now());
+//            commonUtil.loanPerformance(updatedLoanModel,LocalDate.now());
             loanId = updatedLoanModel.getLoanId();
             updateChargesWithLoanId(loanRequest.getRequestId(), loanId);
 

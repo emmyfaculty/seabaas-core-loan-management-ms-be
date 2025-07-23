@@ -692,7 +692,6 @@ public class LoanService {
                 requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
                 requestReviewDto.setApproverComment("Approved by Super User");
                 requestReviewDto.setIsOverdraw(true);
-                reviewLoanModificationRequest(requestReviewDto);
                 ExecutorService executor = Executors.newFixedThreadPool(10);
                 CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto), executor);
             }
@@ -1100,7 +1099,7 @@ public class LoanService {
                     }
                 }
 
-                List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+                List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(updatedLoanModel, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
                 log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.size(), updatedLoanModel.getLoanId());
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 

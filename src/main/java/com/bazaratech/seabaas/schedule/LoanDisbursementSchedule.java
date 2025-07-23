@@ -75,6 +75,7 @@ public class LoanDisbursementSchedule {
 
     private void processScheduledDisbursement(Map<String, String> loanMap, LocalDate cobDate) {
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+
         log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
         String accessToken = systemUserAuthenticationService.getSystemUserToken();
         loanRequestRepository
@@ -92,7 +93,7 @@ public class LoanDisbursementSchedule {
                                 .findAllByRequestId(loanRequest.getRequestId());
                         loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                 loanDisbursements, loanMap,
-                                auditMetaInfoDto);
+                                auditMetaInfoDto, accessToken);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

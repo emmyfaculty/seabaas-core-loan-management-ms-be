@@ -1611,8 +1611,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
         }
-        if(loan.getInterestValueScheduledDate() != null
-                && loan.getDisburseDate() != null
+        if((loan.getInterestValueScheduledDate() != null && String.valueOf(loan.getInterestValueScheduledDate()).isEmpty())
+                && (loan.getDisburseDate() != null || String.valueOf(loan.getDisburseDate()).isEmpty())
                 && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
         }
@@ -1658,7 +1658,7 @@ public class LoanRepaymentScheduleServiceV1 {
             throw new BadRequestException("HOURS not supported for LocalDate. Use LocalDateTime instead.");
         }
         LocalDate bookingLocal = bookingDate.toLocalDateTime().toLocalDate();
-        if (bookingLocal.isAfter(repaymentStartDate)) {
+        if ( bookingDate.toLocalDateTime() != null && bookingLocal.isAfter(repaymentStartDate)) {
             throw new BadRequestException(
                     "Booking date " + bookingLocal + " must be on or before start date " + repaymentStartDate
             );

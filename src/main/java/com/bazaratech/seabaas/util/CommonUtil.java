@@ -649,6 +649,7 @@ public class CommonUtil {
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
         loanResponse.setLoanTypeId(existingLoan.getLoanTypeId());
+        loanResponse.setBookedDate(existingLoan.getBookingDate());
         loanResponse.setLoanTypeName(existingLoan.getLoanTypeName());
         loanResponse.setInitiatedBy(existingLoan.getCreatedBy());
         loanResponse.setIsDraft(existingLoan.getIsLoanDraft());
@@ -992,6 +993,7 @@ public class CommonUtil {
         loanResponseDto.setEmails(emailStringToListDeserializer(loanModel.getEmails()));
         loanResponseDto.setProductCategoryName(loanModel.getProductCategoryName());
         loanResponseDto.setProductTypeName(loanModel.getProductTypeName());
+        loanResponse.setBookedDate(loanModel.getBookingDate());
         LocalDate startDate = loanModel.getRepaymentStartDate();
         if (startDate != null) {
             Timestamp ts = Timestamp.valueOf(startDate.atStartOfDay());
