@@ -2,6 +2,7 @@ package com.bazaratech.seabaas.dto;
 
 import com.bazaratech.seabaas.enums.AccountEventEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -17,6 +18,7 @@ public class AccountingEntryDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private AccountEventEnum accountEvent;
+    @JsonProperty("accountingEntryLedgerRequests")
     private List<Ledger> accountingEntryLedgers;
 
     @Setter
