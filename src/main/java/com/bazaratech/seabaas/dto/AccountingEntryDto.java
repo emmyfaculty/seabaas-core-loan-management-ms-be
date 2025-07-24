@@ -18,7 +18,6 @@ public class AccountingEntryDto implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private AccountEventEnum accountEvent;
-    @JsonProperty("accountingEntryLedgerRequests")
     private List<Ledger> accountingEntryLedgers;
 
     @Setter
