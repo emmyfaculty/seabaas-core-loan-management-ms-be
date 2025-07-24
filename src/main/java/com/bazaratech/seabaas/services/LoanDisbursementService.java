@@ -1156,7 +1156,7 @@ public class LoanDisbursementService {
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
-            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAmount());
+            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAccountNumber());
             log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
             response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
