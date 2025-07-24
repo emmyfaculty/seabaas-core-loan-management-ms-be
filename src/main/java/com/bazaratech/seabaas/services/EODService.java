@@ -224,7 +224,7 @@ public class EODService {
                 try {
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.getFirst().getCobDate());
+//                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.getFirst().getCobDate());
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                                 .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
@@ -377,7 +377,7 @@ public class EODService {
                                                                 .findAllByRequestId(loanRequest.getRequestId());
                                                 loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                                                 loanDisbursements, loanMap,
-                                                                auditMetaInfoDto, "");
+                                                                auditMetaInfoDto);
                                         } catch (Exception e) {
                                                 log.error(
                                                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["

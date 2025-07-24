@@ -118,7 +118,7 @@ public class LoanDisbursementService {
 //    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
-                                       AuditMetaInfoDto auditMetaInfoDto, String accessToken) {
+                                       AuditMetaInfoDto auditMetaInfoDto) {
 
 
 
@@ -206,18 +206,31 @@ public class LoanDisbursementService {
                         .forEach(tranchRequest -> {
 
                             String recipientAccountNumber = "";
+                            assert Objects.requireNonNull(productResponseDto).getResponseData() != null;
+                            try {
+                                log.info("Product Response data: {}", objectMapper.writeValueAsString(productResponseDto.getResponseData()));
+                            } catch (JsonProcessingException e) {
+                                throw new RuntimeException(e);
+                            }
                             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.DefaultDisbursementAccount);
                             if (accountingEntryOptional.isPresent()) {
                                 //CreditAccount is defaultDisbursementAccount from product object
                                 AccountingEntryDto accountingEntry = accountingEntryOptional.get();
+                                try {
+                                    log.info("Default Disbursement Accounting entry, {}", objectMapper.writeValueAsString(accountingEntry));
+                                } catch (JsonProcessingException e) {
+                                    throw new RuntimeException(e);
+                                }
                                 recipientAccountNumber = accountingEntry.getAccountingEntryLedgers().stream()
-                                    .filter(ledger -> ledger.getType().equalsIgnoreCase("Credit"))
-                                    .map(AccountingEntryDto.Ledger::getAccountNumber)
-                                    .findFirst()
-                                    .orElse(null);
+                                        .filter(ledger -> ledger.getType() != null && ledger.getType().equalsIgnoreCase("credit"))
+                                        .map(AccountingEntryDto.Ledger::getAccountNumber)
+                                        .findFirst()
+                                        .orElse(null);
                             }
+                            log.info("Recipient Account Number before null check: {}", recipientAccountNumber);
                             if (recipientAccountNumber == null || recipientAccountNumber.isEmpty()) {
                                 recipientAccountNumber = loanDetailDto.getIsDisbursementToOtherAccount() ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
+                                log.info("Recipient Account Number used finally: {}", recipientAccountNumber);
                             }
 
                             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
@@ -1143,6 +1156,8 @@ public class LoanDisbursementService {
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
+            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAmount());
+            log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
             response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
             JsonNode journalResponseNode = getJsonNode(response);

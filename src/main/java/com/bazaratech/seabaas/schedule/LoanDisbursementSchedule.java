@@ -93,7 +93,7 @@ public class LoanDisbursementSchedule {
                                 .findAllByRequestId(loanRequest.getRequestId());
                         loanDisbursementService.disburseLoanToCustomer(loanRequest,
                                 loanDisbursements, loanMap,
-                                auditMetaInfoDto, accessToken);
+                                auditMetaInfoDto);
                     } catch (Exception e) {
                         log.error(
                                 "EodActivitiesService | Error disbursing loan for Loan Request ID ["
