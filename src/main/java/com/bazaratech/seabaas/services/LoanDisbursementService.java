@@ -207,6 +207,11 @@ public class LoanDisbursementService {
 
                             String recipientAccountNumber = "";
                             assert Objects.requireNonNull(productResponseDto).getResponseData() != null;
+                            try {
+                                log.info("Product Response data: {}", objectMapper.writeValueAsString(productResponseDto.getResponseData()));
+                            } catch (JsonProcessingException e) {
+                                throw new RuntimeException(e);
+                            }
                             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.DefaultDisbursementAccount);
                             if (accountingEntryOptional.isPresent()) {
                                 //CreditAccount is defaultDisbursementAccount from product object
@@ -1152,6 +1157,8 @@ public class LoanDisbursementService {
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
+            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAmount());
+            log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
             response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
             JsonNode journalResponseNode = getJsonNode(response);

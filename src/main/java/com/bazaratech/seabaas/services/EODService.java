@@ -224,7 +224,7 @@ public class EODService {
                 try {
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.getFirst().getCobDate());
+//                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRequestDto.getFirst().getCobDate());
 
                         EODRunTriggerDto eodRunTriggerLoanRepayment = eodRequestDto.stream()
                                 .filter(eodTrigger -> eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
