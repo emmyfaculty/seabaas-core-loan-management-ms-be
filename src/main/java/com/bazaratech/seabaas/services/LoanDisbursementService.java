@@ -118,7 +118,7 @@ public class LoanDisbursementService {
 //    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
-                                       AuditMetaInfoDto auditMetaInfoDto, String accessToken) {
+                                       AuditMetaInfoDto auditMetaInfoDto) {
 
 
 
@@ -222,10 +222,10 @@ public class LoanDisbursementService {
                                     throw new RuntimeException(e);
                                 }
                                 recipientAccountNumber = accountingEntry.getAccountingEntryLedgers().stream()
-                                    .filter(ledger -> ledger.getType() != null && ledger.getType().equalsIgnoreCase("credit"))
-                                    .map(AccountingEntryDto.Ledger::getAccountNumber)
-                                    .findFirst()
-                                    .orElse(null);
+                                        .filter(ledger -> ledger.getType() != null && ledger.getType().equalsIgnoreCase("credit"))
+                                        .map(AccountingEntryDto.Ledger::getAccountNumber)
+                                        .findFirst()
+                                        .orElse(null);
                             }
                             log.info("Recipient Account Number before null check: {}", recipientAccountNumber);
                             if (recipientAccountNumber == null || recipientAccountNumber.isEmpty()) {
@@ -1157,7 +1157,7 @@ public class LoanDisbursementService {
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
-            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAmount());
+            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAccountNumber());
             log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
             response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
 
