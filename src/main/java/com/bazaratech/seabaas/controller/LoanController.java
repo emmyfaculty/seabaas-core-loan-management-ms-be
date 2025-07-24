@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
@@ -48,6 +49,7 @@ import static com.bazaratech.seabaas.util.CommonUtil.isCorporateLoan;
 @RestController
 @RequestMapping("/api/v1/loans")
 @Validated
+@Slf4j
 public class LoanController {
 
     private final LoanService loanService;
@@ -95,8 +97,10 @@ public class LoanController {
             return ResponseEntity.badRequest().body(new ResponseBodyWrapperDto<>(statusDto,null));
         }
         if (isCorporateLoan(loanType)){
+            log.info("loan creation endpoint for corporate loan in controller");
             return ResponseEntity.ok(corporateLoanService.createLoanRequest(request));
         }
+        log.info("loan creation endpoint for individual loan in controller");
         return ResponseEntity.ok(loanService.createLoan(request));
     }
 
@@ -180,10 +184,11 @@ public class LoanController {
         ResponseBodyWrapperDto<LoanResponseBodyDto> loanResponseBodyDtoResponseBodyWrapperDto = null;
 
         if (isCorporateLoan(loanType)){
+            log.info("Confirm creation endpoint for corporate loan in controller");
             loanResponseBodyDtoResponseBodyWrapperDto = corporateLoanService.confirmLoanAction(request);
 
         } else {
-
+            log.info("Confirm creation endpoint for individual loan in controller");
             loanResponseBodyDtoResponseBodyWrapperDto = loanService.confirmLoanAction(request);
         }
 
@@ -207,8 +212,10 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> requestApproval(@PathVariable UUID loanId,
                        @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
         if (isCorporateLoan(loanType)){
+            log.info("Request approval endpoint for corporate loan in controller");
             return ResponseEntity.ok(corporateLoanService.requestLoanReview(loanId));
         }
+        log.info("Request approval endpoint for Individual loan in controller");
         return ResponseEntity.ok(loanService.requestLoanReview(loanId));
     }
 
