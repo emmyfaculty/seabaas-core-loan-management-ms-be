@@ -233,6 +233,7 @@ public class LoanDisbursementService {
                                 log.info("Recipient Account Number used finally: {}", recipientAccountNumber);
                             }
 
+
                             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
                                     .creditAccountNumber(recipientAccountNumber)
