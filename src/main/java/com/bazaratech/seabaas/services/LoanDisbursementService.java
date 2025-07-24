@@ -206,19 +206,28 @@ public class LoanDisbursementService {
                         .forEach(tranchRequest -> {
 
                             String recipientAccountNumber = "";
+                            assert Objects.requireNonNull(productResponseDto).getResponseData() != null;
                             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(productResponseDto.getResponseData().getAccountingEntries(), AccountEventEnum.DefaultDisbursementAccount);
                             if (accountingEntryOptional.isPresent()) {
                                 //CreditAccount is defaultDisbursementAccount from product object
                                 AccountingEntryDto accountingEntry = accountingEntryOptional.get();
+                                try {
+                                    log.info("Default Disbursement Accounting entry, {}", objectMapper.writeValueAsString(accountingEntry));
+                                } catch (JsonProcessingException e) {
+                                    throw new RuntimeException(e);
+                                }
                                 recipientAccountNumber = accountingEntry.getAccountingEntryLedgers().stream()
-                                    .filter(ledger -> ledger.getType().equalsIgnoreCase("Credit"))
+                                    .filter(ledger -> ledger.getType() != null && ledger.getType().equalsIgnoreCase("credit"))
                                     .map(AccountingEntryDto.Ledger::getAccountNumber)
                                     .findFirst()
                                     .orElse(null);
                             }
+                            log.info("Recipient Account Number before null check: {}", recipientAccountNumber);
                             if (recipientAccountNumber == null || recipientAccountNumber.isEmpty()) {
                                 recipientAccountNumber = loanDetailDto.getIsDisbursementToOtherAccount() ? loanRequest.getOtherAcctNo() : loanRequest.getDisburseAcct();
+                                log.info("Recipient Account Number used finally: {}", recipientAccountNumber);
                             }
+
 
                             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                                     .creditAmount(roundBigDecimalAmount(tranchRequest.getAmount()))
