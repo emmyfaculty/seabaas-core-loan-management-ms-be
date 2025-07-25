@@ -64,7 +64,7 @@ client:
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
 
         cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
-        cams-get-business-date-uri: ${DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
+        cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
 feign:
     client:
         config:
