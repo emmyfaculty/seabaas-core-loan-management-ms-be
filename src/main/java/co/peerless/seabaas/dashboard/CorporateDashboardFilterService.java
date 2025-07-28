@@ -1,0 +1,283 @@
+package co.peerless.seabaas.dashboard;
+
+import co.peerless.seabaas.client.audit.AuditLogPublisherService;
+import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
+import co.peerless.seabaas.dto.response.RecordDashboardSummaryDto;
+import co.peerless.seabaas.dto.response.RequestDashboardSummaryDto;
+import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.enums.ApprovalByEnum;
+import co.peerless.seabaas.enums.InitiatedByEnum;
+import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanFilterRecordStatus;
+import co.peerless.seabaas.enums.LoanFilterRequestStatus;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
+import co.peerless.seabaas.enums.RecordsBranchEnum;
+import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.RequestsBranchEnum;
+import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRequestModel;
+import co.peerless.seabaas.model.lms.criteriaquery.ApplicationStageCountCriteria;
+import co.peerless.seabaas.repository.lms.LoanActivityRepository;
+import co.peerless.seabaas.repository.lms.LoanRepository;
+import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.DashboardFiltersCommonUtil;
+import co.peerless.seabaas.util.SystemsAuditUtil;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static co.peerless.seabaas.util.DashboardFiltersCommonUtil.applyFilters;
+import static co.peerless.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFilters;
+import static co.peerless.seabaas.util.DashboardFiltersCommonUtil.applyLoanRecordFiltersOnPerformanceClassification;
+
+/**
+ * Service class responsible for filtering and processing data related to the corporate dashboard.
+ * <p>
+ * This service handles the business logic for filtering corporate data based on specific criteria,
+ * such as loan performance, loan details, or other metrics relevant to a corporate dashboard.
+ * It provides an abstraction layer to apply various filtering rules and processes the data for presentation
+ * on the corporate dashboard.
+ * </p>
+ * @version 1.0
+ */
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class CorporateDashboardFilterService {
+    private final LoanRepository loanRepository;
+    private final LoanRequestRepository loanRequestRepository;
+    private final LoanActivityRepository loanActivityRepository;
+    private final static String START_OF_DAY_DATE_FORMAT= "yyyy-MM-dd 00:00:00.0000";
+    private final static String END_OF_DAY_DATE_FORMAT= "yyyy-MM-dd HH:mm:ss.SSSS";
+    LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
+    private final SystemsAuditUtil systemsAuditUtil;
+    private final AuditLogPublisherService auditLogPublisherService;
+    private final ApplicationStageCountCriteria applicationStageCountCriteria;
+    LocalDateTime startTime = LocalDateTime.now();
+    private final String PRODUCT_TYPE_NAME = LoanTypesEnum.CORPORATE.name();
+    List<String> LOAN_TYPES = List.of(LoanTypesEnum.CORPORATE.name());
+    Map<String, String> changedFields = new HashMap<>();
+    private final CommonUtil commonUtil;
+    private final DashboardFiltersCommonUtil dashboardFiltersCommonUtil;
+
+    /**
+     * Extracts the date part from the date String input provided
+     * @param dateString
+     * @return
+     */
+    private static LocalDate extractDatePartFromString(String dateString) {
+
+        OffsetDateTime offsetDateTime = OffsetDateTime.parse(dateString);
+        return offsetDateTime.toLocalDate();
+    }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansByLastUpdatedOn(String startDate, String endDate, Pageable pageable) {
+
+        startTime = LocalDateTime.now();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        Timestamp fromDate = getFormattedDate(extractDatePartFromString(startDate).atStartOfDay(), START_OF_DAY_DATE_FORMAT);
+        LocalDateTime endDateLocalDateTime = LocalDateTime.of(extractDatePartFromString(endDate), LocalTime.MAX); // This formats the date to 2024-04-08 23:59:0000 (sets it to midnight)
+        Timestamp toDate = getFormattedDate(endDateLocalDateTime, END_OF_DAY_DATE_FORMAT);
+
+        Page<LoanResponseBodyDto> loans = loanRepository.findAllByLastModifiedDateBetweenAndRequestStatusAndLoanTypeNameInOrderByDateCreatedDesc(fromDate, toDate, RequestStatusEnum.ACTIVE, pageable,LOAN_TYPES)
+                .map(model -> {
+                    loanResponse = commonUtil.getLoanResponseBodyDto(model, false);
+                    return loanResponse;
+                });
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "",""
+                ,startTime,"dashboard-filter", changedFields.toString(), null, "", "","","","","", httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loans);
+    }
+
+    private ResponseStatusDto createResponseStatusDto() {
+        ResponseStatusDto statusDto = new ResponseStatusDto();
+        statusDto.setStatusCode("0");
+        statusDto.setStatusDesc("Success");
+
+        return statusDto;
+    }
+
+    public ResponseBodyWrapperDto<RequestDashboardSummaryDto> getRequestDashboardSummary(ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RequestsBranchEnum branch) {
+        return DashboardFiltersCommonUtil.getRequestDashboardSummary(sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
+    }
+
+    public ResponseBodyWrapperDto<LoanResponseBodyDto> cancelLoan(UUID loanId) {
+        return dashboardFiltersCommonUtil.cancelLoan(loanId,
+                loanRequestRepository,
+                systemsAuditUtil,
+                auditLogPublisherService, loanActivityRepository);
+    }
+
+    //FILTERING LOAN RECORDS
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoansRecordsWithFilters(
+            List<LoanFilterRecordStatus> loanStatus, List<String> productIds, RecordsBranchEnum branch,
+            ApprovalByEnum approvedBy, InitiatedByEnum createdBy, String startDate, String endDate,
+            String acctOrLoanAcctNo, Pageable pageable) {
+
+        LocalDateTime startTime = LocalDateTime.now();
+
+        // Retrieve user details and token
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        /*
+        if (loanStatus == null || loanStatus.isEmpty()) {
+            loanStatus = Arrays.asList(
+                    LoanFilterRecordStatus.PERFORMING,
+                    LoanFilterRecordStatus.NON_PERFORMING,
+                    LoanFilterRecordStatus.OVERDRAFT
+            );
+        }
+        */
+        List<PerfomanceConfigurationEnum> activityStates = CommonUtil.convertEnum(loanStatus);
+
+        Page<LoanModel> loansPage = Page.empty(pageable); // Default to empty
+        /*
+        if (loanStatus.contains(LoanFilterRecordStatus.CLOSED)) {
+            loansPage = applyRecordFilters(activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
+        }else
+
+
+         */
+        loansPage = applyLoanRecordFiltersOnClassification(
+                activityStates, productIds, branch, approvedBy, createdBy, startDate, endDate, acctOrLoanAcctNo, pageable);
+
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(existingLoan -> commonUtil.getLoanResponseBodyDto(existingLoan, false));
+
+        // Populate audit log
+        systemsAuditUtil.populateSuccessCall(
+                auditLogPublisherService, "", "", startTime, "dashboard-loan-record-filters",
+                "", null, "", "", "", "", "", "", httpServletRequest
+        );
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
+    }
+
+
+    private Page<LoanModel> applyRecordFilters(List<PerfomanceConfigurationEnum> loanStatuses,
+                                               List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                               String startDate, String endDate,
+                                               String acctOrLoanAcctNo, Pageable pageable) {
+
+        return applyLoanRecordFilters(loanStatuses,
+                productIds, branch, approvedBy, createdBy,
+                startDate, endDate,
+                PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
+    }
+
+    //FILTERING LOAN REQUESTS
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> getAllLoanRequestsWithFilters(List<LoanFilterRequestStatus> loanStatuses, String reviewers, RequestsBranchEnum branch
+            , ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, String startDate, String endDate
+            , String acctNo, Pageable pageable) {
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String token = CommonUtil.getCurrentUserToken();
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+
+        startTime = LocalDateTime.now();
+
+        List<LoanActivityState> activityStates = retrieveLoanActivityStates(loanStatuses);
+
+        // Apply filters based on the provided parameters
+        Page<LoanRequestModel> loansPage = applyFilters(activityStates, reviewers, branch, sentTo, initiatedBy,startDate,endDate, PRODUCT_TYPE_NAME, acctNo, pageable, loanRequestRepository);
+
+        // Convert entities to DTOs
+        Page<LoanResponseBodyDto> loanDtoPage = loansPage.map(loanRequest -> {
+            //No need to fetch collateral just to display dashboard
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest, true);
+
+            return loanResponse;
+        });
+        systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
+                "","",startTime,"dashboard-loan-request-filter", changedFields.toString(), null, "", "","","","","", httpServletRequest);
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanDtoPage);
+    }
+
+    //loanStatus is a comma separated list of LoanActivityStates
+    private <T> List<LoanActivityState> retrieveLoanActivityStates(List<T> loanStatuses) {
+        startTime = LocalDateTime.now();
+        List<LoanActivityState> loanActivityStates = new ArrayList<>();
+        if (loanStatuses != null && !loanStatuses.isEmpty()) {
+
+
+            for (T state : loanStatuses) {
+                LoanActivityState activityState = null;
+                if (state instanceof LoanFilterRequestStatus) {
+                    activityState = getLoanRequestStatus().getOrDefault(state, null);
+
+                }else if (state instanceof LoanFilterRecordStatus){
+                    activityState = getLoanRecordStatus().getOrDefault(state, null);
+                }
+
+                if (activityState != null) {
+                    loanActivityStates.add(activityState);
+                }
+            }
+            return loanActivityStates;
+        }
+        return loanActivityStates;
+    }
+
+    private Timestamp getFormattedDate(LocalDateTime startDate, String pattern) {
+        Timestamp fromDate;
+        String formattedFromDate = startDate.format(DateTimeFormatter.ofPattern(pattern));
+        fromDate = Timestamp.valueOf(formattedFromDate);
+        return fromDate;
+    }
+
+
+    public Map<LoanFilterRequestStatus, LoanActivityState> getLoanRequestStatus() {
+        Map<LoanFilterRequestStatus, LoanActivityState> loanStageStatus = new HashMap<>();
+
+        loanStageStatus.put(LoanFilterRequestStatus.DRAFT, LoanActivityState.DRAFT);
+        loanStageStatus.put(LoanFilterRequestStatus.APPROVED, LoanActivityState.APPROVED);
+        loanStageStatus.put(LoanFilterRequestStatus.IN_ISSUE, LoanActivityState.IN_ISSUE);
+        loanStageStatus.put(LoanFilterRequestStatus.IN_REVIEW, LoanActivityState.IN_REVIEW);
+
+        return loanStageStatus;
+    }
+
+    public Map<LoanFilterRecordStatus, LoanActivityState> getLoanRecordStatus() {
+        Map<LoanFilterRecordStatus, LoanActivityState> loanStageStatus = new HashMap<>();
+        loanStageStatus.put(LoanFilterRecordStatus.CLOSED, LoanActivityState.CLOSED);
+        loanStageStatus.put(LoanFilterRecordStatus.PERFORMING, LoanActivityState.PERFORMING);
+        loanStageStatus.put(LoanFilterRecordStatus.NON_PERFORMING, LoanActivityState.NON_PERFORMING);
+
+        return loanStageStatus;
+    }
+
+    public ResponseBodyWrapperDto<RecordDashboardSummaryDto> getRecordDashboardSummary(ApprovalByEnum sentTo, InitiatedByEnum initiatedBy, RecordsBranchEnum branch) {
+        return DashboardFiltersCommonUtil.getRecordDashboardSummary(sentTo, initiatedBy, branch, true, PRODUCT_TYPE_NAME, systemsAuditUtil, auditLogPublisherService, applicationStageCountCriteria);
+    }
+    private Page<LoanModel> applyLoanRecordFiltersOnClassification(List<PerfomanceConfigurationEnum> loanStatuses,
+                                                                   List<String> productIds, RecordsBranchEnum branch, ApprovalByEnum approvedBy, InitiatedByEnum createdBy,
+                                                                   String startDate, String endDate,
+                                                                   String acctOrLoanAcctNo, Pageable pageable) {
+
+        return applyLoanRecordFiltersOnPerformanceClassification(loanStatuses,
+                productIds, branch, approvedBy, createdBy,
+                startDate, endDate,
+                PRODUCT_TYPE_NAME, acctOrLoanAcctNo, pageable, loanRepository);
+    }
+}

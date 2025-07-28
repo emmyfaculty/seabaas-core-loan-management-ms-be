@@ -5,7 +5,7 @@ plugins {
 	id "org.springdoc.openapi-gradle-plugin" version "1.8.0"
 }
 
-group = 'com.bazaratech'
+group = 'co.peerless.seabaas'
 version = '0.0.1-SNAPSHOT'
 
 java {

@@ -86,7 +86,7 @@ logging:
         name: LOGS/loanManagement.log
     level:
         com:
-            bazaratech:
+            peerless:
                 seabaas: INFO
                 client: INFO
         org:
@@ -151,7 +151,7 @@ spring:
 
                     # disable for now since it's asset debit balances are being returned as positive in simulation
                     account-api:
-                        decoder: com.bazaratech.seabaas.client.account.retriever.AccountRetrieverDecoder
+                        decoder: co.peerless.seabaas.client.account.retriever.AccountRetrieverDecoder
 
     redis:
         host: ${REDIS_CACHE_URL:localhost}

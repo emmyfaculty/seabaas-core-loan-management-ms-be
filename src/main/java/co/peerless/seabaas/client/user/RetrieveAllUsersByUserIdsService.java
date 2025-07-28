@@ -1,0 +1,51 @@
+package co.peerless.seabaas.client.user;
+
+import co.peerless.seabaas.util.Constants;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+
+import static co.peerless.seabaas.util.CommonUtil.prependBearerToAccessToken;
+
+@Service
+@Slf4j
+public class RetrieveAllUsersByUserIdsService {
+
+    private final FetchAllUsersByUserIdsClient fetchAllUsersByUserIdsClient;
+    private final ObjectMapper objectMapper;
+
+    @Autowired
+    public RetrieveAllUsersByUserIdsService(FetchAllUsersByUserIdsClient fetchAllUsersByUserIdsClient,
+                                            final ObjectMapper objectMapper) {
+        this.fetchAllUsersByUserIdsClient = fetchAllUsersByUserIdsClient;
+        this.objectMapper = objectMapper;
+    }
+
+    public UserProfileDto[] fetchAllUsersByUsersIds(String userIds, String token) {
+        log.info("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | fetch all user with userId(s): {}", userIds);
+        token = prependBearerToAccessToken(token);
+        log.info("access token: {}", token);
+        try {
+            ResponseEntity<JsonNode> response = fetchAllUsersByUserIdsClient.fetchAllUsersByUserIDs(userIds, token, Constants.MODULE_NAME);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                if (response.getBody() != null && response.getBody().has("data")) {
+                    String data = response.getBody().get("data").toString();
+                    UserProfileDto[] users = objectMapper.readValue(data, UserProfileDto[].class);
+                    return Arrays.stream(users).filter(userProfileDto -> userProfileDto != null &&
+                                    userProfileDto.getIs_active() != null && userProfileDto.getIs_active())
+                            .toArray(UserProfileDto[]::new);
+                }
+            } else if (response.getStatusCode().is4xxClientError()) {
+                log.error("FetchAllUsersByUserIdsClient | fetchAllUsersByUsersIds | Invalid or expired token");
+            }
+        } catch (Exception exception) {
+            log.error("Oops! An error occurred while processing your request for fetching users: Exception detail:" , exception);
+        }
+        return null;
+    }
+}
