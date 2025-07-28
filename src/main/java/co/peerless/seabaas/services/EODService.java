@@ -10,11 +10,13 @@ import co.peerless.seabaas.dto.request.EODRunTriggerDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto.CreditEntries;
 import co.peerless.seabaas.dto.request.TransactionJournalDto.DebitEntries;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.OverdraftContractStatus;
+import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.LoanCobDate;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
@@ -62,6 +64,7 @@ import static co.peerless.seabaas.util.Constants.EOD_LOAN_REPAYMENTS;
 import static co.peerless.seabaas.util.Constants.EOD_LOAN_REPAYMENTS_REMINDERS;
 import static co.peerless.seabaas.util.Constants.EOD_OVERDRAFT_ACCRUALS;
 import static co.peerless.seabaas.util.Constants.EOD_OVERDRAFT_CAPITALIZATION;
+import static co.peerless.seabaas.util.Constants.LOAN_DISBURSEMENT;
 import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_SOURCE;
@@ -109,13 +112,14 @@ public class EODService {
         private JournalResponseStatus journalResponseStatus;
         Map<String, String> changedFields = new HashMap<>();
         private final PropConfigs propConfigs;
+        private final CamsService camsService;
 
         @Autowired
         @Qualifier("alternateAsyncExecutor")
         private AsyncTaskExecutor alternateAsyncExecutor;
 
 
-        @Async
+//        @Async
         public void runEODService(HttpServletRequest httpServletRequest,
                                   Map<String, String> loanMap, List<EODRunTriggerDto> eodRequestDto) {
                 LocalDateTime startTime = LocalDateTime.now();
@@ -134,6 +138,14 @@ public class EODService {
                                 .filter(eodTrigger ->
                                         eodTrigger.getActivityName().equalsIgnoreCase(EOD_LOAN_REPAYMENTS))
                                 .findFirst().orElse(null);
+
+                        EODRunTriggerDto eodLoanDisbursement = eodRequestDto.stream()
+                                .filter(eodTrigger ->
+                                        eodTrigger.getActivityName().equalsIgnoreCase(LOAN_DISBURSEMENT))
+                                .findFirst().orElse(null);
+
+
+
 
 //                        EODRunTriggerDto eodRunTriggerOverdraftAccrual = eodRequestDto.stream()
 //                                .filter(eodTrigger ->
@@ -161,7 +173,9 @@ public class EODService {
 
                         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-                        processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodRunTriggerLoanRepayment.getCobDate());
+                        if(eodLoanDisbursement != null) {
+                                processScheduledDisbursement(loanMap, httpServletRequest, auditMetaInfoDto, eodLoanDisbursement.getCobDate());
+                        }
 
 //                        CompletableFuture<Void> loanInterestAccrual = null;
 //                        CompletableFuture<Void> overdraftInterestAccrual = null;
@@ -374,13 +388,20 @@ public class EODService {
         private void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
                 log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
+
+                EocDateChangeResponse.Value businessData = camsService.eocDate();
+                if (businessData == null || businessData.getDate() == null) {
+                        throw new BadRequestException("Error Running loan schedule disbursement");
+                }
+                LocalDate localDate = LocalDate.parse(businessData.getDate());
+
                 String accessToken = CommonUtil.getCurrentUserToken();
                 loanRequestRepository
                                 .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
                                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(),
                                                                 LoanTypesEnum.INDIVIDUAL.name()))
                                 .stream()
-                                .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, cobDate))
+                                .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, localDate))
                                 .forEach(loanRequest -> {
                                         log.info("Processing Loan disbursement for Loan Request ID ["
                                                         + loanRequest.getRequestId() + "]");
