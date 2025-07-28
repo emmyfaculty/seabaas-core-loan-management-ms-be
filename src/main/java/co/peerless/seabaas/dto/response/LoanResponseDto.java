@@ -93,7 +93,7 @@ public class LoanResponseDto {
     private String relationshipOfficerEmail;
     private String reviewerComment;
     private Timestamp customStartDate;
-    private String  customTenor;
+    private Integer  customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
     private InterestValueEffectiveDateEnum interestValueEffectiveDate;
     private Timestamp interestValueScheduledDate;

@@ -1018,7 +1018,7 @@ public class CommonUtil {
             loanResponseDto.setCustomStartDate(null);
         }
         loanResponseDto.setCustomTenorDuration(loanRequestModel.getCustomTenorDuration());
-        loanResponseDto.setCustomTenor(String.valueOf(loanRequestModel.getCustomTenor()));
+        loanResponseDto.setCustomTenor(loanRequestModel.getCustomTenor());
         return loanResponseDto;
     }
 
@@ -1043,7 +1043,7 @@ public class CommonUtil {
             loanResponseDto.setCustomStartDate(null);
         }
         loanResponseDto.setCustomTenorDuration(loanModel.getCustomTenorDuration());
-        loanResponseDto.setCustomTenor(String.valueOf(loanModel.getCustomTenor()));
+        loanResponseDto.setCustomTenor(loanModel.getCustomTenor());
         return loanResponseDto;
     }
 
