@@ -39,9 +39,11 @@ import com.bazaratech.seabaas.client.user.*;
 import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.request.PricingConfiguration;
 import com.bazaratech.seabaas.enums.*;
+import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
 import com.bazaratech.seabaas.model.lms.*;
 import com.bazaratech.seabaas.repository.cams.AccountsRepository;
+import com.bazaratech.seabaas.repository.lms.*;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -96,19 +98,6 @@ import com.bazaratech.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
 import com.bazaratech.seabaas.dto.response.LoanResponseDto;
 import com.bazaratech.seabaas.dto.response.TaxResponseBodyDto;
-import com.bazaratech.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
-import com.bazaratech.seabaas.repository.lms.ConsumedPortfolioRepo;
-import com.bazaratech.seabaas.repository.lms.CustomerObligorLimitRepository;
-import com.bazaratech.seabaas.repository.lms.EmailNotificationsRepository;
-import com.bazaratech.seabaas.repository.lms.LoanActivityRepository;
-import com.bazaratech.seabaas.repository.lms.LoanAssetRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepaymentScheduleRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRepository;
-import com.bazaratech.seabaas.repository.lms.LoanRequestRepository;
-import com.bazaratech.seabaas.repository.lms.LoanTranchRepository;
-import com.bazaratech.seabaas.repository.lms.OverdraftContractRepository;
-import com.bazaratech.seabaas.repository.lms.PerfomanceConfigurationRepository;
-import com.bazaratech.seabaas.repository.lms.SupportingDocumentRepository;
 import com.bazaratech.seabaas.services.ChargeService;
 import static com.bazaratech.seabaas.services.LoanService.ACTIVE;
 import static com.bazaratech.seabaas.services.LoanService.APPROVED;
@@ -181,6 +170,7 @@ public class CommonUtil {
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final AccountsRepository accountsRepository;
     private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
+    private final UniqueIdentifierRepository uniqueIdentifierRepository;
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -1497,11 +1487,21 @@ public class CommonUtil {
             AdditionalFacilityDetailsModel additionalFacilityDetails, UUID requestId) {
         try {
             additionalFacilityDetails.setRequestId(requestId);
+
+            if (additionalFacilityDetails.getUniqueIdentifierId() != null) {
+                validateUniqueIdentifierExists(additionalFacilityDetails.getUniqueIdentifierId());
+            }
             return additionalFacilityDetailsRepo.save(additionalFacilityDetails);
         } catch (Exception e) {
             log.error("CommonUtil | associateAdditionalDetailsToLoan | Exception: {}", e.getLocalizedMessage());
 
             return null;
+        }
+    }
+
+    private void validateUniqueIdentifierExists(UUID uniqueIdentifierId) {
+        if (!uniqueIdentifierRepository.existsById(uniqueIdentifierId)) {
+            throw new BadRequestException("Invalid unique identifier ID: " + uniqueIdentifierId);
         }
     }
 

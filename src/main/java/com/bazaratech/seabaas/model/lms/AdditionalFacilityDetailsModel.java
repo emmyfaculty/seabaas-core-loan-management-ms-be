@@ -39,4 +39,7 @@ public class AdditionalFacilityDetailsModel {
     private UUID requestId;
     @Column(name = "lm_loan_id")
     private UUID loanId;
+
+    @Column(name = "lm_unique_identifier_id")
+    private UUID uniqueIdentifierId;
 }

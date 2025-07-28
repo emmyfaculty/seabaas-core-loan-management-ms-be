@@ -14,10 +14,7 @@ import com.bazaratech.seabaas.dto.*;
 import com.bazaratech.seabaas.dto.LoanRepaymentDto;
 import com.bazaratech.seabaas.dto.ProductResponseDto;
 import com.bazaratech.seabaas.dto.request.*;
-import com.bazaratech.seabaas.dto.response.LoanResponseBodyDto;
-import com.bazaratech.seabaas.dto.response.LoanSuggestionDto;
-import com.bazaratech.seabaas.dto.response.ResponseBodyWrapperDto;
-import com.bazaratech.seabaas.dto.response.ResponseStatusDto;
+import com.bazaratech.seabaas.dto.response.*;
 import com.bazaratech.seabaas.enums.*;
 import com.bazaratech.seabaas.enums.NotificationEventType;
 import com.bazaratech.seabaas.exceptions.*;
@@ -47,6 +44,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -124,6 +122,7 @@ public class LoanService {
     private final ObjectMapper objectMapper;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final OverdraftContractRepository overdraftContractRepository;
+    private final UniqueIdentifierRepository uniqueIdentifierRepository;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -142,7 +141,8 @@ public class LoanService {
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper,
                        CustomerObligorLimitRepository customerObligorLimitRepository,
-                       OverdraftContractRepository overdraftContractRepository) {
+                       OverdraftContractRepository overdraftContractRepository,
+                       UniqueIdentifierRepository uniqueIdentifierRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -173,6 +173,7 @@ public class LoanService {
         this.objectMapper = objectMapper;
         this.customerObligorLimitRepository = customerObligorLimitRepository;
         this.overdraftContractRepository = overdraftContractRepository;
+        this.uniqueIdentifierRepository = uniqueIdentifierRepository;
     }
 
     @SneakyThrows
@@ -2887,5 +2888,23 @@ public class LoanService {
 
     private boolean isInterestRateExceedingLimit(BigDecimal newRate, BigDecimal maxRate) {
         return newRate.compareTo(maxRate) > 0;
+    }
+
+    @Transactional(readOnly = true)
+    public ResponseBodyWrapperDto<UniqueIdentifierResponseDto> getAllUniqueIdentifiers() {
+        try{
+            List<UniqueIdentifierModel> uniqueIdentifierModelList = uniqueIdentifierRepository.findAll();
+
+            UniqueIdentifierResponseDto uniqueIdentifierResponseDto =  UniqueIdentifierResponseDto.builder()
+                    .uniqueIdentifiers(uniqueIdentifierModelList)
+                    .build();
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), uniqueIdentifierResponseDto);
+        } catch (Exception e) {
+            log.error("UniqueIdentifierService | getAllActiveUniqueIdentifiers | Exception: {}", e.getMessage());
+            throw new RuntimeException("Failed to retrieve unique identifiers: " + e.getMessage());
+        }
+
+
     }
 }
