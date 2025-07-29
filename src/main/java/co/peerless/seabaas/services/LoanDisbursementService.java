@@ -166,6 +166,9 @@ public class LoanDisbursementService {
 
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
 
+        log.info("loanRequest ========  {} loan id {}", loanRequest, loanRequest.getLoanId());
+
+
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
 
         List<TransactionJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();
@@ -224,6 +227,8 @@ public class LoanDisbursementService {
                         .reviewerBranch(loanRequest.getReviewerBranch())
                         .id(loanRequest.getRequestId())
                         .build();
+
+                log.info("loanDetailDto ========  {} {}", loanDetailDto, loanRequest.getLoanId());
 
                 if ((LoanRequestType.RESTRUCTURING.equals(loanRequest.getLoanRequestType()) ||
                         LoanRequestType.MODIFICATION.equals(loanRequest.getLoanRequestType()))
