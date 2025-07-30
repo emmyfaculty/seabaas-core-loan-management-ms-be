@@ -1149,10 +1149,6 @@ public class LoanService {
             loanRequestRepository.save(loanRequestModel);
 
             if (shouldGenerateNewSchedule) {
-<<<<<<< HEAD:src/main/java/com/bazaratech/seabaas/services/LoanService.java
-
-=======
->>>>>>> df755f881d5e16935ef2216e6517056647a71dab:src/main/java/co/peerless/seabaas/services/LoanService.java
                 log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
                         updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
                 //Get a copy of LoanModel for generating repayment schedule
