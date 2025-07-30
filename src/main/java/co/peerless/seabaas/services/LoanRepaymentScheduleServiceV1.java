@@ -11,8 +11,10 @@ import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
@@ -80,6 +82,7 @@ public class LoanRepaymentScheduleServiceV1 {
     private final CommonUtil commonUtil;
     private final ModelMapper modelMapper;
     private final FiscalPeriodClient fiscalPeriodClient;
+    private final CamsService camsService;
 
     @Value("${isFiscalPeriodEnabled}")
     private boolean isFiscalPeriodEnabled;
@@ -93,7 +96,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                           RetrieveProductCreditFactoryDetails productDetails,
                                           LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
                                           AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
-                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient) {
+                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient, CamsService camsService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -105,6 +108,7 @@ public class LoanRepaymentScheduleServiceV1 {
         this.commonUtil = commonUtil;
         this.modelMapper = modelMapper;
         this.fiscalPeriodClient = fiscalPeriodClient;
+        this.camsService = camsService;
     }
 
 
@@ -222,17 +226,20 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
         validateLoanDetails(loanDetails);
-
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Business day not set");
+        }
+        LocalDate startDate = LocalDate.parse(businessData.getDate());
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-        LocalDate startDate = LocalDate.now();
+//        LocalDate startDate = LocalDate.now();
         BigDecimal loanPrincipal = loanDetails.getPrincipal();
 
-         if(loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+        if (loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+            startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
+        }
+        if(loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
-        }else {
-             if(loanDetails.getBookingDate() != null) {
-                 startDate = LocalDate.from(loanDetails.getBookingDate().toLocalDateTime());
-             }
         }
         ProductResponseDto product = getProduct(loanDetails);
 
