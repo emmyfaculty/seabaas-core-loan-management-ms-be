@@ -124,7 +124,7 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
 
                         ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailNotificationRequestDto);
                         String errors = null;
-                        if (!response.getStatusCode().is2xxSuccessful()) {
+                        if (response != null && !response.getStatusCode().is2xxSuccessful()) {
                             if (response.getBody().has(MESSAGE))
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
