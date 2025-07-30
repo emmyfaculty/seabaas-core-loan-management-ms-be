@@ -57,9 +57,14 @@ client:
         customer-management-endpoint: ${CUSTOMER_MGMT_API_URL:https://dev2-customer-management-api.sterling.ng}
         customer-management-account-profile-uri: ${CUSTOMER_MANAGEMENT_ACCOUNT_PROFILE_URI:/v1/customer/profile}
         transaction-status-query-uri: ${TRANSACTION_STATUS_QUERY_URI:/Transactions/GetTransactionsByRequestId}
+        date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
+
         #        Fiscal period  api
         fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
+
+        cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
+        cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
 feign:
     client:
         config:
@@ -69,7 +74,9 @@ feign:
 
 job:
     schedules:
-        loan-disbursement-cron: '* */5 * * * *'
+        loan-disbursement:
+            enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
+        loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         loan-repayment-email-notification-cron: '0 0 8 * * *' # Job will execute everyday at 8:00 AM
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
 lm:
@@ -81,7 +88,7 @@ logging:
         name: LOGS/loanManagement.log
     level:
         com:
-            bazaratech:
+            peerless:
                 seabaas: DEBUG
                 client:
                     journal: DEBUG
@@ -138,7 +145,7 @@ spring:
                             APP_ID: ${CAMS_TRANSACTION_APP_ID:LOAN_005}
                             API_KEY: ${CAMS_TRANSACTION_API_KEY:1298bd13-92cb-4aa3-bdde-40c8679b5187}
                     account-api:
-                        decoder: com.bazaratech.seabaas.client.account.retriever.AccountRetrieverDecoder
+                        decoder: co.peerless.seabaas.client.account.retriever.AccountRetrieverDecoder
 
     redis:
         host: ${REDIS_CACHE_URL:localhost}
@@ -255,5 +262,5 @@ kafka:
 
 credentials:
     system-account:
-        username: ${SYSTEM_USER:loanmgt@seabaas.system}
-        password: ${SYSTEM_PASSWORD:Loanmgt@@5}
+        username: ${SYSTEM_USER:admin@peerless.com}
+        password: ${SYSTEM_PASSWORD:Password@@1}

@@ -1,0 +1,160 @@
+package co.peerless.seabaas.batch.portifolio;
+
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import co.peerless.seabaas.model.lms.ConsumedPortfolioModel;
+import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.repository.lms.ConsumedPortfolioRepo;
+import co.peerless.seabaas.repository.lms.LoanRepository;
+import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.util.CommonUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@Slf4j
+public class PortfolioLimitService {
+    private final LoanRepository loanRepository;
+    private final LoanRequestRepository loanRequestRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
+    ObjectMapper objectMapper =  new ObjectMapper();
+    private final ConsumedPortfolioRepo consumedPortfolioRepo;
+
+    public PortfolioLimitService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, AccountRetrieverClient accountRetrieverClient, ConsumedPortfolioRepo consumedPortfolioRepo) {
+        this.loanRepository = loanRepository;
+        this.loanRequestRepository = loanRequestRepository;
+        this.accountRetrieverClient = accountRetrieverClient;
+        this.consumedPortfolioRepo = consumedPortfolioRepo;
+    }
+
+    @Scheduled(cron = "${job.schedules.consumed-portfolio-cron}")
+    public void computedBalance(){
+        Map<UUID, BigDecimal> map1 = getPrincipalSumGroupedByProductId();
+        Map<UUID, BigDecimal> map2 = getLoanBalancesGroupedByProductId();
+        Map<UUID, BigDecimal> combinedMap = combineMaps(map1, map2);
+
+        //persist the responses
+        log.info("PortfolioLimitService | computedBalance | portfolioMap: {}",combinedMap);
+        saveConsumedPortfolio(combinedMap);
+
+        log.info("PortfolioLimitService | ScheduledJob | Done");
+
+    }
+
+
+    private Map<UUID, BigDecimal> getPrincipalSumGroupedByProductId() {
+        List<Object[]> resultList = loanRequestRepository.findPrincipalSumByProductId();
+
+        Map<UUID, BigDecimal> principalSumByProduct = new HashMap<>();
+
+        for (Object[] result : resultList) {
+            UUID productId = (UUID) result[0];
+            BigDecimal principalSum = (BigDecimal) result[1];
+            principalSumByProduct.put(productId, principalSum);
+        }
+
+        return principalSumByProduct;
+    }
+
+
+    private Map<UUID, BigDecimal> getLoanBalancesGroupedByProductId() {
+        // Retrieve all active loans
+        List<String> includedStatuses = List.of(
+                "DISBURSED"
+        );
+        List<LoanModel> activeLoans = loanRepository.findByStatusIn(includedStatuses);
+
+        // Map to store the sum of balances per productId
+        Map<UUID, BigDecimal> balanceMap = new HashMap<>();
+
+        // Group loans by productId
+        activeLoans.stream()
+                .collect(Collectors.groupingBy(LoanModel::getProductId))
+                .forEach((productId, loans) -> {
+
+                    BigDecimal totalBalance = loans.stream()
+                            .map(loan -> {
+                                // Call third-party API to get balance for each loanAccount
+                                BigDecimal balance = getLoanBalance(loan.getLoanAccount());
+                                return balance != null ? balance : BigDecimal.ZERO;
+                            })
+                            .reduce(BigDecimal.ZERO, BigDecimal::add); // Sum up the balances
+
+                    // Put the sum of balances in the map
+                    balanceMap.put(productId, totalBalance);
+                });
+
+        return balanceMap;
+    }
+
+    @SneakyThrows
+    private BigDecimal getLoanBalance(String loanAccount) {
+        String accessToken = "";//CommonUtil.getCurrentUserToken() != null ? CommonUtil.getCurrentUserToken(): "";
+        ResponseEntity<AccountRetrieverResponseDto> accountdetails = accountRetrieverClient.fetchAccountDetails(loanAccount, CommonUtil.prependBearerToAccessToken(accessToken));
+        log.info("PortfolioLimitService | getLoanBalance | getLoanBalance: {}",objectMapper.writeValueAsString(accountdetails));
+        BigDecimal balance = BigDecimal.ZERO;
+        if (accountdetails != null && accountdetails.getBody() != null && accountdetails.getBody().getValue() != null)
+            balance = accountdetails.getBody().getValue().getAvailableBalance();
+
+        return balance;
+    }
+
+    private static Map<UUID, BigDecimal> combineMaps(Map<UUID, BigDecimal> map1, Map<UUID, BigDecimal> map2) {
+        // Create a new map to store the result
+        Map<UUID, BigDecimal> combinedMap = new HashMap<>(map1);
+
+        // Iterate through the second map and add values to the combinedMap
+        for (Map.Entry<UUID, BigDecimal> entry : map2.entrySet()) {
+            UUID productId = entry.getKey();
+            BigDecimal principalAmount = entry.getValue();
+
+            // If the productId exists in the combinedMap, sum the principals
+            combinedMap.merge(productId, principalAmount, BigDecimal::add);
+        }
+
+        return combinedMap;
+    }
+
+    @Transactional
+    public void saveConsumedPortfolio(Map<UUID, BigDecimal> combinedMap) {
+        for (Map.Entry<UUID, BigDecimal> entry : combinedMap.entrySet()) {
+            try {
+                UUID productId = entry.getKey();
+                BigDecimal portfolioValue = entry.getValue();
+
+                if (productId == null) continue; // Skip null keys
+
+                ConsumedPortfolioModel portfolioModel = consumedPortfolioRepo
+                        .findByProductIdAndStatus(productId, "ACTIVE")
+                        .orElseGet(() -> {
+                            ConsumedPortfolioModel newPortfolio = new ConsumedPortfolioModel();
+                            newPortfolio.setProductId(productId);
+                            newPortfolio.setStatus("ACTIVE");
+                            return newPortfolio;
+                        });
+
+                portfolioModel.setConsumedValue(portfolioValue);
+                portfolioModel.setDateComputed(Timestamp.from(Instant.now()));
+
+                consumedPortfolioRepo.save(portfolioModel);
+            }catch (Exception e){
+                log.error("PortfolioLimitService | saveCombinedMap | Exception : {} | Skipping record...",e.getLocalizedMessage());
+            }
+        }
+    }
+
+}

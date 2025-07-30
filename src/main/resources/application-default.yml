@@ -49,6 +49,10 @@ client:
         #        Fiscal period  api
         fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
+        date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
+
+        cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
+        cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
 feign:
     client:
         config:
@@ -57,7 +61,9 @@ feign:
                 readTimeout: 60000
 job:
     schedules:
-        loan-disbursement-cron: '* */5 * * * *'
+        loan-disbursement:
+            enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
+        loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
 lm:
     openapi:

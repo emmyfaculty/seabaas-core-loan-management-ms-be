@@ -1,0 +1,17 @@
+package co.peerless.seabaas.dto.request;
+
+import co.peerless.seabaas.dto.SupportingDocumentDto;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class WriteOffLoanRequestDto {
+    @NotEmpty(message = "Comment cannot be null or empty")
+    private String comment;
+    private boolean shouldNotifyCustomer;
+    @Valid
+    private SupportingDocumentDto supportingDocument;
+}
