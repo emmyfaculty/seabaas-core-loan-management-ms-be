@@ -1,0 +1,6 @@
+package co.peerless.seabaas.enums;
+
+public enum InterestAccrualOptionEnum {
+    ON_REQUEST_APPROVAL,
+    SCHEDULED_DATE;
+}

@@ -1,0 +1,30 @@
+package co.peerless.seabaas.client.casa;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.util.UUID;
+
+@Getter
+@Setter
+public class CasaProductResponseDto {
+    private String status;
+    private String message;
+    private CasaData data;
+
+
+    @Getter
+    @Setter
+    public class CasaData {
+        private UUID product_id;
+        private UUID product_type_id;
+        private String name;
+        private String code;
+        private String product_category;
+        @JsonProperty("product_type_name")
+        private String product_type_name;
+    }
+}
+
+

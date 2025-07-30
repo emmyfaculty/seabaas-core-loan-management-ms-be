@@ -5,7 +5,7 @@ plugins {
 	id "org.springdoc.openapi-gradle-plugin" version "1.8.0"
 }
 
-group = 'com.bazaratech'
+group = 'co.peerless.seabaas'
 version = '0.0.1-SNAPSHOT'
 
 java {
@@ -76,6 +76,9 @@ dependencies {
 
 	implementation 'org.apache.poi:poi:5.2.3'
 	implementation 'org.apache.poi:poi-ooxml:5.2.3'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.10.2'
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:5.10.2'
+
 
 
 
