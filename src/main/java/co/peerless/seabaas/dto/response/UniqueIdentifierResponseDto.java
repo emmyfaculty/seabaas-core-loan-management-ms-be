@@ -1,6 +1,6 @@
-package com.bazaratech.seabaas.dto.response;
+package co.peerless.seabaas.dto.response;
 
-import com.bazaratech.seabaas.model.lms.UniqueIdentifierModel;
+import co.peerless.seabaas.model.lms.UniqueIdentifierModel;
 import lombok.*;
 
 import java.util.List;

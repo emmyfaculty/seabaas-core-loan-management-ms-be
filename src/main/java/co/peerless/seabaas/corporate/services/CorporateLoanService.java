@@ -850,8 +850,6 @@ public class CorporateLoanService {
 //            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
             BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
-                    "Bearer " + token, CUSTOMER_CATEGORY);
             commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
@@ -1406,8 +1404,6 @@ public class CorporateLoanService {
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
-                    "Bearer " + token, CUSTOMER_CATEGORY);
             commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);

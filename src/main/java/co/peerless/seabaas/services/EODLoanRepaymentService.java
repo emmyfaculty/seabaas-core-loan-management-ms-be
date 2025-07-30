@@ -52,6 +52,7 @@ import co.peerless.seabaas.services.model.RepaymentProcessingResult;
 import co.peerless.seabaas.services.model.RepaymentTransactionProcessingResult;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.Constants;
+import co.peerless.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;

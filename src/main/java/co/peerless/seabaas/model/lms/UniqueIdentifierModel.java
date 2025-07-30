@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.model.lms;
+package co.peerless.seabaas.model.lms;
 
 import jakarta.persistence.*;
 import lombok.*;

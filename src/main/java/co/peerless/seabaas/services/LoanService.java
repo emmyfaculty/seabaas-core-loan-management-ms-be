@@ -34,6 +34,7 @@ import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.dto.response.UniqueIdentifierResponseDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DocumentStatus;
@@ -69,6 +70,7 @@ import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.ProductModel;
 import co.peerless.seabaas.model.lms.SupportingDocument;
+import co.peerless.seabaas.model.lms.UniqueIdentifierModel;
 import co.peerless.seabaas.model.lms.WaiverRequestModel;
 import co.peerless.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import co.peerless.seabaas.repository.lms.ConsumedPortfolioRepo;
@@ -79,6 +81,7 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.ProductRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
+import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
@@ -201,6 +204,7 @@ public class LoanService {
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
     private final CamsService camsService;
+    private final UniqueIdentifierRepository uniqueIdentifierRepository;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -217,7 +221,7 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper, CamsService camsService) {
+                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -247,6 +251,7 @@ public class LoanService {
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
         this.camsService = camsService;
+        this.uniqueIdentifierRepository = uniqueIdentifierRepository;
     }
 
     @SneakyThrows
@@ -1690,7 +1695,6 @@ public class LoanService {
         return existingLoanRequest;
     }
 
-
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId) {
         mapper.registerModule(new JavaTimeModule());
@@ -1832,8 +1836,6 @@ public class LoanService {
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
-
-                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
@@ -2365,7 +2367,7 @@ public class LoanService {
 
         return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
     }
-    
+
     private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
