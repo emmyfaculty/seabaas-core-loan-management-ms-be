@@ -241,7 +241,7 @@ public class CommonUtil {
                                           ResponseEntity<JsonNode> response, String errors) {
         Collection<EmailNotification> emailNotificationSet = new HashSet<>();
         try {
-            boolean isNotificationSentSuccessful = response.getStatusCode().is2xxSuccessful();
+            boolean isNotificationSentSuccessful = response != null && response.getStatusCode().is2xxSuccessful();
             for (Personalization personalization : recipientEmails) {
                 EmailNotification emailNotification = EmailNotification.builder()
                         .recipientEmail(personalization.getAddress())
