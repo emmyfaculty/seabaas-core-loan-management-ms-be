@@ -2524,7 +2524,7 @@ public class LoanService {
                 .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
 
         if (loanModel.getStatus() == LoanStatus.EXPIRED) {
-            throw new BadRequestException("Expired loan cannot be " + activity + " using this means");
+            throw new BadRequestException("Expired loan cannot be " + activity);
         }
 
         if (loanModel.getStatus() != LoanStatus.DISBURSED) {
