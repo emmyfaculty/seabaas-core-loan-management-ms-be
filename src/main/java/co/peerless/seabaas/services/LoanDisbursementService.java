@@ -690,7 +690,7 @@ public class LoanDisbursementService {
 
     }
 
-    private LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
+    public LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
         Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModelCollection.stream()
                 .filter(repaymentSchedule -> repaymentSchedule.getLoanId().equals(loanId))
                 .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));
