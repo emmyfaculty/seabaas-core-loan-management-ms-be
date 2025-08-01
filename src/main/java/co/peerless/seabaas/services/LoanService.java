@@ -2522,7 +2522,6 @@ public class LoanService {
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
         LoanModel loanModel = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
-
         if (loanModel.getStatus() == LoanStatus.EXPIRED) {
             throw new BadRequestException("Expired loan cannot be " + activity);
         }
@@ -2530,7 +2529,6 @@ public class LoanService {
         if (loanModel.getStatus() != LoanStatus.DISBURSED) {
             throw new BadRequestException("Loan has not been disbursed and as such cannot be " + activity + " using this means");
         }
-
         return loanModel;
     }
 
