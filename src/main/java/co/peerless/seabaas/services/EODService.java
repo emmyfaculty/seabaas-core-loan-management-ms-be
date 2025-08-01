@@ -391,7 +391,7 @@ public class EODService {
 
                 EocDateChangeResponse.Value businessData = camsService.eocDate();
                 if (businessData == null || businessData.getDate() == null) {
-                        throw new BadRequestException("Error Running loan schedule disbursement");
+                        throw new BadRequestException("Error Running loan schedule disbursement, Error retrieving business date");
                 }
                 LocalDate localDate = LocalDate.parse(businessData.getDate());
 
