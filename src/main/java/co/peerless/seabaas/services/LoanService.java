@@ -261,7 +261,7 @@ public class LoanService {
 
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving date fiscal policy");
+            throw new BadRequestException("Error retrieving business date");
         }
 
         //retrieving the product to validate all the product related checks before creating the loan request

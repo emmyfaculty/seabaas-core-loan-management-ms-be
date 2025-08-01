@@ -196,7 +196,7 @@ public class CorporateLoanService {
 
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
-                throw new BadRequestException("Error retrieving date fiscal policy");
+                throw new BadRequestException("Error retrieving business date");
             }
 
             if (request.getLoan().getIsLoanContract()) {

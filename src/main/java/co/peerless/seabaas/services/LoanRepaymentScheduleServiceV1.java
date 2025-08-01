@@ -228,7 +228,7 @@ public class LoanRepaymentScheduleServiceV1 {
         validateLoanDetails(loanDetails);
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Business day not set");
+            throw new BadRequestException("Error retrieving business date");
         }
         LocalDate startDate = LocalDate.parse(businessData.getDate());
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
