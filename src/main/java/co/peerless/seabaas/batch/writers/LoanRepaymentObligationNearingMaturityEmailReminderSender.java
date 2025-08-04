@@ -96,7 +96,7 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                                 log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
                             }
                         } else {
-                            String sanitizeEmail = sanitizeEmail(schedule.getEmails());
+                            String sanitizeEmail = CommonUtil.sanitizeEmail(schedule.getEmails());
                             if (sanitizeEmail != null) {
                                 Personalization personalization = Personalization.builder()
                                         .name(schedule.getCustomerName())
