@@ -2398,4 +2398,28 @@ public class CommonUtil {
             loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
         }
     }
+
+    public static String sanitizeEmail(Object input) {
+        if (input == null) return null;
+
+        String email;
+
+        if (input instanceof String) {
+            email = (String) input;
+        } else if (input instanceof String[] array && array.length > 0) {
+            email = array[0];
+        } else if (input instanceof java.util.List<?> list && !list.isEmpty()) {
+            Object first = list.get(0);
+            email = (first instanceof String) ? (String) first : null;
+        } else {
+            return null;
+        }
+
+        if (email == null || email.trim().isEmpty()) return null;
+
+        email = email.trim();
+        if (email.equalsIgnoreCase("null") || email.equalsIgnoreCase("[]")) return null;
+
+        return email;
+    }
 }

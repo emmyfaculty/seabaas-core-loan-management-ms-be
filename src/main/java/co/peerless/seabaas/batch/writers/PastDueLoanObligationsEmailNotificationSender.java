@@ -101,20 +101,32 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
 
                     if (containsValidEmail(schedule.getEmails())) {
                         List<String> emails = new ArrayList<>();
-                        try {
-                            emails = objectMapper.readValue(schedule.getEmails(), new TypeReference<List<String>>() {
-                            });
-                        } catch (JsonProcessingException e) {
-                            log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
+                        if (schedule.getEmails().contains("[")) {
+                            try {
+                                emails = objectMapper.readValue(schedule.getEmails(), new TypeReference<List<String>>() {});
+                                for (String email : emails) {
+                                    Personalization personalization = Personalization.builder()
+                                            .name(schedule.getCustomerName())
+                                            .address(email)
+                                            .build();
+                                    recipientEmails.add(personalization);
+                                }
+                            } catch (JsonProcessingException e) {
+                                log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
+                            }
+                        } else {
+                            String sanitizeEmail = CommonUtil.sanitizeEmail(schedule.getEmails());
+                            if (sanitizeEmail != null) {
+                                Personalization personalization = Personalization.builder()
+                                        .name(schedule.getCustomerName())
+                                        .address(sanitizeEmail)
+                                        .build();
+                                recipientEmails.add(personalization);
+                            }
                         }
-                        for (String email : emails) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(schedule.getCustomerName())
-                                    .address(email)
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+
                     }
+
                     // Include internal email address to be notified
                     if (containsValidEmail(internalNotificationEmailAddress)) {
                         Personalization personalization = Personalization.builder()
