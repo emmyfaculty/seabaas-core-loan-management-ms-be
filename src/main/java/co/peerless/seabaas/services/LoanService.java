@@ -66,6 +66,7 @@ import co.peerless.seabaas.model.lms.LoanActivityModel;
 import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.ProductModel;
@@ -77,6 +78,7 @@ import co.peerless.seabaas.repository.lms.ConsumedPortfolioRepo;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
 import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
+import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.ProductRepository;
@@ -205,6 +207,7 @@ public class LoanService {
     private final ObjectMapper objectMapper;
     private final CamsService camsService;
     private final UniqueIdentifierRepository uniqueIdentifierRepository;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -221,7 +224,7 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository) {
+                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -252,6 +255,7 @@ public class LoanService {
         this.objectMapper = objectMapper;
         this.camsService = camsService;
         this.uniqueIdentifierRepository = uniqueIdentifierRepository;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
     @SneakyThrows
@@ -268,7 +272,7 @@ public class LoanService {
 
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving date fiscal policy");
+            throw new BadRequestException("Error retrieving business date");
         }
 
         //retrieving the product to validate all the product related checks before creating the loan request
@@ -1179,6 +1183,15 @@ public class LoanService {
                 }
 
                 List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(updatedLoanModel, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
+
+                Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
+                LocalDate  dueDate = loanDisbursementService.getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
+                Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+                if (loanOptional.isPresent()) {
+                    LoanModel loan = loanOptional.get();
+                    loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+                    loanRepository.save(loan);
+                }
                 log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.size(), updatedLoanModel.getLoanId());
                 commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
@@ -2529,9 +2542,16 @@ public class LoanService {
     }
 
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
-        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
-                .orElseThrow(() -> new BadRequestException(
-                        "Loan has not been disbursed and as such cannot be " + activity + " using this means"));
+        LoanModel loanModel = loanRepository.findByLoanId(loanId)
+                .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
+        if (loanModel.getStatus() == LoanStatus.EXPIRED) {
+            throw new BadRequestException("Expired loan cannot be " + activity);
+        }
+
+        if (loanModel.getStatus() != LoanStatus.DISBURSED) {
+            throw new BadRequestException("Loan has not been disbursed and as such cannot be " + activity + " using this means");
+        }
+        return loanModel;
     }
 
     private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
