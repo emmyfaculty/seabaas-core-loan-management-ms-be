@@ -823,7 +823,7 @@ public class CommonUtil {
         loanResponse.setSupportingDocuments(retrieveUploadedSupportingDoc(existingLoanRequest, token));
         loanResponse.setCharges(chargeService.getAllChargesByLoanIdOrRequestId(existingLoanRequest.getRequestId()));
 
-        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus())) {
+        if (LoanStatus.APPROVED.equals(existingLoanRequest.getStatus()) && existingLoanRequest.getLoanId() != null) {
             loanResponse.setLoanContracts(getLoanContractResponseBodyWrapperDto(existingLoanRequest.getLoanId(), existingLoanRequest.getPrincipal(), getSumOfLoanContractsByCreditLine(existingLoanRequest.getLoanId())));
         }
 
