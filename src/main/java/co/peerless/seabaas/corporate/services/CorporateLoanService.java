@@ -35,6 +35,7 @@ import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.InterestRateTypeEnum;
+import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanRequestType;
@@ -196,7 +197,7 @@ public class CorporateLoanService {
 
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
-                throw new BadRequestException("Error retrieving date fiscal policy");
+                throw new BadRequestException("Error retrieving business date");
             }
 
             if (request.getLoan().getIsLoanContract()) {
@@ -317,6 +318,13 @@ public class CorporateLoanService {
 
                     loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanRequestModel loanRequest;
+                    if(request.getLoan().getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+                        loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate());
+                    } else if(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+                        loanRequestModel.setInterestValueScheduledDate(request.getLoan().getDisburseDate());
+                    } else  {
+                        loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(businessData.getDate()));
+                    }
                     try {
 
                         loanRequest = loanRequestRepository.save(loanRequestModel);

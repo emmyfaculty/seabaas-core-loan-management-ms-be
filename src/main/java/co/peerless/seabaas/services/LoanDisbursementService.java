@@ -455,7 +455,9 @@ public class LoanDisbursementService {
                     loanModel.setStatus(LoanStatus.DISBURSED);
                     loanModel.setApplicationStage(LoanActivityState.PERFORMING);
                     commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
-                    loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    if(loanRequest.getDisburseDate() == null) {
+                        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    }
                 }
                 loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
                 loanModel.setIsLoanRecord(true);
@@ -515,7 +517,9 @@ public class LoanDisbursementService {
                         loanModel.setLastModifiedBy(userProfile.getUsername());
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        if(loanRequest.getDisburseDate() == null) {
+                            loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        }
                         commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                         loanRepository.save(loanModel);
                     }
@@ -559,7 +563,9 @@ public class LoanDisbursementService {
             } else {
                 loanModel.setStatus(LoanStatus.DISBURSED);
                 loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-                loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                if(loanRequest.getDisburseDate() != null) {
+                    loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                }
                 commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
             }
             loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
@@ -684,7 +690,7 @@ public class LoanDisbursementService {
 
     }
 
-    private LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
+    public LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
         Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModelCollection.stream()
                 .filter(repaymentSchedule -> repaymentSchedule.getLoanId().equals(loanId))
                 .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));

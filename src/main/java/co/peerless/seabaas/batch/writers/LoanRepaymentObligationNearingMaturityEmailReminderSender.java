@@ -82,19 +82,30 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
 
                     if (containsValidEmail(schedule.getEmails())) {
                         List<String> emails = new ArrayList<>();
-                        try {
-                            emails = objectMapper.readValue(schedule.getEmails(), new TypeReference<List<String>>() {
-                            });
-                        } catch (JsonProcessingException e) {
-                            log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
+                        if (schedule.getEmails().contains("[")) {
+                            try {
+                                emails = objectMapper.readValue(schedule.getEmails(), new TypeReference<List<String>>() {});
+                                for (String email : emails) {
+                                    Personalization personalization = Personalization.builder()
+                                            .name(schedule.getCustomerName())
+                                            .address(email)
+                                            .build();
+                                    recipientEmails.add(personalization);
+                                }
+                            } catch (JsonProcessingException e) {
+                                log.error("{} | An error occurred while parsing email addresses: {}", CLASS_NAME, e.getLocalizedMessage());
+                            }
+                        } else {
+                            String sanitizeEmail = sanitizeEmail(schedule.getEmails());
+                            if (sanitizeEmail != null) {
+                                Personalization personalization = Personalization.builder()
+                                        .name(schedule.getCustomerName())
+                                        .address(sanitizeEmail)
+                                        .build();
+                                recipientEmails.add(personalization);
+                            }
                         }
-                        for (String email : emails) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(schedule.getCustomerName())
-                                    .address(email)
-                                    .build();
-                            recipientEmails.add(personalization);
-                        }
+
                     }
                     // Include internal email address to be notified
                     if (containsValidEmail(internalNotificationEmailAddress)) {
@@ -124,7 +135,7 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
 
                         ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailNotificationRequestDto);
                         String errors = null;
-                        if (!response.getStatusCode().is2xxSuccessful()) {
+                        if (response != null && !response.getStatusCode().is2xxSuccessful()) {
                             if (response.getBody().has(MESSAGE))
                                 errors = response.getBody().get(MESSAGE).asText();
                         }
@@ -136,5 +147,29 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                 }
             }
         }
+    }
+
+    public static String sanitizeEmail(Object input) {
+        if (input == null) return null;
+
+        String email;
+
+        if (input instanceof String) {
+            email = (String) input;
+        } else if (input instanceof String[] array && array.length > 0) {
+            email = array[0];
+        } else if (input instanceof java.util.List<?> list && !list.isEmpty()) {
+            Object first = list.get(0);
+            email = (first instanceof String) ? (String) first : null;
+        } else {
+            return null;
+        }
+
+        if (email == null || email.trim().isEmpty()) return null;
+
+        email = email.trim();
+        if (email.equalsIgnoreCase("null") || email.equalsIgnoreCase("[]")) return null;
+
+        return email;
     }
 }

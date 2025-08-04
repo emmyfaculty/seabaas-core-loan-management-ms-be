@@ -392,7 +392,7 @@ public class EODService {
 
                 EocDateChangeResponse.Value businessData = camsService.eocDate();
                 if (businessData == null || businessData.getDate() == null) {
-                        throw new BadRequestException("Error Running loan schedule disbursement");
+                        throw new BadRequestException("Error Running loan schedule disbursement, Error retrieving business date");
                 }
                 LocalDate localDate = LocalDate.parse(businessData.getDate());
 
@@ -403,6 +403,7 @@ public class EODService {
                                                                 LoanTypesEnum.INDIVIDUAL.name()))
                                 .stream()
                                 .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, localDate))
+                                .filter((loanRequestModel) ->loanRequestModel.getLoanAccount() != null)
                                 .forEach(loanRequest -> {
                                         log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                                         try {
