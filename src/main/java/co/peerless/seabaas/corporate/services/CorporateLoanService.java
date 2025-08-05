@@ -323,7 +323,10 @@ public class CorporateLoanService {
                     } else if(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                         loanRequestModel.setInterestValueScheduledDate(request.getLoan().getDisburseDate());
                     } else  {
-                        loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(businessData.getDate()));
+                        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+                        LocalDate localDate = LocalDate.parse(businessData.getDate(), formatter);
+                        Timestamp timestamp = Timestamp.valueOf(localDate.atStartOfDay());
+                        loanRequestModel.setInterestValueScheduledDate(timestamp);
                     }
                     try {
 

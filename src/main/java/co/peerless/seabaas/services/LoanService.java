@@ -86,6 +86,7 @@ import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
 import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -160,7 +161,7 @@ import static co.peerless.seabaas.util.CommonUtil.updateConsumedPortfolioLimit;
  * </p>
  **/
 @Service
-@Slf4j
+//@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -209,8 +210,8 @@ public class LoanService {
     private final UniqueIdentifierRepository uniqueIdentifierRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
-//    @Autowired
-//    private LoggerUtil log;
+    @Autowired
+    private LoggerUtil log;
 
     @Autowired
     public LoanService(LoanRepository loanRepository, LoanRequestRepository loanRequestRepository, LoanActivityRepository loanActivityRepository,
