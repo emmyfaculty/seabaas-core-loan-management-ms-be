@@ -324,15 +324,11 @@ public class CommonUtil {
     }
 
     public static Pageable pageable(int page, int size) {
-
-        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
-        Pageable pageable;
+        Sort sort = Sort.by(Sort.Direction.DESC, "dateCreated", "lastModifiedDate");
         if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged(sort);
-        } else {
-            pageable = PageRequest.of(page, size, sort);
+            return PageRequest.of(0, Integer.MAX_VALUE, sort);
         }
-        return pageable;
+        return PageRequest.of(page, size, sort);
     }
 
     public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
