@@ -156,7 +156,6 @@ import static co.peerless.seabaas.util.CommonUtil.updateConsumedPortfolioLimit;
  * </p>
  **/
 @Service
-//@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -2553,10 +2552,11 @@ public class LoanService {
 
         // Difference between total outstanding principal and the new principal value
         BigDecimal difference = newPrincipal.subtract(systemCalcOutstandingPrincipal);
-        if (difference.compareTo(BigDecimal.ZERO) < 0) {
-            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
-                    HttpStatus.BAD_REQUEST);
-        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
+//        if (difference.compareTo(BigDecimal.ZERO) < 0) {
+//            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
+//                    HttpStatus.BAD_REQUEST);
+//        } else
+        if (difference.compareTo(BigDecimal.ZERO) == 0) {
             loanRequestModel.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
