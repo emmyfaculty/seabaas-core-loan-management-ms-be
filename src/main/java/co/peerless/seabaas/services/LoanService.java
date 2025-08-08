@@ -611,6 +611,7 @@ public class LoanService {
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
 
+
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
             LoanTermsDto loanTermRequest = new LoanTermsDto();
@@ -675,6 +676,9 @@ public class LoanService {
             loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
             loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
             loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
+
+            loanRequestModel.setPreviousPrincipal(loan.getPrincipal());
+
             loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
             loanRequestModel.setChangedColumns(changedFields);
 
@@ -1050,6 +1054,8 @@ public class LoanService {
             loanRequestModel.setLastModifiedBy(reviewer);
             loanRequestModel.setLoanAccount(loanRecordToBeModified.getLoanAccount());
 
+            loanRequestModel.setPreviousPrincipal(loanRecordToBeModified.getPrincipal());
+
             //Extract changed columns
             changedColumnNode = mapper.readTree(loanRequestModel.getChangedColumns());
 
@@ -1145,6 +1151,10 @@ public class LoanService {
 
             if (!isPrincipalChanged) {
                 loanRecordToBeModified.setPrincipal(originalLoanTermValues.getPrincipal());
+            }
+
+            if(loanRequestModel.getPreviousPrincipal() != null){
+                loanRecordToBeModified.setPreviousPrincipal(loanRequestModel.getPreviousPrincipal());
             }
 
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
