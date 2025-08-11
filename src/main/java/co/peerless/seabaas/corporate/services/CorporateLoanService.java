@@ -329,7 +329,7 @@ public class CorporateLoanService {
                         loanRequestModel.setInterestValueScheduledDate(timestamp);
                     }
                     try {
-
+                        setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
                         formulateAndPersistTranches(request, loanRequest);
@@ -368,6 +368,15 @@ public class CorporateLoanService {
         } catch (Exception exception) {
             log.error("CorporateLoanService | createLoanRequest | error ", exception.getLocalizedMessage());
             throw new InternalErrorException("error: " + exception.getLocalizedMessage());
+        }
+    }
+
+
+    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
+        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
     }
 
