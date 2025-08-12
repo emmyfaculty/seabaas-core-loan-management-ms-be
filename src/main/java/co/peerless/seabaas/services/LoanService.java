@@ -3034,4 +3034,7 @@ public class LoanService {
     private boolean isInterestRateExceedingLimit(BigDecimal newRate, BigDecimal maxRate) {
         return newRate.compareTo(maxRate) > 0;
     }
+
+    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllActiveLoans(LoanFetchType fetchType, Pageable pageable) {
+    }
 }
