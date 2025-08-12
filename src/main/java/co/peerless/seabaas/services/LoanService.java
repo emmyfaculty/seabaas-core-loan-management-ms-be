@@ -405,6 +405,7 @@ public class LoanService {
                 LoanRequestModel loanRequest;
 
                 try {
+                    setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                     loanRequest = loanRequestRepository.save(loanRequestModel);
 
                     if (request.getCharges() != null && !request.getCharges().isEmpty()) {
@@ -441,6 +442,16 @@ public class LoanService {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
+
+    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
+        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
+        }
+    }
+
+
 
     private void validateObligorLimit(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
@@ -1849,6 +1860,8 @@ public class LoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
+                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
@@ -1864,6 +1877,11 @@ public class LoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
             draftLoan.setLoanAccount(null);
+
+            draftLoan.setTransactionSubSource(4);
+            draftLoan.setCustomerId(request.getLoan().getCustomerId());
+
+            log.info("Customer id: {}", request.getLoan().getCustomerId());
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
@@ -2337,6 +2355,7 @@ public class LoanService {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanDraftDto, LoanRequestModel.class);
     }
+
 
     /**
      * Gets an early date by specified period and periodType

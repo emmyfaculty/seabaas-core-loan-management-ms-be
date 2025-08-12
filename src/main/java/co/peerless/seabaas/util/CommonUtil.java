@@ -21,13 +21,7 @@ import co.peerless.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
-import co.peerless.seabaas.dto.AccountingEntryDto;
-import co.peerless.seabaas.dto.IndividualObligorResponse;
-import co.peerless.seabaas.dto.LoanDto;
-import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
-import co.peerless.seabaas.dto.LoanTermsDto;
-import co.peerless.seabaas.dto.ProductResponseDto;
-import co.peerless.seabaas.dto.SupportingDocumentDto;
+import co.peerless.seabaas.dto.*;
 import co.peerless.seabaas.dto.request.ImpactedLedgerDto;
 import co.peerless.seabaas.dto.request.OverdraftContractDto;
 import co.peerless.seabaas.dto.request.Personalization;
@@ -324,15 +318,11 @@ public class CommonUtil {
     }
 
     public static Pageable pageable(int page, int size) {
-
-        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
-        Pageable pageable;
+        Sort sort = Sort.by(Sort.Direction.DESC, "dateCreated", "lastModifiedDate");
         if (page == 0 && size == 0) {
-            pageable = Pageable.unpaged(sort);
-        } else {
-            pageable = PageRequest.of(page, size, sort);
+            return PageRequest.of(0, Integer.MAX_VALUE, sort);
         }
-        return pageable;
+        return PageRequest.of(page, size, sort);
     }
 
     public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
@@ -2421,5 +2411,10 @@ public class CommonUtil {
         if (email.equalsIgnoreCase("null") || email.equalsIgnoreCase("[]")) return null;
 
         return email;
+    }
+
+    public LoanDto toLoanDto(LoanDraftDto draftDto) {
+        ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
+        return modelMapper.map(draftDto, LoanDto.class);
     }
 }

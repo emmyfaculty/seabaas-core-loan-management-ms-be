@@ -337,7 +337,7 @@ public class CorporateLoanService {
                         loanRequestModel.setInterestValueScheduledDate(timestamp);
                     }
                     try {
-
+                        setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
                         formulateAndPersistTranches(request, loanRequest);
@@ -376,6 +376,15 @@ public class CorporateLoanService {
         } catch (Exception exception) {
             log.error("CorporateLoanService | createLoanRequest | error ", exception.getLocalizedMessage());
             throw new InternalErrorException("error: " + exception.getLocalizedMessage());
+        }
+    }
+
+
+    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
+        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
     }
 
@@ -1362,6 +1371,8 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
+                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
@@ -1377,6 +1388,11 @@ public class CorporateLoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
             draftLoan.setLoanAccount(null);
+
+            draftLoan.setTransactionSubSource(4);
+            draftLoan.setCustomerId(request.getLoan().getCustomerId());
+
+            log.info("Customer id: {}", request.getLoan().getCustomerId());
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
