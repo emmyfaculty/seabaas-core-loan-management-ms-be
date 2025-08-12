@@ -1852,6 +1852,8 @@ public class LoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
+                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
@@ -1867,6 +1869,11 @@ public class LoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
             draftLoan.setLoanAccount(null);
+
+            draftLoan.setTransactionSubSource(4);
+            draftLoan.setCustomerId(request.getLoan().getCustomerId());
+
+            log.info("Customer id: {}", request.getLoan().getCustomerId());
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
@@ -2340,6 +2347,7 @@ public class LoanService {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(loanDraftDto, LoanRequestModel.class);
     }
+
 
     /**
      * Gets an early date by specified period and periodType
