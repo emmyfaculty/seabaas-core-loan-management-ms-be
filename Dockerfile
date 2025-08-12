@@ -1,5 +1,5 @@
 FROM eclipse-temurin:17-jdk-jammy AS build
-WORKDIR /app
+WORKDIR /home/gradle/src
 
 # Copy wrapper first for better caching
 COPY gradlew /app/gradlew
@@ -17,7 +17,7 @@ RUN ./gradlew clean build --no-daemon
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 
-COPY --from=build /app/build/libs/*.jar /app/app.jar
+COPY --from=build /home/gradle/src/build/libs/*.jar app.jar
 
 # Spring Boot defaults to 8080; change to 80 only if you set server.port=80
 EXPOSE 80
