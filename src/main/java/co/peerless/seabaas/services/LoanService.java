@@ -443,6 +443,8 @@ public class LoanService {
         }
     }
 
+
+
     private void validateObligorLimit(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
         BigDecimal obligorLimit;
