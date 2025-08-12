@@ -83,6 +83,7 @@ import co.peerless.seabaas.repository.lms.ProductRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
@@ -266,6 +267,13 @@ public class LoanService {
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
+        }
+
+        if(request.getLoan().getIsSlab() != null) {
+            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+            if (!errors.isEmpty()) {
+                throw new BadRequestException("Invalid customer repayment " + errors);
+            }
         }
 
         //retrieving the product to validate all the product related checks before creating the loan request

@@ -70,6 +70,7 @@ import co.peerless.seabaas.services.LoanDisbursementService;
 import co.peerless.seabaas.services.LoanOutstandingBalanceCalculator;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -198,6 +199,13 @@ public class CorporateLoanService {
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving business date");
+            }
+
+            if(request.getLoan().getIsSlab() != null) {
+                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+                if (!errors.isEmpty()) {
+                    throw new BadRequestException("Invalid customer repayment " + errors);
+                }
             }
 
             if (request.getLoan().getIsLoanContract()) {

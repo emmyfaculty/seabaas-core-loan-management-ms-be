@@ -1,5 +1,6 @@
 package co.peerless.seabaas.model.lms;
 
+import co.peerless.seabaas.dto.request.CustomDateRange;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -20,6 +21,7 @@ import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.interfaces.LoanModelInterface;
+import co.peerless.seabaas.util.converters.CustomDateRangeListConverter;
 import co.peerless.seabaas.util.converters.MoratoriumTypeConverter;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
@@ -43,6 +45,8 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -50,6 +54,7 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -479,6 +484,13 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_originating_branch")
     private String loanOriginatingBranch;
 
+
+    @Column(name = "lm_is_slab")
+    private Boolean isSlab;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
+    private List<CustomDateRange> customDateRange;
 
 
     @Transient
