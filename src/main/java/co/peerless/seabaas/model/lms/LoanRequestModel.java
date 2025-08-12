@@ -487,5 +487,9 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
     @JsonManagedReference
     @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.ALL, mappedBy = "requestId")
     private Collection<LoanTranchModel> tranches;
+
+
+    @Column(name = "lm_penal_interest")
+    private BigDecimal penalInterest;
 }
 

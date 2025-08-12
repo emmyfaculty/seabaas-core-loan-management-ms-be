@@ -1,24 +1,26 @@
-FROM gradle AS build
-COPY --chown=gradle:gradle . /home/gradle/src
-WORKDIR /home/gradle/src
-RUN gradle build --no-daemon 
+FROM eclipse-temurin:17-jdk-jammy AS build
+WORKDIR /app
 
-FROM eclipse-temurin:17-jdk-jammy
+# Copy wrapper first for better caching
+COPY gradlew /app/gradlew
+COPY gradle /app/gradle
+RUN chmod +x /app/gradlew
 
-ARG JAR_FILE=/home/gradle/src/build/libs/*.jar
-ARG PROFILE=${BUILDTIME_ARGS}
+# (Optional) warm up Gradle dist so the next step doesn't re-download
+RUN ./gradlew --no-daemon --version
 
-# RUN mkdir /app
-COPY --from=build ${JAR_FILE} app.jar
+# Now copy sources and build
+COPY . /app
+RUN ./gradlew clean build --no-daemon
+
+# ---- Run stage (use JRE to keep it slim)
+FROM eclipse-temurin:17-jre-jammy
+WORKDIR /app
+
+COPY --from=build /app/build/libs/*.jar /app/app.jar
+
+# Spring Boot defaults to 8080; change to 80 only if you set server.port=80
 EXPOSE 80
-
-# Copy the entrypoint script
 COPY docker-entrypoint.sh /usr/local/bin/
-
-# Make the script executable
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-
-# Set the entrypoint to the script
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-
-#ENTRYPOINT ["java", "-XX:+UnlockExperimentalVMOptions", "-Xms768M -Xmx1024M", "-XX:+UseG1GC",   "-Dserver.port=80",  "-jar","/app.jar"]
