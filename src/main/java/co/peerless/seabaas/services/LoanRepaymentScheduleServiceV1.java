@@ -320,7 +320,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getTenorPeriod().name());
 
         int originalTotalPeriods;
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
         }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
@@ -373,7 +373,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>(totalPeriods);
         List<Integer> effectiveDays = new ArrayList<>(totalPeriods);
         LocalDate cursor = startDate;
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
             for (CustomRepaymentDateRange period : predefinedPeriods) {
                 dueDates.add(period.getRepaymentDate());
@@ -539,9 +539,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name());
 
-
         int originalTotalPeriods;
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
         }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
@@ -593,7 +592,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>(totalPeriods);
         List<Integer> effectiveDays = new ArrayList<>(totalPeriods);
         LocalDate cursor = startDate;
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
             for (CustomRepaymentDateRange period : predefinedPeriods) {
                 dueDates.add(period.getRepaymentDate());
@@ -764,7 +763,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getTenorPeriod().name());
 
         int originalTotalPeriods = 0;
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
         }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
@@ -818,7 +817,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
 
-        if (loanDetails.getIsSlab()) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
             for (CustomRepaymentDateRange period : predefinedPeriods) {
                 dueDates.add(period.getRepaymentDate());
