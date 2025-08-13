@@ -310,6 +310,8 @@ public class LoanService {
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
 
+                loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
+
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                 loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
                 Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
@@ -676,9 +678,6 @@ public class LoanService {
             loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
             loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
             loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
-
-            loanRequestModel.setPreviousPrincipal(loan.getPrincipal());
-
             loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
             loanRequestModel.setChangedColumns(changedFields);
 
@@ -1054,8 +1053,6 @@ public class LoanService {
             loanRequestModel.setLastModifiedBy(reviewer);
             loanRequestModel.setLoanAccount(loanRecordToBeModified.getLoanAccount());
 
-            loanRequestModel.setPreviousPrincipal(loanRecordToBeModified.getPrincipal());
-
             //Extract changed columns
             changedColumnNode = mapper.readTree(loanRequestModel.getChangedColumns());
 
@@ -1151,10 +1148,6 @@ public class LoanService {
 
             if (!isPrincipalChanged) {
                 loanRecordToBeModified.setPrincipal(originalLoanTermValues.getPrincipal());
-            }
-
-            if(loanRequestModel.getPreviousPrincipal() != null){
-                loanRecordToBeModified.setPreviousPrincipal(loanRequestModel.getPreviousPrincipal());
             }
 
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
