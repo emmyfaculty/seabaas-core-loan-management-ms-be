@@ -1,6 +1,6 @@
 package co.peerless.seabaas.dto;
 
-import co.peerless.seabaas.dto.request.CustomDateRange;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -135,7 +135,7 @@ public class LoanDto {
     private String loanOriginatingStaff;
     private String loanOriginatingBranch;
     private Boolean isSlab;
-    private List<CustomDateRange> customDateRange;
+    private List<CustomRepaymentDateRange> repaymentDateRange;
 
     @Setter
     @Getter

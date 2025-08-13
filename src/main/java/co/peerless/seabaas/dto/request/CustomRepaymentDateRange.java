@@ -7,10 +7,10 @@ import lombok.Data;
 import java.time.LocalDate;
 
 @Data
-public class CustomDateRange {
+public class CustomRepaymentDateRange {
 
     @JsonFormat(pattern = "yyyy-MM-dd")
-    private LocalDate startDate;
+    private LocalDate repaymentDate;
 
     @Positive(message = "daysInTenor must be a positive integer")
     private Integer daysInTenor;

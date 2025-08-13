@@ -1,6 +1,6 @@
 package co.peerless.seabaas.model.lms;
 
-import co.peerless.seabaas.dto.request.CustomDateRange;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -21,7 +21,6 @@ import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.interfaces.LoanModelInterface;
-import co.peerless.seabaas.util.converters.CustomDateRangeListConverter;
 import co.peerless.seabaas.util.converters.MoratoriumTypeConverter;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Basic;
@@ -490,7 +489,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
-    private List<CustomDateRange> customDateRange;
+    private List<CustomRepaymentDateRange> repaymentDateRange;
 
 
     @Transient
