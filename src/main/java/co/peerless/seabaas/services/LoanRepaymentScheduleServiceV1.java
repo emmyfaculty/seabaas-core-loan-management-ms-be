@@ -539,7 +539,6 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name());
 
-
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
