@@ -485,7 +485,7 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
 
     @Column(name = "lm_is_slab")
-    private Boolean isSlab;
+    private Boolean isSlab = false;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
