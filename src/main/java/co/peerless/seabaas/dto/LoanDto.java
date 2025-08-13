@@ -68,6 +68,7 @@ public class LoanDto {
     private Integer graceValue;
     private LoanTenorPeriod gracePeriod;
     private DisbursementMethodEnum disburseMethod;
+    @NotNull(message = "Disbursement account cannot be null")
     private String disburseAcct;
     private Timestamp disburseDate;
     private String otherAcctNo;
@@ -77,6 +78,7 @@ public class LoanDto {
     private String repaymentChannel;
     private LocalDate repaymentStartDate;
     private RepaymentAccountSourceEnum repaymentSource;
+    @NotNull(message = "Repayment account cannot be null")
     private String repaymentAcct;
     private LoanStatus status;
     private String tenantId;
