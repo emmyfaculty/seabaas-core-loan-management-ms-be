@@ -290,6 +290,9 @@ public class CorporateLoanService {
                     loanRequestModel.setBookingDate(bookingDate);
                     loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
+
+                    loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
+
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
                     loanRequestModel.setCreditLine(request.getLoan().getIsCreditLine());
