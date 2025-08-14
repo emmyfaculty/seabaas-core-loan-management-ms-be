@@ -3043,34 +3043,28 @@ public class LoanService {
         return newRate.compareTo(maxRate) > 0;
     }
 
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllActiveLoans(LoanFetchType fetchType, Pageable pageable) {
+    public ResponseBodyWrapperDto<Page<LoanModel>> fetchAllActiveLoans(LoanFetchType fetchType, Pageable pageable) {
         mapper.registerModule(new JavaTimeModule());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         try{
-            Page<LoanResponseBodyDto> loanModelPage;
+            Page<LoanModel> loanModelPage;
 
             if (fetchType.equals(LoanFetchType.ACTIVE)) {
                 // Fetch Active loans
                 List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
                 List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
                 loanModelPage = loanRepository.findAllByStatusInAndRequestStatusAndApplicationStageIn(
-                                loanStatuses, RequestStatusEnum.ACTIVE, loanActivityStates, pageable)
-                        .map(loanModel -> commonUtil.getLoanResponseBodyDto(loanModel, false));
+                                loanStatuses, RequestStatusEnum.ACTIVE,
+                                loanActivityStates, pageable);
             } else {
                 // Fetch all loans
-                loanModelPage = loanRepository.findAll(pageable)
-                        .map(loanModel -> commonUtil.getLoanResponseBodyDto(loanModel, false));;
+                loanModelPage = loanRepository.findAll(pageable);
             }
-
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "view all active loans", loanMap.toString(),
                     "", "", "", "", "", "", "", httpServletRequest);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanModelPage);
         }catch (Exception e){
             throw new InternalErrorException("Error fetching active loan:", e);
         }
-
-
     }
 }
