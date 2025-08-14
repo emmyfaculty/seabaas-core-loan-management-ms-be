@@ -318,6 +318,8 @@ public class LoanService {
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
 
+                loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
+
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                 loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
                 Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
@@ -629,6 +631,7 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
+
 
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
