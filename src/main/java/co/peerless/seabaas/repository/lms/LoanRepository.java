@@ -163,4 +163,5 @@ public interface LoanRepository extends JpaRepository<LoanModel, UUID> {
                                                                            List<LoanActivityState> loanActivityStates,
                                                                            Pageable pageable);
 
+
 }

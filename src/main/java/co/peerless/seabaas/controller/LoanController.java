@@ -22,6 +22,7 @@ import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.services.LoanService;
 import co.peerless.seabaas.services.RepaymentDetailsService;
 import co.peerless.seabaas.util.CommonUtil;
@@ -644,7 +645,7 @@ public class LoanController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @GetMapping(value = "/active-loans", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseBodyWrapperDto<Page<LoanResponseBodyDto>> fetchAllActiveLoans(
+    public ResponseBodyWrapperDto<Page<LoanModel>> fetchAllActiveLoans(
             @RequestParam(value = "fetchType", defaultValue = "ALL") LoanFetchType fetchType,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
