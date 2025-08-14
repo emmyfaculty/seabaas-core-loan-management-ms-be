@@ -427,6 +427,10 @@ public class DashboardFiltersCommonUtil {
             spec = spec.or((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("loanAccount"), acctOrLoanAcctNo)
             );
+
+            spec = spec.or((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("customerName"), acctOrLoanAcctNo)
+            );
         } else {
 
             if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
@@ -570,6 +574,10 @@ public class DashboardFiltersCommonUtil {
             spec = spec.or((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("loanAccount"), acctOrLoanAcctNo)
             );
+
+            spec = spec.or((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("customerName"), acctOrLoanAcctNo)
+            );
         } else {
 
             if (branch != null && branch.equals(RecordsBranchEnum.REVIEWED_BY_MY_BRANCH) || branch != null && branch.equals(RecordsBranchEnum.INITIATED_BY_MY_BRANCH)) {
@@ -705,6 +713,13 @@ public class DashboardFiltersCommonUtil {
             spec = spec.and((root, query, criteriaBuilder) ->
                     criteriaBuilder.equal(root.get("acctNo"), acctNo));
 
+            spec = spec.or((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("loanAccount"), acctNo)
+            );
+
+            spec = spec.or((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("customerName"), acctNo)
+            );
         } else {
 
             if (branch != null && branch.equals(RequestsBranchEnum.INITIATED_BY_MY_BRANCH)) {
