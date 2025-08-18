@@ -1066,7 +1066,6 @@ public class LoanService {
             loanRequestModel.setReviewedDate(getCurrentTimestamp());
             loanRequestModel.setReviewer(reviewer);
             loanRequestModel.setReviewerBranch(branchCode);
-            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             loanRequestModel.setLastModifiedBy(reviewer);
@@ -1168,7 +1167,8 @@ public class LoanService {
             if (!isPrincipalChanged) {
                 loanRecordToBeModified.setPrincipal(originalLoanTermValues.getPrincipal());
             }
-
+            loanRecordToBeModified.setIsLoanRecord(true);
+            loanRecordToBeModified.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
 

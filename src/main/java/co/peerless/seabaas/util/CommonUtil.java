@@ -318,7 +318,7 @@ public class CommonUtil {
     }
 
     public static Pageable pageable(int page, int size) {
-        Sort sort = Sort.by(Sort.Direction.DESC, "dateCreated", "lastModifiedDate");
+        Sort sort = Sort.by(Sort.Direction.DESC, "lastModifiedDate", "dateCreated");
         if (page == 0 && size == 0) {
             return PageRequest.of(0, Integer.MAX_VALUE, sort);
         }
