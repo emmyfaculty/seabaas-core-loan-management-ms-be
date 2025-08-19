@@ -1989,6 +1989,11 @@ public class LoanService {
                 loanResponse.setCollaterals(collaterals);
             }
 
+            if (request.getAdditionalFacilityDetails() != null) {
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
+                loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
+            }
+
             commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedValuesNode.get("newData")), mapper.writeValueAsString(changedValuesNode.get("oldData")), startTime, "update-loan-draft", "",
