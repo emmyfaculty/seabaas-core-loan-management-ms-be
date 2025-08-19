@@ -1487,6 +1487,21 @@ public class CorporateLoanService {
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
             loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
 
+            if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
+                //remove old resources
+                loanAssetRepository.findAllByRequestId(draft.getRequestId())
+                        .forEach(loanAsset -> loanAssetRepository.deleteById(loanAsset.getId()));
+
+                //create new resources
+                List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanResponse.getRequestId());
+                loanResponse.setCollaterals(collaterals);
+            }
+
+            if (request.getAdditionalFacilityDetails() != null) {
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
+                loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
+            }
+
             commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Corporate loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "New Booking-draft", "",
