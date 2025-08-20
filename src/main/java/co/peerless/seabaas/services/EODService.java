@@ -33,6 +33,7 @@ import co.peerless.seabaas.services.kafka.EODKafkaProducer;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -404,8 +405,7 @@ public class EODService {
                                 .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, localDate))
                                 .filter((loanRequestModel) ->loanRequestModel.getLoanAccount() != null)
                                 .forEach(loanRequest -> {
-                                        log.info("Processing Loan disbursement for Loan Request ID ["
-                                                        + loanRequest.getRequestId() + "]");
+                                        log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
                                         try {
                                                 Collection<LoanTranchModel> loanDisbursements = loanTranchRepository
                                                                 .findAllByRequestId(loanRequest.getRequestId());

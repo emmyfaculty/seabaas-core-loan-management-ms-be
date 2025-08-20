@@ -6,19 +6,11 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - dev
-      - dev2
-      - gcm
-      - qa
-      - staging
-      - main
   push:
     branches:
       - dev
-      - dev2
-      - gcm
       - qa
-      - staging
-      - main
+  
   workflow_dispatch:
     inputs:
       DEPLOY_TARGET:
@@ -26,12 +18,8 @@ on:
         required: true
         type: choice
         options:
-        - gc
-        - pp
-        - prod
-        - simulation
+        - qa
 
-      
 jobs:
   code_quality:
     uses: sterling-retailcore-team/workflow-templates/.github/workflows/code_quality.yml@main

@@ -680,7 +680,7 @@ public class LoanDisbursementService {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
-        LocalDate    dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
+        LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
         loanMap.put("MaturityDate", Timestamp.valueOf(dueDate.atStartOfDay()).toString());
 
         Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);

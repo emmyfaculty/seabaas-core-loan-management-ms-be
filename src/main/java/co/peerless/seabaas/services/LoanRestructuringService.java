@@ -64,12 +64,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -241,6 +243,7 @@ public class LoanRestructuringService {
                                                                                boolean byASuperUser) {
 
         List<String> successfulJournalTransactionIds = new LinkedList<>();
+        LoanModel loan = null;
 
         try {
             UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
@@ -280,9 +283,28 @@ public class LoanRestructuringService {
 
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
-
+            log.info("Loan maturity date: {}", loanOutstandingBalanceDto.getLastDueDate());
             LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
                     auditMetaInfoDto);
+
+            Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
+                    .findByLoanId(loanResponse.getLoan().getLoanId());
+            LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
+
+            log.info("Loan maturity local date: {}", dueDate );
+
+            Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanResponse.getLoan().getLoanId());
+            if (loanOptional.isPresent()) {
+                loan = loanOptional.get();
+                loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+
+                log.info("Loan maturity local date time: {}", Timestamp.valueOf(dueDate.atStartOfDay()) );
+
+                loanRepository.save(loan);
+            }
+            assert loan != null;
+            loanResponse.setLoanMaturityDate(loan.getLoanMaturityDate());
+            loanResponse.setDisbursedDate(loan.getDisburseDate());
 
             if (loanResponse.getRequestId() == null) {
                 throw new LoanRestructuringException("Loan cannot be restructured at this time.",
@@ -350,6 +372,14 @@ public class LoanRestructuringService {
         }
     }
 
+    private LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {
+        Optional<LoanRepaymentScheduleModel> result = repaymentScheduleModelCollection.stream()
+                .filter(repaymentSchedule -> repaymentSchedule.getLoanId().equals(loanId))
+                .max(Comparator.comparing(LoanRepaymentScheduleModel::getDueDate));
+
+        return result.map(LoanRepaymentScheduleModel::getDueDate).orElse(null);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructureReview(UUID loanRequestId) {
 
@@ -399,6 +429,7 @@ public class LoanRestructuringService {
         loanRequestModel.setReviewedDate(getCurrentTimestamp());
         loanRequestModel.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewerBranch(branchCode);
+        loanRequestModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
         if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
             loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
@@ -407,6 +438,7 @@ public class LoanRestructuringService {
                     .setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+
             LoanRequestModel updatedLoanRequest = loanRequestRepository.save(loanRequestModel);
             return commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
         }
@@ -494,6 +526,7 @@ public class LoanRestructuringService {
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setBulletType(request.getBulletType());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
+        loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
         // Difference between total outstanding balance and the new principal value
         BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());

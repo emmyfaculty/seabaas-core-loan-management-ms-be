@@ -35,6 +35,7 @@ import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.dto.response.UniqueIdentifierResponseDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DocumentStatus;
@@ -71,6 +72,7 @@ import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.ProductModel;
 import co.peerless.seabaas.model.lms.SupportingDocument;
+import co.peerless.seabaas.model.lms.UniqueIdentifierModel;
 import co.peerless.seabaas.model.lms.WaiverRequestModel;
 import co.peerless.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import co.peerless.seabaas.repository.lms.ConsumedPortfolioRepo;
@@ -82,6 +84,7 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.ProductRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
+import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
@@ -104,10 +107,12 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cglib.core.Local;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -203,6 +208,7 @@ public class LoanService {
     private final LoanLiquidationRepository loanLiquidationRepository;
     private final ObjectMapper objectMapper;
     private final CamsService camsService;
+    private final UniqueIdentifierRepository uniqueIdentifierRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
     @Autowired
@@ -220,7 +226,7 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper, CamsService camsService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -250,6 +256,7 @@ public class LoanService {
         this.loanLiquidationRepository = loanLiquidationRepository;
         this.objectMapper = objectMapper;
         this.camsService = camsService;
+        this.uniqueIdentifierRepository = uniqueIdentifierRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
@@ -1585,6 +1592,8 @@ public class LoanService {
             } else {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
 
+                log.info("Updated disbursed date: {}", updatedLoanRequest.getDisburseDate());
+
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
@@ -1707,6 +1716,7 @@ public class LoanService {
             existingLoanRequest.setReviewedDate(getCurrentTimestamp());
             existingLoanRequest.setReviewerBranch(branchCode);
             existingLoanRequest.setReviewerComment(comment);
+//            existingLoanRequest.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
             if (!existingLoanRequest.isPlacement()) {
                 existingLoanRequest.setLoanAccount(loanAccountNumber);
@@ -1728,7 +1738,6 @@ public class LoanService {
 
         return existingLoanRequest;
     }
-
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> deleteLoan(UUID loanId) {
@@ -2415,7 +2424,7 @@ public class LoanService {
 
         return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
     }
-    
+
     private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
