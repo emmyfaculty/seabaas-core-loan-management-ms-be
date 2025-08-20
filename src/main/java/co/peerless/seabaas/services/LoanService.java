@@ -19,6 +19,7 @@ import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
@@ -270,6 +271,14 @@ public class LoanService {
         }
 
         if(request.getLoan().getIsSlab() != null) {
+            List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
+            LocalDate start = LocalDate.parse(businessData.getDate());
+            LocalDate end   = request.getLoan().getRepaymentStartDate();
+            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
+            CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
+            repaymentDateRange1.setDaysInTenor(days);
+            repaymentDateRange.addFirst(repaymentDateRange1);
+            request.getLoan().setRepaymentDateRange(repaymentDateRange);
             List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
             if (!errors.isEmpty()) {
                 throw new BadRequestException("Invalid customer repayment " + errors);

@@ -313,7 +313,7 @@ public class LoanRepaymentScheduleServiceV1 {
         boolean isActual360 = DayCountConvention.ACTUAL_30E.name().equals(interestComputeType);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
         LocalDate endDate = calculateLoanEndDate(startDate,
                 loanDetails.getTenorValue(),
@@ -533,7 +533,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal ratePerAnnum = loanDetails.getInterestRate()
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
         LocalDate endDate = calculateLoanEndDate(startDate,
                 loanDetails.getTenorValue(),
@@ -755,7 +755,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
         LocalDate endDate = calculateLoanEndDate(startDate,
@@ -1157,7 +1157,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
         LocalDate maturityDate = switch (loanDetails.getTenorPeriod()) {
@@ -1376,8 +1376,13 @@ public class LoanRepaymentScheduleServiceV1 {
         }
         this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
 
-        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
 
+
+
+        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
+            if(loanDetails.getRepaymentAcct()  != null && !loanDetails.getRepaymentAcct().isEmpty()) {
+
+            }
             LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
             loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
             loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
