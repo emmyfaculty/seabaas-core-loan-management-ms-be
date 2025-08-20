@@ -458,6 +458,9 @@ public class LoanDisbursementService {
                     if(loanRequest.getDisburseDate() == null) {
                         loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                     }
+                    if(loanRequest.getPreviousPrincipal() != null){
+                        loanModel.setPreviousPrincipal(loanRequest.getPreviousPrincipal());
+                    }
                 }
                 loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
                 loanModel.setIsLoanRecord(true);

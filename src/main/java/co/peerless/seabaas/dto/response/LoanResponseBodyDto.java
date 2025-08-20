@@ -2,6 +2,7 @@ package co.peerless.seabaas.dto.response;
 
 import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.SupportingDocumentDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
@@ -53,4 +54,6 @@ public class LoanResponseBodyDto {
     private DisbursementTrancheResponseDto disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
     private LoanContractResponseBodyWrapperDto loanContracts;
+    private Boolean isSlab;
+    private List<CustomRepaymentDateRange> repaymentDateRange;
 }

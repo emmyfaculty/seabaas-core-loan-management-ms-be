@@ -1,5 +1,6 @@
 package co.peerless.seabaas.model.lms;
 
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -59,12 +60,15 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -131,6 +135,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @NotNull
     @Column(name = "lm_principal")
     private BigDecimal principal;
+
+    @Column(name = "lm_previous_principal")
+    private BigDecimal previousPrincipal;
 
     @Column(name = "lm_disburse_amount")
     private BigDecimal disburseAmount;
@@ -513,15 +520,14 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_originating_branch")
     private String loanOriginatingBranch;
 
-/*
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL,mappedBy = "loanId")
-    private Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection;
+    @Column(name = "lm_is_slab")
+    private Boolean isSlab = false;
 
-    @JsonManagedReference
-    @OneToMany(fetch = FetchType.EAGER,cascade= CascadeType.ALL, mappedBy = "loanId")
-    private Collection<LoanAssetModel> loanAssetCollection;
-*/
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
+    private List<CustomRepaymentDateRange> repaymentDateRange;
+
+
 
     @Override
     public String getRepaymentFrequencyPeriod() {

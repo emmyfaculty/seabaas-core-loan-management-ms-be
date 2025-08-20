@@ -10,6 +10,7 @@ import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
@@ -312,22 +313,16 @@ public class LoanRepaymentScheduleServiceV1 {
         boolean isActual360 = DayCountConvention.ACTUAL_30E.name().equals(interestComputeType);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
         LocalDate endDate = calculateLoanEndDate(startDate,
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name());
-//        int originalTotalPeriods = calculateTotalRepaymentPeriods(
-//                loanDetails.getTenorValue(),
-//                loanDetails.getTenorPeriod().name(),
-//                loanDetails.getRepaymentFrequency(),
-//                startDate,
-//                endDate,
-//                loanDetails.getCustomTenorDuration(),
-//                daysInYear, interestComputeType, interval);
 
         int originalTotalPeriods;
-        if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
+        }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
                     loanDetails.getTenorPeriod(),
                     interval,
@@ -378,27 +373,36 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>(totalPeriods);
         List<Integer> effectiveDays = new ArrayList<>(totalPeriods);
         LocalDate cursor = startDate;
-        for (int i = 0; i < totalPeriods; i++) {
-            LocalDate next = calculateDueDate(
-                    endDate,
-                    cursor,
-                    loanDetails.getRepaymentFrequency().name(),
-                    1,
-                    interval,
-                    loanDetails,
-                    isActual360
-            );
-            int days = (int) ChronoUnit.DAYS.between(cursor, next);
-            if (isActual360) {
-                days = calculateDaysPerRepaymentPeriod(
-                        loanDetails.getRepaymentFrequency(),
-                        loanDetails.getCustomTenorDuration(),
-                        interval
-                );
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
+            for (CustomRepaymentDateRange period : predefinedPeriods) {
+                dueDates.add(period.getRepaymentDate());
+                effectiveDays.add(period.getDaysInTenor());
             }
-            dueDates.add(next);
-            effectiveDays.add(days);
-            cursor = next;
+        } else {
+            for (int i = 0; i < totalPeriods; i++) {
+                LocalDate next = calculateDueDate(
+                        endDate,
+                        cursor,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,
+                        interval,
+                        loanDetails,
+                        isActual360
+                );
+                int days = (int) ChronoUnit.DAYS.between(cursor, next);
+                if (isActual360) {
+                    days = calculateDaysPerRepaymentPeriod(
+                            loanDetails.getRepaymentFrequency(),
+                            loanDetails.getCustomTenorDuration(),
+                            interval
+                    );
+                }
+                dueDates.add(next);
+                effectiveDays.add(days);
+                cursor = next;
+            }
+
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -529,15 +533,16 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal ratePerAnnum = loanDetails.getInterestRate()
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
         LocalDate endDate = calculateLoanEndDate(startDate,
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name());
 
-
         int originalTotalPeriods;
-        if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
+        }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
                     loanDetails.getTenorPeriod(),
                     interval,
@@ -587,27 +592,35 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>(totalPeriods);
         List<Integer> effectiveDays = new ArrayList<>(totalPeriods);
         LocalDate cursor = startDate;
-        for (int i = 0; i < totalPeriods; i++) {
-            LocalDate next = calculateDueDate(
-                    endDate,
-                    cursor,
-                    loanDetails.getRepaymentFrequency().name(),
-                    1,
-                    interval,
-                    loanDetails,
-                    isActual360
-            );
-            int days = (int) ChronoUnit.DAYS.between(cursor, next);
-            if (isActual360) {
-                days = calculateDaysPerRepaymentPeriod(
-                        loanDetails.getRepaymentFrequency(),
-                        loanDetails.getCustomTenorDuration(),
-                        interval
-                );
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
+            for (CustomRepaymentDateRange period : predefinedPeriods) {
+                dueDates.add(period.getRepaymentDate());
+                effectiveDays.add(period.getDaysInTenor());
             }
-            dueDates.add(next);
-            effectiveDays.add(days);
-            cursor = next;
+        } else {
+            for (int i = 0; i < totalPeriods; i++) {
+                LocalDate next = calculateDueDate(
+                        endDate,
+                        cursor,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,
+                        interval,
+                        loanDetails,
+                        isActual360
+                );
+                int days = (int) ChronoUnit.DAYS.between(cursor, next);
+                if (isActual360) {
+                    days = calculateDaysPerRepaymentPeriod(
+                            loanDetails.getRepaymentFrequency(),
+                            loanDetails.getCustomTenorDuration(),
+                            interval
+                    );
+                }
+                dueDates.add(next);
+                effectiveDays.add(days);
+                cursor = next;
+            }
         }
 
         // Mark skips
@@ -620,6 +633,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 interval,
                 daysInYear
         );
+
         BigDecimal ratePerPeriod = ratePerAnnum
                 .divide(BigDecimal.valueOf(freqPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
@@ -741,7 +755,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
         LocalDate endDate = calculateLoanEndDate(startDate,
@@ -749,7 +763,9 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getTenorPeriod().name());
 
         int originalTotalPeriods = 0;
-        if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
+        }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
                     loanDetails.getTenorPeriod(),
                     interval,
@@ -798,41 +814,52 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>(totalPeriods);
         List<Integer> effectiveDays = new ArrayList<>(totalPeriods);
         LocalDate cursor =  startDate;
-        for (int i = 0; i < totalPeriods; i++) {
-            LocalDate next = calculateDueDate(
-                    endDate,
-                    cursor,
-                    loanDetails.getRepaymentFrequency().name(),
-                    1,
-                    interval,
-                    loanDetails,
-                    isActual360
-            );
-            int days = (int) ChronoUnit.DAYS.between(cursor, next);
-            if (isActual360) {
-                days = calculateDaysPerRepaymentPeriod(
-                        loanDetails.getRepaymentFrequency(),
-                        loanDetails.getCustomTenorDuration(),  // customUnit
-                        interval
-                );
+
+
+
+        if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            List<CustomRepaymentDateRange> predefinedPeriods = loanDetails.getRepaymentDateRange(); // assuming this method exists
+            for (CustomRepaymentDateRange period : predefinedPeriods) {
+                dueDates.add(period.getRepaymentDate());
+                effectiveDays.add(period.getDaysInTenor());
             }
-            dueDates.add(next);
-            effectiveDays.add(days);
-            cursor = next;
+        } else {
+            for (int i = 0; i < totalPeriods; i++) {
+                LocalDate next = calculateDueDate(
+                        endDate,
+                        cursor,
+                        loanDetails.getRepaymentFrequency().name(),
+                        1,
+                        interval,
+                        loanDetails,
+                        isActual360
+                );
+                int days = (int) ChronoUnit.DAYS.between(cursor, next);
+                if (isActual360) {
+                    days = calculateDaysPerRepaymentPeriod(
+                            loanDetails.getRepaymentFrequency(),
+                            loanDetails.getCustomTenorDuration(),  // customUnit
+                            interval
+                    );
+                }
+                dueDates.add(next);
+                effectiveDays.add(days);
+                cursor = next;
+            }
         }
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
         for (int i = 0; i < moratoriumPeriods; i++) skip.set(i, true);
 
-        int freqPerYear = calculateFrequencyPerYear(
-                loanDetails.getRepaymentFrequency(),
-                loanDetails.getCustomTenorDuration(),
-                interval,
-                daysInYear
-        );
-        BigDecimal ratePerPeriod = ratePerAnnum
-                .divide(BigDecimal.valueOf(freqPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+//        int freqPerYear = calculateFrequencyPerYear(
+//                loanDetails.getRepaymentFrequency(),
+//                loanDetails.getCustomTenorDuration(),
+//                interval,
+//                daysInYear
+//        );
+//        BigDecimal ratePerPeriod = ratePerAnnum
+//                .divide(BigDecimal.valueOf(freqPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
-        BigDecimal emi = BigDecimal.ZERO;
+        BigDecimal emi;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             int remainingTenor =  totalPeriods - moratoriumPeriods;
             emi = loanPrincipal
@@ -1130,7 +1157,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
-                ? loanDetails.getCustomTenor()
+                ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
         LocalDate maturityDate = switch (loanDetails.getTenorPeriod()) {
@@ -1201,17 +1228,12 @@ public class LoanRepaymentScheduleServiceV1 {
         BulletType bulletType = loanDetails.getBulletType();
         int lastIdx = dueDates.size() - 1;
 
-        LocalDate currentStartDate = startDate;
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
 
             // use remaining principal for each period's interest
             BigDecimal principalForInterest = outstandingPrincipal;
-//            BigDecimal periodInterest = principalForInterest
-//                    .multiply(ratePerAnnum)
-//                    .multiply(BigDecimal.valueOf(days))
-//                    .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
@@ -1279,7 +1301,6 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             schedule.add(dto);
-            currentStartDate = dueDate;
         }
 
         return schedule;
@@ -1355,8 +1376,13 @@ public class LoanRepaymentScheduleServiceV1 {
         }
         this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
 
-        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
 
+
+
+        for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
+            if(loanDetails.getRepaymentAcct()  != null && !loanDetails.getRepaymentAcct().isEmpty()) {
+
+            }
             LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
             loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
             loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());

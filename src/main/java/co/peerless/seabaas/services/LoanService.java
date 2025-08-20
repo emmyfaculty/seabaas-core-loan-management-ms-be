@@ -19,6 +19,7 @@ import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
@@ -86,6 +87,7 @@ import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
 import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
@@ -161,7 +163,6 @@ import static co.peerless.seabaas.util.CommonUtil.updateConsumedPortfolioLimit;
  * </p>
  **/
 @Service
-//@Slf4j
 public class LoanService {
     public static final String APPROVED = "Approved";
     public static final String ACTIVE = "ACTIVE";
@@ -276,6 +277,21 @@ public class LoanService {
             throw new BadRequestException("Error retrieving business date");
         }
 
+        if(request.getLoan().getIsSlab() != null) {
+            List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
+            LocalDate start = LocalDate.parse(businessData.getDate());
+            LocalDate end   = request.getLoan().getRepaymentStartDate();
+            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
+            CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
+            repaymentDateRange1.setDaysInTenor(days);
+            repaymentDateRange.add(0, repaymentDateRange1);
+            request.getLoan().setRepaymentDateRange(repaymentDateRange);
+            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+            if (!errors.isEmpty()) {
+                throw new BadRequestException("Invalid customer repayment " + errors);
+            }
+        }
+
         //retrieving the product to validate all the product related checks before creating the loan request
         try {
 
@@ -317,6 +333,8 @@ public class LoanService {
                 loanRequestModel.setProductName(product.getResponseData().getName());
                 loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
                 loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+
+                loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
 
                 loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                 loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
@@ -405,6 +423,7 @@ public class LoanService {
                 LoanRequestModel loanRequest;
 
                 try {
+                    setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                     loanRequest = loanRequestRepository.save(loanRequestModel);
 
                     if (request.getCharges() != null && !request.getCharges().isEmpty()) {
@@ -441,6 +460,16 @@ public class LoanService {
             throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
         }
     }
+
+    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
+        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
+        }
+    }
+
+
 
     private void validateObligorLimit(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
@@ -618,6 +647,7 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
+
 
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
 
@@ -1052,7 +1082,6 @@ public class LoanService {
             loanRequestModel.setReviewedDate(getCurrentTimestamp());
             loanRequestModel.setReviewer(reviewer);
             loanRequestModel.setReviewerBranch(branchCode);
-            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             loanRequestModel.setLastModifiedById(userProfile.getId());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
             loanRequestModel.setLastModifiedBy(reviewer);
@@ -1154,7 +1183,8 @@ public class LoanService {
             if (!isPrincipalChanged) {
                 loanRecordToBeModified.setPrincipal(originalLoanTermValues.getPrincipal());
             }
-
+            loanRecordToBeModified.setIsLoanRecord(true);
+            loanRecordToBeModified.setIsLoanRequest(false);
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
 
@@ -1851,6 +1881,8 @@ public class LoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
+                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
@@ -1866,6 +1898,11 @@ public class LoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
             draftLoan.setLoanAccount(null);
+
+            draftLoan.setTransactionSubSource(4);
+            draftLoan.setCustomerId(request.getLoan().getCustomerId());
+
+            log.info("Customer id: {}", request.getLoan().getCustomerId());
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
@@ -1968,6 +2005,11 @@ public class LoanService {
                 //create new resources
                 List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanResponse.getRequestId());
                 loanResponse.setCollaterals(collaterals);
+            }
+
+            if (request.getAdditionalFacilityDetails() != null) {
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
+                loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
             }
 
             commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Individual loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
@@ -2340,6 +2382,7 @@ public class LoanService {
         return modelMapper.map(loanDraftDto, LoanRequestModel.class);
     }
 
+
     /**
      * Gets an early date by specified period and periodType
      *
@@ -2562,10 +2605,11 @@ public class LoanService {
 
         // Difference between total outstanding principal and the new principal value
         BigDecimal difference = newPrincipal.subtract(systemCalcOutstandingPrincipal);
-        if (difference.compareTo(BigDecimal.ZERO) < 0) {
-            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
-                    HttpStatus.BAD_REQUEST);
-        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
+//        if (difference.compareTo(BigDecimal.ZERO) < 0) {
+//            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
+//                    HttpStatus.BAD_REQUEST);
+//        } else
+        if (difference.compareTo(BigDecimal.ZERO) == 0) {
             loanRequestModel.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
@@ -3025,21 +3069,28 @@ public class LoanService {
         return newRate.compareTo(maxRate) > 0;
     }
 
-    @Transactional(readOnly = true)
-    public ResponseBodyWrapperDto<UniqueIdentifierResponseDto> getAllUniqueIdentifiers() {
+    public ResponseBodyWrapperDto<Page<LoanModel>> fetchAllActiveLoans(LoanFetchType fetchType, Pageable pageable) {
+        mapper.registerModule(new JavaTimeModule());
+        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         try{
-            List<UniqueIdentifierModel> uniqueIdentifierModelList = uniqueIdentifierRepository.findAll();
+            Page<LoanModel> loanModelPage;
 
-            UniqueIdentifierResponseDto uniqueIdentifierResponseDto =  UniqueIdentifierResponseDto.builder()
-                    .uniqueIdentifiers(uniqueIdentifierModelList)
-                    .build();
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), uniqueIdentifierResponseDto);
-        } catch (Exception e) {
-            log.error("UniqueIdentifierService | getAllActiveUniqueIdentifiers | Exception: {}", e.getMessage());
-            throw new RuntimeException("Failed to retrieve unique identifiers: " + e.getMessage());
+            if (fetchType.equals(LoanFetchType.ACTIVE)) {
+                // Fetch Active loans
+                List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+                List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
+                loanModelPage = loanRepository.findAllByStatusInAndRequestStatusAndApplicationStageIn(
+                                loanStatuses, RequestStatusEnum.ACTIVE,
+                                loanActivityStates, pageable);
+            } else {
+                // Fetch all loans
+                loanModelPage = loanRepository.findAll(pageable);
+            }
+            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "view all active loans", loanMap.toString(),
+                    "", "", "", "", "", "", "", httpServletRequest);
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanModelPage);
+        }catch (Exception e){
+            throw new InternalErrorException("Error fetching active loan:", e);
         }
-
-
     }
 }

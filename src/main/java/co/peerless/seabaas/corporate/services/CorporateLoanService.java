@@ -18,6 +18,7 @@ import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
@@ -70,6 +71,7 @@ import co.peerless.seabaas.services.LoanDisbursementService;
 import co.peerless.seabaas.services.LoanOutstandingBalanceCalculator;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -98,6 +100,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -200,6 +203,22 @@ public class CorporateLoanService {
                 throw new BadRequestException("Error retrieving business date");
             }
 
+            if(request.getLoan().getIsSlab() != null) {
+                List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
+                LocalDate start = LocalDate.parse(businessData.getDate());
+                LocalDate end   = request.getLoan().getRepaymentStartDate();
+                Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
+                CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
+                repaymentDateRange1.setDaysInTenor(days);
+                repaymentDateRange1.setRepaymentDate(end);
+                repaymentDateRange.add(0, repaymentDateRange1);
+                request.getLoan().setRepaymentDateRange(repaymentDateRange);
+                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+                if (!errors.isEmpty()) {
+                    throw new BadRequestException("Invalid customer repayment " + errors);
+                }
+            }
+
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
                     throw new BadRequestException("Credit Line Id cannot be null. Credit line Id required for loan contract booking");
@@ -282,6 +301,9 @@ public class CorporateLoanService {
                     loanRequestModel.setBookingDate(bookingDate);
                     loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
+
+                    loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
+
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
                     loanRequestModel.setCreditLine(request.getLoan().getIsCreditLine());
@@ -329,7 +351,7 @@ public class CorporateLoanService {
                         loanRequestModel.setInterestValueScheduledDate(timestamp);
                     }
                     try {
-
+                        setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
                         formulateAndPersistTranches(request, loanRequest);
@@ -368,6 +390,15 @@ public class CorporateLoanService {
         } catch (Exception exception) {
             log.error("CorporateLoanService | createLoanRequest | error ", exception.getLocalizedMessage());
             throw new InternalErrorException("error: " + exception.getLocalizedMessage());
+        }
+    }
+
+
+    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
+        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
     }
 
@@ -1354,6 +1385,8 @@ public class CorporateLoanService {
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
 
+                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+
                 commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
 
                 draftLoan.setProductName(product.getResponseData().getName());
@@ -1369,6 +1402,11 @@ public class CorporateLoanService {
             draftLoan.setStaff(userProfile.getIs_staff());
             draftLoan.setSuperUser(userProfile.getIs_superuser());
             draftLoan.setLoanAccount(null);
+
+            draftLoan.setTransactionSubSource(4);
+            draftLoan.setCustomerId(request.getLoan().getCustomerId());
+
+            log.info("Customer id: {}", request.getLoan().getCustomerId());
 
             LoanRequestModel draft = loanRequestRepository.save(draftLoan);
             LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
@@ -1459,6 +1497,21 @@ public class CorporateLoanService {
             }
             LoanRequestModel draft = loanRequestRepository.save(existingLoan);
             loanResponse = commonUtil.getLoanResponseBodyDto(draft, false);
+
+            if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
+                //remove old resources
+                loanAssetRepository.findAllByRequestId(draft.getRequestId())
+                        .forEach(loanAsset -> loanAssetRepository.deleteById(loanAsset.getId()));
+
+                //create new resources
+                List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanResponse.getRequestId());
+                loanResponse.setCollaterals(collaterals);
+            }
+
+            if (request.getAdditionalFacilityDetails() != null) {
+                AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), draft.getRequestId());
+                loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
+            }
 
             commonUtil.logLoanActivities(draft.getRequestId(), "MODIFIED", "Corporate loan draft updated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 

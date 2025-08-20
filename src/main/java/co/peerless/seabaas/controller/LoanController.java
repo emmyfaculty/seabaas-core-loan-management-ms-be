@@ -23,6 +23,7 @@ import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.services.LoanService;
 import co.peerless.seabaas.services.RepaymentDetailsService;
 import co.peerless.seabaas.util.CommonUtil;
@@ -637,6 +638,21 @@ public class LoanController {
             return ResponseEntity.ok(corporateLoanService.getAllLoans(CommonUtil.pageable(page,size), isLoanRecord));
         }
         return ResponseEntity.ok(loanService.getAllLoans(CommonUtil.pageable(page, size), isLoanRecord));
+    }
+
+    @Operation(summary = "Get all active loan records", description = "Retrieve a paginated list of active  loan records with optional filtering")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = ResponseBodyWrapperDto.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @GetMapping(value = "/active-loans", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseBodyWrapperDto<Page<LoanModel>> fetchAllActiveLoans(
+            @RequestParam(value = "fetchType", defaultValue = "ALL") LoanFetchType fetchType,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "50") int size) {
+
+        return ResponseEntity.ok(loanService.fetchAllActiveLoans(fetchType, CommonUtil.pageable(page, size))).getBody();
     }
 
     @Operation(summary = "Get all pending loans", description = "Retrieve a paginated list of all pending loans")
