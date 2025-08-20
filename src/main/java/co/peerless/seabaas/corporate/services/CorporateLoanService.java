@@ -211,7 +211,7 @@ public class CorporateLoanService {
                 CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
                 repaymentDateRange1.setDaysInTenor(days);
                 repaymentDateRange1.setRepaymentDate(end);
-                repaymentDateRange.addFirst(repaymentDateRange1);
+                repaymentDateRange.add(0, repaymentDateRange1);
                 request.getLoan().setRepaymentDateRange(repaymentDateRange);
                 List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
                 if (!errors.isEmpty()) {
