@@ -2488,4 +2488,28 @@ public class CommonUtil {
             );
         }
     }
+
+    /**
+     * Calculates the principal amount after equity contribution deduction
+     */
+    private static void calculatePrincipalAfterEquityDeduction(LoanDto loan, LoanRequestModel loanRequestModel, BigDecimal equityPercentage) {
+        BigDecimal originalPrincipal = loan.getPrincipal();
+
+        // Store original principal before equity deduction
+        loanRequestModel.setPrincipalBeforeEquity(originalPrincipal);
+
+        // Calculate equity deduction amount: (original principal * equity percentage) / 100
+        BigDecimal equityDeduction = originalPrincipal
+                .multiply(equityPercentage)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+        // Calculate new principal: original principal - equity deduction
+        BigDecimal newPrincipal = originalPrincipal.subtract(equityDeduction);
+
+        log.info("Original Principal: {}, Equity Percentage: {}%, Equity Deduction: {}, New Principal: {}",
+                originalPrincipal, equityPercentage, equityDeduction, newPrincipal);
+
+        loanRequestModel.setPrincipal(newPrincipal);
+        loanRequestModel.setPreviousPrincipal(newPrincipal);
+    }
 }
