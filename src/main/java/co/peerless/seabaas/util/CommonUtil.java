@@ -193,6 +193,9 @@ public class CommonUtil {
     public static final int WEEKS_IN_MONTH = 4;
     public static final int DAY_VALUE = 1;
 
+    public static final String RANGE= "range";
+    public static final String FIXED= "fixed";
+
     public static final int DECIMAL_RESOLUTION = 10;
     public static final int maxPercent = 100;
     static LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
