@@ -2473,4 +2473,19 @@ public class CommonUtil {
             );
         }
     }
+
+    /**
+     * Validates equity contribution for fixed type
+     */
+    private static void validateFixedEquityContribution(BigDecimal equityContribution,
+                                                        ProductEligibilityCriteriaDto eligibilityCriteria) {
+        log.info("Contribution value: {}", eligibilityCriteria.getContributionValueFrom());
+        if (eligibilityCriteria.getContributionValueFrom() != null &&
+                equityContribution.compareTo(eligibilityCriteria.getContributionValueFrom()) != 0) {
+            log.info("Equity contribution must be exactly {} for this product",eligibilityCriteria.getContributionValueFrom() );
+            throw new BadRequestException(
+                    String.format("Equity contribution must be exactly %.2f for this product", eligibilityCriteria.getContributionValueFrom())
+            );
+        }
+    }
 }
