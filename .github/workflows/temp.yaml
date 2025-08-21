@@ -73,7 +73,7 @@ jobs:
     - name: Update Deployment
       run: |
           cd seabaas-core
-          DIR="dev/application/backend"
+          DIR="develop/application/backend"
           FILENAME="$DIR/${{ env.APP_NAME }}.yaml"
           VARIANT_FILENAME="$DIR/${{ env.APP_NAME }}-tasks.yaml"
 
