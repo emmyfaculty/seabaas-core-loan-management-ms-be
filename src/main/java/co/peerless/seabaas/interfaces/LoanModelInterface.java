@@ -57,6 +57,9 @@ public interface LoanModelInterface {
         BigDecimal getPreviousPrincipal();
         void setPreviousPrincipal(BigDecimal previousPrincipal);
 
+        BigDecimal getPrincipalBeforeEquity();
+        void setPrincipalBeforeEquity(BigDecimal principalBeforeEquity);
+
         BigDecimal getDisburseAmount();
         void setDisburseAmount(BigDecimal disburseAmount);
 
