@@ -1674,7 +1674,6 @@ public class LoanRepaymentScheduleServiceV1 {
         return Math.max(1, moratoriumInRepaymentPeriods);
     }
 
-
     public int calculateCustomRepaymentPeriods(
             LoanTenorPeriod tenorUnit,
             int customInterval,
@@ -1686,14 +1685,17 @@ public class LoanRepaymentScheduleServiceV1 {
         if (tenorUnit == LoanTenorPeriod.HOURS) {
             throw new BadRequestException("HOURS not supported for LocalDate. Use LocalDateTime instead.");
         }
-        LocalDate bookingLocal = bookingDate.toLocalDateTime().toLocalDate();
-        if ( bookingDate.toLocalDateTime() != null && bookingLocal.isAfter(repaymentStartDate)) {
+        LocalDate bookingLocalDate = bookingDate.toLocalDateTime().toLocalDate();
+        if (bookingDate.toLocalDateTime() != null && bookingLocalDate.isAfter(repaymentStartDate)) {
             throw new BadRequestException(
-                    "Booking date " + bookingLocal + " must be on or before start date " + repaymentStartDate
+                    "Booking date " + bookingLocalDate + " must be on or before start date " + repaymentStartDate
             );
         }
-        int periods = bookingLocal.isBefore(repaymentStartDate) ? 1 : 0;
-        LocalDate tempDate = bookingDate.toLocalDateTime().toLocalDate();
+        int periods = 0;
+        LocalDate tempDate = bookingLocalDate;
+        if (customUnit == LoanCustomTenorPeriod.DAYS && bookingLocalDate.isBefore(repaymentStartDate)) {
+            tempDate = repaymentStartDate;
+        }
         while (true) {
             LocalDate nextDate = switch (customUnit) {
                 case DAYS     -> tempDate.plusDays(customInterval);
@@ -1703,7 +1705,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 case YEARS    -> tempDate.plusYears(customInterval);
                 default      -> throw new IllegalArgumentException("Unsupported custom unit: " + customUnit);
             };
-            if (nextDate.isAfter(endDate)) {
+            if (!nextDate.isBefore(endDate)) {
                 break;
             }
             periods++;
@@ -1712,7 +1714,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
         return periods;
     }
-
 
 
 
