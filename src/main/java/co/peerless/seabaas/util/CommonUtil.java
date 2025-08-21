@@ -2454,4 +2454,23 @@ public class CommonUtil {
         loanRequestModel.setEquityContribution(loan.getEquityContribution());
         loanRequestModel.setEquityContributionRequired(true);
     }
+
+    /**
+     * Validates equity contribution for range type
+     */
+    private static void validateRangeEquityContribution(BigDecimal equityContribution,
+                                                        ProductEligibilityCriteriaDto eligibilityCriteria) {
+        BigDecimal minValue = eligibilityCriteria.getContributionValueFrom();
+        BigDecimal maxValue = eligibilityCriteria.getContributionValueTo();
+
+        log.info("Contribution value from : {} :: Contribution value to :{}", minValue, maxValue);
+        if (equityContribution.compareTo(minValue) < 0 ||
+                equityContribution.compareTo(maxValue) > 0) {
+            log.info("Equity contribution must be between {} and {} for this product", minValue, maxValue);
+            throw new BadRequestException(
+                    String.format("Equity contribution must be between %.2f and %.2f percent for this product",
+                            minValue, maxValue)
+            );
+        }
+    }
 }
