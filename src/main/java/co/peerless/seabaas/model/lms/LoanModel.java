@@ -139,6 +139,9 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_previous_principal")
     private BigDecimal previousPrincipal;
 
+    @Column(name = "lm_principal_before_equity")
+    private BigDecimal principalBeforeEquity;
+
     @Column(name = "lm_disburse_amount")
     private BigDecimal disburseAmount;
 

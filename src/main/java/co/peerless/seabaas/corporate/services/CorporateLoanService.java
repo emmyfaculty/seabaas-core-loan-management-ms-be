@@ -340,6 +340,9 @@ public class CorporateLoanService {
 
                     loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanRequestModel loanRequest;
+
+                    commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
+
                     if(request.getLoan().getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
                         loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate());
                     } else if(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
