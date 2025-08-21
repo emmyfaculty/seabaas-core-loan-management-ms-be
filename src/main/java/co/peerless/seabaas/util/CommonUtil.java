@@ -133,6 +133,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.text.DecimalFormat;
@@ -2416,5 +2417,38 @@ public class CommonUtil {
     public LoanDto toLoanDto(LoanDraftDto draftDto) {
         ModelMapper modelMapper = ModelMapperUtil.getModelMapper();
         return modelMapper.map(draftDto, LoanDto.class);
+    }
+
+    public void validateEquityContribution(ProductResponseDto product, LoanDto loan, LoanRequestModel loanRequestModel){
+        if (product == null || product.getResponseData() == null ||
+                product.getResponseData().getProductEligibilityCriteria() == null) {
+            return;
+        }
+        var eligibilityCriteria = product.getResponseData().getProductEligibilityCriteria();
+        if (!eligibilityCriteria.isRequireEquityContrib()) {
+            return;
+        }
+        if (loan.getEquityContribution() != null && loan.getEquityContribution().compareTo(BigInteger.ZERO) <= 0) {
+            log.info("Equity contribution percentage sent from request: {}", loan.getEquityContribution());
+            throw new BadRequestException("Equity contribution cannot be null or 0 for this product");
+        }
+
+        String equityContribType = eligibilityCriteria.getEquityContribType();
+        assert loan.getEquityContribution() != null;
+        BigDecimal equityContribution = new BigDecimal(loan.getEquityContribution());
+
+        if (RANGE.equalsIgnoreCase(equityContribType)) {
+            log.info("Range Equity Contribution Type.");
+            validateRangeEquityContribution(equityContribution, eligibilityCriteria);
+        } else if (FIXED.equalsIgnoreCase(equityContribType)) {
+            log.info("Fixed Equity Contribution Type.");
+            validateFixedEquityContribution(equityContribution, eligibilityCriteria);
+        } else {
+            log.warn("Unknown equity contribution type: {}", equityContribType);
+        }
+
+        calculatePrincipalAfterEquityDeduction(loan, loanRequestModel, equityContribution);
+        loanRequestModel.setEquityContribution(loan.getEquityContribution());
+        loanRequestModel.setEquityContributionRequired(true);
     }
 }
