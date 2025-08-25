@@ -3,6 +3,7 @@ package co.peerless.seabaas.util;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.exceptions.BadRequestException;
 
 import java.time.LocalDate;
@@ -26,6 +27,8 @@ public final class CustomDateRangeValidationUtil {
      */
     public static List<String> validate(LoanDto loanDto, Boolean isSlab, LocalDate businessDate) {
         List<String> errors = new ArrayList<>();
+
+
 
         if (Boolean.TRUE.equals(isSlab)) {
             if (loanDto == null) {
