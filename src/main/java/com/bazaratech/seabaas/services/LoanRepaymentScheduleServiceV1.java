@@ -20,7 +20,6 @@ import com.bazaratech.seabaas.enums.LoanRepaymentPattern;
 import com.bazaratech.seabaas.enums.LoanRepaymentStatus;
 import com.bazaratech.seabaas.enums.LoanTenorPeriod;
 import com.bazaratech.seabaas.enums.MoratoriumDuration;
-import com.bazaratech.seabaas.enums.MoratoriumTypeEnum;
 import com.bazaratech.seabaas.exceptions.BadRequestException;
 import com.bazaratech.seabaas.exceptions.NotFoundException;
 import com.bazaratech.seabaas.model.lms.LoanModel;
@@ -328,7 +327,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getCustomTenorDuration(),
                     loanDetails.getBookingDate(),
                     loanDetails.getRepaymentStartDate(),
-                    endDate
+                    endDate,
+                    interestComputeType
             );
         } else {
 
@@ -538,7 +538,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getCustomTenorDuration(),
                     loanDetails.getBookingDate(),
                     loanDetails.getRepaymentStartDate(),
-                    endDate
+                    endDate,
+                    interestComputeType
             );
         } else {
             originalTotalPeriods = calculateTotalRepaymentPeriods(
@@ -750,7 +751,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getCustomTenorDuration(),
                     loanDetails.getBookingDate(),
                     loanDetails.getRepaymentStartDate(),
-                    endDate
+                    endDate,
+                    interestComputeType
             );
         } else {
             originalTotalPeriods = calculateTotalRepaymentPeriods(
@@ -1642,45 +1644,125 @@ public class LoanRepaymentScheduleServiceV1 {
         return Math.max(1, moratoriumInRepaymentPeriods);
     }
 
-
     public int calculateCustomRepaymentPeriods(
             LoanTenorPeriod tenorUnit,
             int customInterval,
             LoanCustomTenorPeriod customUnit,
             Timestamp bookingDate,
             LocalDate repaymentStartDate,
-            LocalDate endDate
+            LocalDate endDate,
+            String basis // "ACTUAL_365" etc.
     ) {
         if (tenorUnit == LoanTenorPeriod.HOURS) {
             throw new BadRequestException("HOURS not supported for LocalDate. Use LocalDateTime instead.");
         }
-        LocalDate bookingLocal = bookingDate.toLocalDateTime().toLocalDate();
-        if ( bookingDate.toLocalDateTime() != null && bookingLocal.isAfter(repaymentStartDate)) {
-            throw new BadRequestException(
-                    "Booking date " + bookingLocal + " must be on or before start date " + repaymentStartDate
-            );
+        if (customInterval <= 0) {
+            throw new BadRequestException("customInterval must be greater than 0");
         }
+
+        final DayCountConvention convention;
+        try {
+            convention = DayCountConvention.valueOf(basis.toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Unsupported day count basis: " + basis);
+        }
+
+        LocalDate bookingLocal = bookingDate.toLocalDateTime().toLocalDate();
+        if (bookingLocal.isAfter(repaymentStartDate)) {
+            throw new BadRequestException("Booking date " + bookingLocal +
+                    " must be on or before start date " + repaymentStartDate);
+        }
+
+        LocalDate tempDate = repaymentStartDate;
         int periods = bookingLocal.isBefore(repaymentStartDate) ? 1 : 0;
-        LocalDate tempDate = bookingDate.toLocalDateTime().toLocalDate();
         while (true) {
-            LocalDate nextDate = switch (customUnit) {
-                case DAYS     -> tempDate.plusDays(customInterval);
-                case WEEKS    -> tempDate.plusWeeks(customInterval);
-                case MONTHS   -> tempDate.plusMonths(customInterval);
-                case QUARTERS -> tempDate.plusMonths((long) customInterval * 3);
-                case YEARS    -> tempDate.plusYears(customInterval);
-                default      -> throw new IllegalArgumentException("Unsupported custom unit: " + customUnit);
-            };
+            LocalDate nextDate = nextDateCalendar(tempDate, customUnit, customInterval);
+
             if (nextDate.isAfter(endDate)) {
+                if (endDate.isAfter(tempDate) && yearFraction(tempDate, endDate, convention) > 0.0) {
+                    periods++;
+                }
                 break;
             }
-            periods++;
+            if (nextDate.isAfter(tempDate) && yearFraction(tempDate, nextDate, convention) > 0.0) {
+                periods++;
+            }
             tempDate = nextDate;
         }
 
         return periods;
     }
 
+
+    private static LocalDate nextDateCalendar(LocalDate start, LoanCustomTenorPeriod unit, int interval) {
+        switch (unit) {
+            case DAYS:     return start.plusDays(interval);
+            case WEEKS:    return start.plusWeeks(interval);
+            case MONTHS:   return addMonths(start, interval);
+            case QUARTERS: return addMonths(start, interval * 3);
+            case YEARS:    return addYears(start, interval);
+            default: throw new IllegalArgumentException("Unsupported custom unit: " + unit);
+        }
+    }
+
+    private static LocalDate addMonths(LocalDate start, int months) {
+        boolean startIsEOM = isEndOfMonth(start);
+        LocalDate tentative = start.plusMonths(months);
+        if (startIsEOM) return endOfMonth(tentative);
+        int dom = start.getDayOfMonth();
+        int lastDom = endOfMonth(tentative).getDayOfMonth();
+        return tentative.withDayOfMonth(Math.min(dom, lastDom));
+    }
+
+    private static LocalDate addYears(LocalDate start, int years) {
+        return addMonths(start, years * 12);
+    }
+
+    private static boolean isEndOfMonth(LocalDate d) {
+        return d.getDayOfMonth() == d.lengthOfMonth();
+    }
+
+    private static LocalDate endOfMonth(LocalDate d) {
+        return d.withDayOfMonth(d.lengthOfMonth());
+    }
+
+    private static double yearFraction(LocalDate d1, LocalDate d2, DayCountConvention convention) {
+        if (!d2.isAfter(d1)) return 0.0;
+
+        switch (convention) {
+            case ACTUAL_ACTUAL: {
+                double sum = 0.0;
+                LocalDate start = d1;
+                while (start.isBefore(d2)) {
+                    LocalDate yEndEx = LocalDate.of(start.getYear(), 12, 31).plusDays(1);
+                    LocalDate segEnd = d2.isBefore(yEndEx) ? d2 : yEndEx;
+                    long days = ChronoUnit.DAYS.between(start, segEnd);
+                    int denom = start.isLeapYear() ? 366 : 365;
+                    sum += days / (double) denom;
+                    start = segEnd;
+                }
+                return sum;
+            }
+            case ACTUAL_365: {
+                long days = ChronoUnit.DAYS.between(d1, d2);
+                return days / 365.0;
+            }
+            case ACTUAL_360: {
+                long days = ChronoUnit.DAYS.between(d1, d2);
+                return days / 360.0;
+            }
+            case ACTUAL_30E: {
+                int y1 = d1.getYear(), m1 = d1.getMonthValue(), dd1 = d1.getDayOfMonth();
+                int y2 = d2.getYear(), m2 = d2.getMonthValue(), dd2 = d2.getDayOfMonth();
+                int D1 = (dd1 == 31) ? 30 : dd1;
+                int D2 = (dd2 == 31) ? 30 : dd2;
+                int days360 = (y2 - y1) * 360 + (m2 - m1) * 30 + (D2 - D1);
+                return days360 / 360.0;
+            }
+            default:
+                throw new IllegalArgumentException("Unsupported convention: " + convention);
+        }
+    }
 
 
 
