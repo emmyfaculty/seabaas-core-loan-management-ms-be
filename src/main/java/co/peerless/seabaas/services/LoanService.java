@@ -38,12 +38,14 @@ import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.dto.response.UniqueIdentifierResponseDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DocumentStatus;
 import co.peerless.seabaas.enums.InterestManagementType;
 import co.peerless.seabaas.enums.InterestRateTypeEnum;
 import co.peerless.seabaas.enums.LiquidationStatus;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanRequestType;
@@ -277,15 +279,26 @@ public class LoanService {
             throw new BadRequestException("Error retrieving business date");
         }
 
-        if(request.getLoan().getIsSlab() != null) {
+        if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
+            if(request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)
+            || request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.BULLET) ) {
+                throw new BadRequestException("Custom repayment not allowed for " + request.getLoan().getRepaymentFrequency());
+            }
+            if(request.getLoan().getRepaymentStartDate() == null) {
+                throw new BadRequestException("Repayment start date cannot be null");
+            }
             List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
-            LocalDate start = LocalDate.parse(businessData.getDate());
-            LocalDate end   = request.getLoan().getRepaymentStartDate();
-            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
+            LocalDate startDate = LocalDate.parse(businessData.getDate());
+            if(request.getLoan().getDisburseMethod() != null && request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+                startDate = LocalDate.from(request.getLoan().getDisburseDate().toLocalDateTime());
+            }
+            LocalDate endDate   = request.getLoan().getRepaymentStartDate();
+            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(startDate, endDate));
             CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
             repaymentDateRange1.setDaysInTenor(days);
             repaymentDateRange.add(0, repaymentDateRange1);
             request.getLoan().setRepaymentDateRange(repaymentDateRange);
+            repaymentDateRange1.setRepaymentDate(endDate);
             List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
             if (!errors.isEmpty()) {
                 throw new BadRequestException("Invalid customer repayment " + errors);
