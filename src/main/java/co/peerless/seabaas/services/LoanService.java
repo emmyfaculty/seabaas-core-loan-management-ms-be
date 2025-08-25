@@ -411,7 +411,7 @@ public class LoanService {
                     loanRequestModel.setEarnValue(earnValue);
                 }
                  */
-
+                commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
                 //validate disbursement details
                 validateDisbursementDetail(request.getLoan());
                 validateCurrency(request.getLoan(), product);

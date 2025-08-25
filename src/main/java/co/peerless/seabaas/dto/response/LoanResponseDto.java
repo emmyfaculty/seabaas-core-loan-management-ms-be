@@ -47,6 +47,7 @@ public class LoanResponseDto {
     private BigDecimal earnValue;
     private BigDecimal principal;
     private BigDecimal previousPrincipal;
+    private BigDecimal principalBeforeEquity;
     private BigDecimal interestRate;
     private Integer tenorValue;
     private LoanTenorPeriod tenorPeriod;
