@@ -3,11 +3,13 @@ package co.peerless.seabaas.util;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.exceptions.BadRequestException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.chrono.ChronoLocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -27,23 +29,30 @@ public final class CustomDateRangeValidationUtil {
      */
     public static List<String> validate(LoanDto loanDto, Boolean isSlab, LocalDate businessDate) {
         List<String> errors = new ArrayList<>();
-
-
-
         if (Boolean.TRUE.equals(isSlab)) {
-            if (loanDto == null) {
-                errors.add("LoanDto payload is required when isSlab is true.");
-                return errors;
-            }
-
             if (loanDto.getRepaymentDateRange() == null || loanDto.getRepaymentDateRange().isEmpty()) {
-                errors.add("customDateRanges is required when isSlab is true.");
+                errors.add("Repayment dates  is required");
             }
         }
+        if(loanDto.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)
+                || loanDto.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET) ) {
+            throw new BadRequestException("Custom repayment not allowed for " + loanDto.getRepaymentFrequency());
+        }
+        if(loanDto.getRepaymentStartDate() == null) {
+            throw new BadRequestException("Repayment start date cannot be null");
+        }
+        if (loanDto.getInterestValueEffectiveDate() != null
+                && loanDto.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
+                && (loanDto.getRepaymentStartDate().isBefore(loanDto.getDisburseDate().toLocalDateTime().toLocalDate())
+                || loanDto.getRepaymentStartDate().isEqual(loanDto.getDisburseDate().toLocalDateTime().toLocalDate()))) {
+            throw new BadRequestException("Loan Effective date cannot be greater than or equal to loan repayment start date");
+        }
 
-        // If isSlab is false/null and payload is null, no validation needed
-        if (loanDto == null) {
-            return errors;
+        if (loanDto.getDisburseMethod() != null
+                && loanDto.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)
+                && (loanDto.getRepaymentStartDate().isBefore(loanDto.getDisburseDate().toLocalDateTime().toLocalDate())
+                || loanDto.getRepaymentStartDate().isEqual(loanDto.getDisburseDate().toLocalDateTime().toLocalDate()))) {
+            throw new BadRequestException("Disbursement date cannot be greater than or equal to loan repayment start date");
         }
 
         List<CustomRepaymentDateRange> ranges = loanDto.getRepaymentDateRange();
@@ -51,7 +60,7 @@ public final class CustomDateRangeValidationUtil {
             return errors;
         }
 
-        errors.addAll(validateRanges(ranges, businessDate, loanDto.getTenorValue(), loanDto.getTenorPeriod().name()));
+//        errors.addAll(validateRanges(ranges, businessDate, loanDto.getTenorValue(), loanDto.getTenorPeriod().name()));
 
         return errors;
     }
