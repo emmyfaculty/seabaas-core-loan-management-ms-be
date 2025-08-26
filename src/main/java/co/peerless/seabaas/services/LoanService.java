@@ -131,6 +131,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -287,8 +288,14 @@ public class LoanService {
             if(request.getLoan().getRepaymentStartDate() == null) {
                 throw new BadRequestException("Repayment start date cannot be null");
             }
+            List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
+            sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+            request.getLoan().setRepaymentDateRange(sortedRanges);
             LocalDate startDate = LocalDate.parse(businessData.getDate());
-            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(),startDate);
+            LocalDate endDate = loanRepaymentScheduleService.calculateLoanEndDate(startDate,
+                    request.getLoan().getTenorValue(),
+                    request.getLoan().getTenorPeriod().name());
+            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(),startDate, endDate);
             if (!errors.isEmpty()) {
                 throw new BadRequestException("Invalid customer repayment " + errors);
             }

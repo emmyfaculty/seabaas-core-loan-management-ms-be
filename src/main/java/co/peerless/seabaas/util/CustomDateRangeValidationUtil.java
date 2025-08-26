@@ -13,6 +13,7 @@ import java.time.chrono.ChronoLocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.time.format.DateTimeFormatter;
 
 
 public final class CustomDateRangeValidationUtil {
@@ -27,7 +28,7 @@ public final class CustomDateRangeValidationUtil {
      * @param businessDate the loan start date (reference date for validation)
      * @return list of validation errors (empty if valid)
      */
-    public static List<String> validate(LoanDto loanDto, Boolean isSlab, LocalDate businessDate) {
+    public static List<String> validate(LoanDto loanDto, Boolean isSlab, LocalDate businessDate, LocalDate endDate) {
         List<String> errors = new ArrayList<>();
         if (Boolean.TRUE.equals(isSlab)) {
             if (loanDto.getRepaymentDateRange() == null || loanDto.getRepaymentDateRange().isEmpty()) {
@@ -55,10 +56,19 @@ public final class CustomDateRangeValidationUtil {
             throw new BadRequestException("Disbursement date cannot be greater than or equal to loan repayment start date");
         }
 
+
         List<CustomRepaymentDateRange> ranges = loanDto.getRepaymentDateRange();
         if (ranges == null || ranges.isEmpty()) {
             return errors;
         }
+        List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(loanDto.getRepaymentDateRange());
+        sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+
+        CustomRepaymentDateRange lastRange = sortedRanges.get(sortedRanges.size() - 1);
+        if( lastRange.getRepaymentDate().isAfter(endDate)) {
+            throw new BadRequestException("Last repayment date cannot be greater than loan tenor");
+        }
+
 
 //        errors.addAll(validateRanges(ranges, businessDate, loanDto.getTenorValue(), loanDto.getTenorPeriod().name()));
 
@@ -170,7 +180,7 @@ public final class CustomDateRangeValidationUtil {
      * Sorts ranges only if validation passes.
      */
     public static List<String> validateAndNormalize(LoanDto loanDto, Boolean isSlab, LocalDate businessDate) {
-        List<String> errors = validate(loanDto, isSlab, businessDate);
+        List<String> errors = validate(loanDto, isSlab, businessDate, null);
 
         if (errors.isEmpty()) {
             normalize(loanDto);
@@ -184,7 +194,7 @@ public final class CustomDateRangeValidationUtil {
      * Sorts ranges only if validation passes.
      */
     public static List<String> validateAndNormalize(LoanDto loanDto, Boolean isSlab, LocalDate businessDate, Integer tenorValue, String tenorUnit) {
-        List<String> errors = validate(loanDto, isSlab, businessDate);
+        List<String> errors = validate(loanDto, isSlab, businessDate, null);
 
         if (errors.isEmpty()) {
             normalize(loanDto);

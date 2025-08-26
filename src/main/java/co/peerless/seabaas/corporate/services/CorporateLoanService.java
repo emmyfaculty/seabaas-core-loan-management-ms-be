@@ -205,8 +205,16 @@ public class CorporateLoanService {
             }
 
             if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
+
+
+                List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
+                sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+                request.getLoan().setRepaymentDateRange(sortedRanges);
                 LocalDate startDate = LocalDate.parse(businessData.getDate());
-                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), startDate);
+                LocalDate endDate = loanRepaymentScheduleService.calculateLoanEndDate(startDate,
+                        request.getLoan().getTenorValue(),
+                        request.getLoan().getTenorPeriod().name());
+                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), startDate, endDate);
                 if (!errors.isEmpty()) {
                     throw new BadRequestException("Invalid customer repayment " + errors);
                 }
