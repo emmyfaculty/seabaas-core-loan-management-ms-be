@@ -54,6 +54,5 @@ public class LoanResponseBodyDto {
     private DisbursementTrancheResponseDto disbursementTranches;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
     private LoanContractResponseBodyWrapperDto loanContracts;
-    private Boolean isSlab;
-    private List<CustomRepaymentDateRange> repaymentDateRange;
+
 }
