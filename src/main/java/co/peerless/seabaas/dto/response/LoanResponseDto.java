@@ -128,5 +128,5 @@ public class LoanResponseDto {
     private String loanOriginatingBranch;
     private LocalDate repaymentStartDate;
     private List<CustomRepaymentDateRange> repaymentDateRange;
-
+    private Boolean isSlab;
 }
