@@ -321,6 +321,13 @@ public class LoanRepaymentScheduleServiceV1 {
 
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
+            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(startDate, loanDetails.getRepaymentStartDate()));
+            CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
+            repaymentDateRange1.setDaysInTenor(days);
+            repaymentDateRange1.setRepaymentDate(loanDetails.getRepaymentStartDate());
+            repaymentDateRange.add(0, repaymentDateRange1);
+            loanDetails.setRepaymentDateRange(repaymentDateRange);
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
         }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(
@@ -766,6 +773,13 @@ public class LoanRepaymentScheduleServiceV1 {
 
         int originalTotalPeriods = 0;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
+            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(startDate, loanDetails.getRepaymentStartDate()));
+            CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
+            repaymentDateRange1.setDaysInTenor(days);
+            repaymentDateRange1.setRepaymentDate(loanDetails.getRepaymentStartDate());
+            repaymentDateRange.add(0, repaymentDateRange1);
+            loanDetails.setRepaymentDateRange(repaymentDateRange);
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
         }else if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             originalTotalPeriods = calculateCustomRepaymentPeriods(

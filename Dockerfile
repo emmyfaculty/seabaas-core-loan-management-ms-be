@@ -2,8 +2,6 @@ FROM gradle:8.5-jdk17 AS build
 COPY --chown=gradle:gradle . /home/gradle/src
 WORKDIR /home/gradle/src
 
-RUN gradle clean build --no-daemon
-
 RUN gradle clean build --no-daemon --info
 
 FROM eclipse-temurin:17-jdk-jammy

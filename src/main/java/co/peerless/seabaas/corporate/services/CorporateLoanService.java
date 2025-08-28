@@ -205,26 +205,16 @@ public class CorporateLoanService {
             }
 
             if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
-                if(request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)
-                        || request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.BULLET) ) {
-                    throw new BadRequestException("Custom repayment not allowed for " + request.getLoan().getRepaymentFrequency());
-                }
-                if(request.getLoan().getRepaymentStartDate() == null) {
-                    throw new BadRequestException("Repayment start date cannot be null");
-                }
-                List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
+
+
+                List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
+                sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+                request.getLoan().setRepaymentDateRange(sortedRanges);
                 LocalDate startDate = LocalDate.parse(businessData.getDate());
-                if(request.getLoan().getDisburseMethod() != null && request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
-                    startDate = LocalDate.from(request.getLoan().getDisburseDate().toLocalDateTime());
-                }
-                LocalDate endDate   = request.getLoan().getRepaymentStartDate();
-                Integer days = Math.toIntExact(ChronoUnit.DAYS.between(startDate, endDate));
-                CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
-                repaymentDateRange1.setDaysInTenor(days);
-                repaymentDateRange.add(0, repaymentDateRange1);
-                request.getLoan().setRepaymentDateRange(repaymentDateRange);
-                repaymentDateRange1.setRepaymentDate(endDate);
-                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+                LocalDate endDate = loanRepaymentScheduleService.calculateLoanEndDate(startDate,
+                        request.getLoan().getTenorValue(),
+                        request.getLoan().getTenorPeriod().name());
+                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), startDate, endDate);
                 if (!errors.isEmpty()) {
                     throw new BadRequestException("Invalid customer repayment " + errors);
                 }
