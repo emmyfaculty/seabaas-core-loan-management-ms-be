@@ -64,7 +64,7 @@ client:
         date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
 
         cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
-        cams-get-business-date-uri: ${DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
+        cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
     client:
         config:
             default:
@@ -86,7 +86,7 @@ logging:
         name: LOGS/loanManagement.log
     level:
         com:
-            bazaratech:
+            peerless:
                 seabaas: INFO
                 client: INFO
         org:
@@ -151,7 +151,7 @@ spring:
 
                     # disable for now since it's asset debit balances are being returned as positive in simulation
                     account-api:
-                        decoder: com.bazaratech.seabaas.client.account.retriever.AccountRetrieverDecoder
+                        decoder: co.peerless.seabaas.client.account.retriever.AccountRetrieverDecoder
 
     redis:
         host: ${REDIS_CACHE_URL:localhost}
