@@ -1,0 +1,21 @@
+package co.peerless.seabaas.dto;
+
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Data
+@Setter
+@Getter
+@AllArgsConstructor
+public class LoanRepaymentDTOData {
+    private String loanAccount;
+    private UUID loanId;
+    private  BigDecimal interestRate;
+    private String currency;
+}

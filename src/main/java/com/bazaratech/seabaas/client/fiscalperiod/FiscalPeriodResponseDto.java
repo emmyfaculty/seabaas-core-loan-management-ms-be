@@ -22,3 +22,17 @@ public class FiscalPeriodResponseDto {
         private int total_days;
     }
 }
+
+//{
+//        "success": true,
+//        "data": {
+//        "start_date": "2025-08-28",
+//        "end_date": "2026-09-28",
+//        "fiscal_period_code": "FY-2025",
+//        "holiday_count": 0,
+//        "weekend_count": 114,
+//        "business_day_count": 283,
+//        "total_days": 397
+//        }
+//        }
+
