@@ -236,11 +236,11 @@ public class LoanDisbursementService {
                     approvedPrincipleAmount = loanRequest.getDisburseAmount();
                 }
 
-                if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
-                        && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()) {
-                    loanRequest.setEquityContributionRequired(true);
-                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
-                }
+//                if (loanRequest.getStatus() != null && loanRequest.getStatus().equals(LoanStatus.APPROVED) && productResponseDto != null && productResponseDto.getResponseData() != null && productResponseDto.getResponseData().getProductEligibilityCriteria() != null
+//                        && productResponseDto.getResponseData().getProductEligibilityCriteria().isRequireEquityContrib()) {
+//                    loanRequest.setEquityContributionRequired(true);
+//                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
+//                }
 
                 BigDecimal finalApprovedPrincipleAmount = approvedPrincipleAmount;
                 tranches.stream()
@@ -374,13 +374,13 @@ public class LoanDisbursementService {
                         }
 
                         //sb: logic to disburse loan that has equity contribution.
-                        if (isEquityContributionSufficientlyFunded
-                                && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
-                                loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
-                            log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
-                            journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
-                            successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
-                        }
+//                        if (isEquityContributionSufficientlyFunded
+//                                && loanRequest.isEquityContributionRequired() && (loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.ACCOUNT_INFORMATION_OF_ANY_OTHER_CUSTOMER) ||
+//                                loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT))) {
+//                            log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer | TRANSFER THE PRINCIPAL LOAN AMOUNT TO CUSTOMER'S OTHER ACCOUNT");
+//                            journalStatusResponse = transferEquityContributionAndPrincipalAmountToCustomerOtherAccount(loanRequest, chargeAndTaxCreditEntries, chargeAndTaxDebitEntries, equityContributionModels);
+//                            successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
+//                        }
 
                         if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
                             try {
@@ -460,6 +460,9 @@ public class LoanDisbursementService {
                     }
                     if(loanRequest.getPreviousPrincipal() != null){
                         loanModel.setPreviousPrincipal(loanRequest.getPreviousPrincipal());
+                    }
+                    if(loanRequest.getPrincipalBeforeEquity() != null){
+                        loanModel.setPrincipalBeforeEquity(loanRequest.getPrincipalBeforeEquity());
                     }
                 }
                 loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));

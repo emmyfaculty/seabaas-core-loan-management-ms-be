@@ -20,6 +20,7 @@ import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
+import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
@@ -30,6 +31,7 @@ import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.UpdateLoanRelationshipOfficerRequestDto;
 import co.peerless.seabaas.dto.request.WaiverRequest;
 import co.peerless.seabaas.dto.request.WriteOffLoanRequestDto;
+import co.peerless.seabaas.dto.response.CustomRepaymentSummaryResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
@@ -38,12 +40,14 @@ import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.dto.response.UniqueIdentifierResponseDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DocumentStatus;
 import co.peerless.seabaas.enums.InterestManagementType;
 import co.peerless.seabaas.enums.InterestRateTypeEnum;
 import co.peerless.seabaas.enums.LiquidationStatus;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanRequestType;
@@ -124,11 +128,14 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAmount;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -277,16 +284,22 @@ public class LoanService {
             throw new BadRequestException("Error retrieving business date");
         }
 
-        if(request.getLoan().getIsSlab() != null) {
-            List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
-            LocalDate start = LocalDate.parse(businessData.getDate());
-            LocalDate end   = request.getLoan().getRepaymentStartDate();
-            Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
-            CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
-            repaymentDateRange1.setDaysInTenor(days);
-            repaymentDateRange.add(0, repaymentDateRange1);
-            request.getLoan().setRepaymentDateRange(repaymentDateRange);
-            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+        if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
+            if(request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)
+            || request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.BULLET) ) {
+                throw new BadRequestException("Custom repayment not allowed for " + request.getLoan().getRepaymentFrequency());
+            }
+            if(request.getLoan().getRepaymentStartDate() == null) {
+                throw new BadRequestException("Repayment start date cannot be null");
+            }
+            List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
+            sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+            request.getLoan().setRepaymentDateRange(sortedRanges);
+            LocalDate startDate = LocalDate.parse(businessData.getDate());
+            LocalDate endDate = loanRepaymentScheduleService.calculateLoanEndDate(startDate,
+                    request.getLoan().getTenorValue(),
+                    request.getLoan().getTenorPeriod().name());
+            List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(),startDate, endDate);
             if (!errors.isEmpty()) {
                 throw new BadRequestException("Invalid customer repayment " + errors);
             }
@@ -411,7 +424,7 @@ public class LoanService {
                     loanRequestModel.setEarnValue(earnValue);
                 }
                  */
-
+                commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
                 //validate disbursement details
                 validateDisbursementDetail(request.getLoan());
                 validateCurrency(request.getLoan(), product);
@@ -3092,5 +3105,62 @@ public class LoanService {
         }catch (Exception e){
             throw new InternalErrorException("Error fetching active loan:", e);
         }
+    }
+
+    public ResponseBodyWrapperDto<CustomRepaymentSummaryResponse> customLoanDetails(CustomRepaymentSummaryRequest request) {
+        LocalDate actualEndDate   = getExtendedLoanTenor(request, request.getLoanEffectiveDate());
+        LocalDate repaymentEndDate = getExtendedLoanTenor(request, request.getRepaymentStartDate());
+        TemporalAmount oneInterval = buildInterval(request, 1);
+        LocalDate shortenAnniversary = minusSafe(repaymentEndDate, oneInterval);
+        CustomRepaymentSummaryResponse response = CustomRepaymentSummaryResponse.builder()
+                .loanEffectiveDate(request.getLoanEffectiveDate())
+                .loanEffectiveEndDate(actualEndDate)
+                .shortenLoanTenorValue(calculateDaysBetween(request.getLoanEffectiveDate(), shortenAnniversary))
+                .shortenLoanTenorPeriod(LoanTenorPeriod.DAYS)
+                .extendedLoanTenorValue(calculateDaysBetween(request.getLoanEffectiveDate(), repaymentEndDate))
+                .extendedLoanTenorPeriod(LoanTenorPeriod.DAYS)
+                .shortenPeriod(calculateDaysBetween(shortenAnniversary, actualEndDate))
+                .extendedPeriod(calculateDaysBetween(actualEndDate, repaymentEndDate))
+                .shortenAnniversaryDay(shortenAnniversary)
+                .extendedAnniversaryDay(repaymentEndDate)
+                .build();
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
+    }
+
+    public Integer calculateDaysBetween(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Dates must not be null");
+        }
+        long days = Math.abs(ChronoUnit.DAYS.between(startDate, endDate));
+        return Math.toIntExact(days);
+    }
+
+
+    private LocalDate getExtendedLoanTenor(CustomRepaymentSummaryRequest request, LocalDate startDate) {
+        return loanRepaymentScheduleService.calculateLoanEndDate(
+                startDate,
+                request.getLoanTenorValue(),
+                request.getLoanTenorPeriod().name()
+        );
+    }
+
+    private TemporalAmount buildInterval(CustomRepaymentSummaryRequest request, int multiplier) {
+        int step = Math.max(1, (request.getInterval() == null ? 1 : request.getInterval())) * Math.max(1, multiplier);
+        return switch (request.getRepaymentFrequency()) {
+            case DAYS -> Period.ofDays(step);
+            case WEEKS -> Period.ofWeeks(step);
+            case MONTHS -> Period.ofMonths(step);
+            case QUARTERS -> Period.ofMonths(3 * step);
+            case YEARS -> Period.ofYears(step);
+            default ->
+                    throw new IllegalArgumentException("Unsupported repayment frequency: " + request.getRepaymentFrequency());
+        };
+    }
+
+    private LocalDate minusSafe(LocalDate date, TemporalAmount amount) {
+        if (date == null) throw new IllegalArgumentException("Date must not be null");
+        if (amount == null) throw new IllegalArgumentException("Interval amount must not be null");
+        return date.minus(amount);
     }
 }

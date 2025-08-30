@@ -39,6 +39,7 @@ import co.peerless.seabaas.enums.InterestRateTypeEnum;
 import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
@@ -203,17 +204,17 @@ public class CorporateLoanService {
                 throw new BadRequestException("Error retrieving business date");
             }
 
-            if(request.getLoan().getIsSlab() != null) {
-                List<CustomRepaymentDateRange> repaymentDateRange = request.getLoan().getRepaymentDateRange();
-                LocalDate start = LocalDate.parse(businessData.getDate());
-                LocalDate end   = request.getLoan().getRepaymentStartDate();
-                Integer days = Math.toIntExact(ChronoUnit.DAYS.between(start, end));
-                CustomRepaymentDateRange repaymentDateRange1 = new CustomRepaymentDateRange();
-                repaymentDateRange1.setDaysInTenor(days);
-                repaymentDateRange1.setRepaymentDate(end);
-                repaymentDateRange.add(0, repaymentDateRange1);
-                request.getLoan().setRepaymentDateRange(repaymentDateRange);
-                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), LocalDate.parse(businessData.getDate()));
+            if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
+
+
+                List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
+                sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
+                request.getLoan().setRepaymentDateRange(sortedRanges);
+                LocalDate startDate = LocalDate.parse(businessData.getDate());
+                LocalDate endDate = loanRepaymentScheduleService.calculateLoanEndDate(startDate,
+                        request.getLoan().getTenorValue(),
+                        request.getLoan().getTenorPeriod().name());
+                List<String> errors = CustomDateRangeValidationUtil.validate(request.getLoan(), request.getLoan().getIsSlab(), startDate, endDate);
                 if (!errors.isEmpty()) {
                     throw new BadRequestException("Invalid customer repayment " + errors);
                 }
@@ -340,6 +341,9 @@ public class CorporateLoanService {
 
                     loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     LoanRequestModel loanRequest;
+
+                    commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
+
                     if(request.getLoan().getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
                         loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate());
                     } else if(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
