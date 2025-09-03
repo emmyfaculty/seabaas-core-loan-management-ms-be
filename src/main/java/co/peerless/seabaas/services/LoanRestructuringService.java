@@ -38,6 +38,7 @@ import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.LoanLiquidationException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
 import co.peerless.seabaas.exceptions.NotFoundException;
+import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import co.peerless.seabaas.model.lms.ChargeAndTaxModel;
 import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -229,8 +230,10 @@ public class LoanRestructuringService {
 
         LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED)).orElseThrow(
                 () -> new NotFoundException("Loan with ID " + loanId + " is neither disbursed nor expired and cannot be processed."));
-        RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
 
+        Optional<AdditionalFacilityDetailsModel> additionalFacilityDetailsModel =  additionalFacilityDetailsRepo.findByLoanIdOpt(loanId);
+        RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
+        additionalFacilityDetailsModel.ifPresent(facilityDetailsModel -> restructuringLoanResponseDto.getLoan().setAdditionalFacilityDetails(facilityDetailsModel));
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
                 , "", LocalDateTime.now(), "Retrieve loan for restructure", "", "", "", existingLoan.getLoanAccount(),
                 existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
