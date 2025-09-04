@@ -139,7 +139,6 @@ public class LoanDto {
     private Boolean isSlab;
     private List<CustomRepaymentDateRange> repaymentDateRange;
     private Boolean generateAccount = Boolean.TRUE;
-    private String loanAccount;
 
     @Setter
     @Getter
