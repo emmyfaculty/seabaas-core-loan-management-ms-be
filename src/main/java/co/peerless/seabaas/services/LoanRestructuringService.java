@@ -169,7 +169,7 @@ public class LoanRestructuringService {
             ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
             validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
-            if(!request.getGenerateAccount()) {
+            if(request.getGenerateAccount() != null &&  !request.getGenerateAccount()) {
                 LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
                 loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
             }else {
