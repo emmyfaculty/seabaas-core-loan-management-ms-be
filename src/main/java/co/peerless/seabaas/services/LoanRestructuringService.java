@@ -17,9 +17,11 @@ import co.peerless.seabaas.dto.OutstandingBalPaidPerScheduleDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.ImpactedLedgerDto;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
+import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanRestructureRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
+import co.peerless.seabaas.dto.request.WaiverRequest;
 import co.peerless.seabaas.dto.response.ChargeResponseDto;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
@@ -143,6 +145,7 @@ public class LoanRestructuringService {
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestLoanRestructuring(LoanRestructureRequestDto request) {
 
         try {
+
             UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
             String token = CommonUtil.getCurrentUserToken();
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -163,21 +166,21 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
                             HttpStatus.BAD_REQUEST));
 
-            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
-
-
-            validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
-
-            RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
-
-
             ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
-            if (isACorporateLoan(oldLoan.getLoanTypeName())) {
-                loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
-            } else {
-                loanCreationResp = loanService.createLoan(requestWrapper);
-            }
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
+            validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+            if(request.getGenerateAccount() != null &&  !request.getGenerateAccount()) {
+                LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
+                loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
+            }else {
 
+                RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
+                if (isACorporateLoan(oldLoan.getLoanTypeName())) {
+                    loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
+                } else {
+                    loanCreationResp = loanService.createLoan(requestWrapper);
+                }
+            }
             LoanRestructuring loanRestructuring = buildLoanRestructuringModel(request,
                     loanCreationResp.getData().getRequestId(), request.getLoanId(), userProfileDto,
                     loanOutstandingBalanceDto);
@@ -195,6 +198,41 @@ public class LoanRestructuringService {
             log.error("An unexpected error occurred while requesting loan restructuring: {}", e.getMessage(), e);
             throw new LoanRestructuringException("An unexpected error occurred while processing the loan restructuring request - " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
+    }
+
+
+    private LoanModificationRequest builLoanModificationRequest(LoanRestructureRequestDto request, LoanModel oldLoan){
+        LoanModificationRequest loanModificationRequest = new LoanModificationRequest();
+        LoanDto loanDto = modelMapper.map(oldLoan, LoanDto.class);
+        loanDto.setPrincipal(request.getNewPrincipal());
+        loanDto.setInterestRate(request.getInterestRate());
+        loanDto.setTenorValue(request.getTenorValue());
+        loanDto.setTenorPeriod(request.getTenorPeriod());
+        loanDto.setRepaymentFrequency(request.getRepaymentFrequency());
+        loanDto.setRepaymentPattern(request.getRepaymentPattern());
+        loanDto.setBulletType(request.getBulletType());
+        loanDto.setCustomTenor(request.getCustomTenor());
+        loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
+        if (request.getCustomStartDate() != null) {
+            loanDto.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+        } else {
+            loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
+        }
+        loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
+        loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
+        if (difference.compareTo(BigDecimal.ZERO) < 0) {
+            throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
+                    HttpStatus.BAD_REQUEST);
+        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
+            loanDto.setInitiateDisbursement(false);
+        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
+            loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
+        }
+        loanModificationRequest.setLoan(loanDto);
+        List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
+        loanModificationRequest.setCollateral(loanAssetModels);
+        return loanModificationRequest;
     }
 
     public ResponseBodyWrapperDto<List<LoanRestructureHistoryResponseDto>> fetchLoanRestructuringByLoanId(UUID loanId) {
@@ -528,6 +566,7 @@ public class LoanRestructuringService {
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setBulletType(request.getBulletType());
+        loanDto.setGenerateAccount(request.getGenerateAccount());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
@@ -634,7 +673,7 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
         loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
         loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
-
+        loanRestructuring.setGenerateAccount(request.getGenerateAccount());
         return loanRestructuring;
     }
 
