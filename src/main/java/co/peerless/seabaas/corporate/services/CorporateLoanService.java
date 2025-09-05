@@ -45,6 +45,7 @@ import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.RestructuringStatus;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
@@ -1258,7 +1259,7 @@ public class CorporateLoanService {
         existingLoanRequest.setApplicationStage(loanActivityState);
         Optional<LoanRestructuring> loanRestructuring = null;
         if (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-            loanRestructuring = loanRestructuringRepository.findByLoanId(existingLoanRequest.getLoanId());
+            loanRestructuring = loanRestructuringRepository.findByLoanIdAndStatus(existingLoanRequest.getLoanId(), RestructuringStatus.INITIATED);
         }
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             existingLoanRequest.setStatus(LoanStatus.APPROVED);

@@ -77,7 +77,6 @@ import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.ProductModel;
 import co.peerless.seabaas.model.lms.SupportingDocument;
-import co.peerless.seabaas.model.lms.UniqueIdentifierModel;
 import co.peerless.seabaas.model.lms.WaiverRequestModel;
 import co.peerless.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import co.peerless.seabaas.repository.lms.ConsumedPortfolioRepo;
@@ -1784,7 +1783,6 @@ public class LoanService {
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
-
                     loanDisbursementService.disburseLoanToCustomer(updatedLoanRequest, disbursements, loanMap, auditMetaInfoDto);
                 }
 
