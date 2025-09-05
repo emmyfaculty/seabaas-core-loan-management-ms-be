@@ -69,6 +69,7 @@ import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
+import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.OverdraftContractModel;
 import co.peerless.seabaas.model.lms.PerformanceConfigurationModel;
@@ -83,6 +84,7 @@ import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.repository.lms.PerfomanceConfigurationRepository;
@@ -223,6 +225,7 @@ public class CommonUtil {
     private final RetrieveAllUsersByUserIdsService retrieveAllUsersByUserIdsService;
     private final AccountsRepository accountsRepository;
     private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
+
 
     public static Double formatValueToDecimalPrecision(BigDecimal value, String decimalPattern) {
         DecimalFormat decimalFormat = new DecimalFormat(decimalPattern);
@@ -1096,7 +1099,7 @@ public class CommonUtil {
         return BigDecimal.valueOf(durationObj.toDays());
     }
 
-    public static String generateUniqueLoanAccountNumber(LoanRequestModel existingLoanRequest,
+    public static  String generateUniqueLoanAccountNumber(LoanRequestModel existingLoanRequest,
             LoanRequestRepository loanRepository) {
         while (true) {
             String loanAccountNumber = LoanAccountNumberGenerator

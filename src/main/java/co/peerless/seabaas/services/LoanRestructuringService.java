@@ -220,15 +220,7 @@ public class LoanRestructuringService {
         }
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-        BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
-        if (difference.compareTo(BigDecimal.ZERO) < 0) {
-            throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
-                    HttpStatus.BAD_REQUEST);
-        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
-            loanDto.setInitiateDisbursement(false);
-        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
-            loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
-        }
+        loanDto.setDisburseAmount(request.getNewPrincipal());
         loanModificationRequest.setLoan(loanDto);
         List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
         loanModificationRequest.setCollateral(loanAssetModels);
@@ -271,7 +263,7 @@ public class LoanRestructuringService {
 
         Optional<AdditionalFacilityDetailsModel> additionalFacilityDetailsModel =  additionalFacilityDetailsRepo.findByLoanIdOpt(loanId);
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
-        additionalFacilityDetailsModel.ifPresent(facilityDetailsModel -> restructuringLoanResponseDto.getLoan().setAdditionalFacilityDetails(facilityDetailsModel));
+        additionalFacilityDetailsModel.ifPresent(restructuringLoanResponseDto::setAdditionalFacilityDetails);
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, ""
                 , "", LocalDateTime.now(), "Retrieve loan for restructure", "", "", "", existingLoan.getLoanAccount(),
                 existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
@@ -471,6 +463,14 @@ public class LoanRestructuringService {
         loanRequestModel.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewerBranch(branchCode);
         loanRequestModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+
+        String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+
+        loanRequestModel.setLastModifiedBy(reviewerFullName);
+        loanRequestModel.setLastModifiedById(userProfile.getId());
+        loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+
 
         if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
             loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);

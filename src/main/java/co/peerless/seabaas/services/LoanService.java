@@ -73,6 +73,7 @@ import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
+import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.ProductModel;
 import co.peerless.seabaas.model.lms.SupportingDocument;
@@ -86,6 +87,7 @@ import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.ProductRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
 import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
@@ -217,6 +219,8 @@ public class LoanService {
     private final CamsService camsService;
     private final UniqueIdentifierRepository uniqueIdentifierRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final LoanRestructuringRepository loanRestructuringRepository;
+
 
     @Autowired
     private LoggerUtil log;
@@ -233,7 +237,7 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -265,6 +269,7 @@ public class LoanService {
         this.camsService = camsService;
         this.uniqueIdentifierRepository = uniqueIdentifierRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.loanRestructuringRepository = loanRestructuringRepository;
     }
 
     @SneakyThrows
@@ -666,8 +671,7 @@ public class LoanService {
             //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
 
-//            validateObligorLimit(request.getLoan(), token, false);
-            validateObligorLimitNew(request.getLoan(), token, false);
+//            validateObligorLimitNew(request.getLoan(), token, false);
 
 //            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
             boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
@@ -979,8 +983,7 @@ public class LoanService {
                 requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
                 requestReviewDto.setApproverComment("Approved by Super User");
                 requestReviewDto.setIsOverdraw(true);
-                ExecutorService executor = Executors.newFixedThreadPool(10);
-                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto), executor);
+                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto));
             }
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
@@ -1867,6 +1870,10 @@ public class LoanService {
         }
 
         String userFullname = String.format("%s %s", user.getFirstname(), user.getLastname());
+        Optional<LoanRestructuring> loanRestructuring = null;
+        if(existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
+            loanRestructuring =  loanRestructuringRepository.findByLoanId(existingLoanRequest.getLoanId());
+        }
 
         existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
         existingLoanRequest.setLastModifiedBy(userFullname);
@@ -1874,8 +1881,10 @@ public class LoanService {
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
 
-        if (loanActivityState.equals(LoanActivityState.APPROVED)) {
 
+
+            if ((!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && loanActivityState.equals(LoanActivityState.APPROVED))
+                    || (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && Objects.requireNonNull(loanRestructuring).isPresent() && loanRestructuring.get().getGenerateAccount() != null && loanRestructuring.get().getGenerateAccount())) {
             String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
 
             List<LoanAssetModel> assets = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
