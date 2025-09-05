@@ -665,7 +665,12 @@ public class LoanService {
             loanRequestModel.setBvn(loan.getBvn());
             loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(startDate.atStartOfDay()));
+
+
+
+
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
+
             LoanTermsDto loanTermRequest = new LoanTermsDto();
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
@@ -756,7 +761,7 @@ public class LoanService {
                     "", "", loan.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
                     loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
 
-            commonUtil.logLoanActivities(loanId, "MODIFICATION-REQUEST", "Individual loan modification request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+            commonUtil.logLoanActivities(loanId, "RESTRUCTURING-REQUEST", "Individual loan restructuring request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
             // Generate & persist in-app notification event and send email notifications to reviewers/approvers
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
                     false, createdLoanRequest.getRequestId());
@@ -781,9 +786,9 @@ public class LoanService {
                         "", "", loan == null ? "" : loan.getLoanAccount(), request.getLoan().getPrincipal().toString(),
                         loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(), loan == null ? "" : loan.getAcctNo(), httpServletRequest);
             } catch (Exception ex) {
-                log.info("LoanService | modifyLoan | Exception: {}", ex.getLocalizedMessage());
+                log.info("LoanService | requestRestructuringModification | Exception: {}", ex.getLocalizedMessage());
             }
-            log.info("LoanService | modifyLoan | Exception: ", e);
+            log.info("LoanService | requestRestructuringModification | Exception: ", e);
             throw e;
         }
 
