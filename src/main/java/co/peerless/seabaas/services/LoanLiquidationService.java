@@ -726,7 +726,7 @@ public class LoanLiquidationService {
 //    }
 
     private LoanModel getDisbursedLoan(UUID loanId) {
-        return loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
+        return loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED))
                 .orElseThrow(() -> new LoanLiquidationException(
                         "Loan is neither disbursed nor expired and cannot be liquidated.",
                         HttpStatus.BAD_REQUEST));

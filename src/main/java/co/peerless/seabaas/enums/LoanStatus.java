@@ -10,5 +10,6 @@ public enum LoanStatus {
     CLOSED_WRITTEN_OFF,
     CLOSED_RESCHEDULED,
     EXPIRED,
+    RESCHEDULED,
     CLOSED
 }

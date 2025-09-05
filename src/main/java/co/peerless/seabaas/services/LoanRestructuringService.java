@@ -162,7 +162,7 @@ public class LoanRestructuringService {
                         HttpStatus.BAD_REQUEST);
             }
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED))
                     .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
                             HttpStatus.BAD_REQUEST));
 
@@ -173,7 +173,6 @@ public class LoanRestructuringService {
                 LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
                 loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
             }else {
-
                 RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
                 if (isACorporateLoan(oldLoan.getLoanTypeName())) {
                     loanCreationResp = corporateLoanService.createLoanRequest(requestWrapper);
@@ -221,6 +220,8 @@ public class LoanRestructuringService {
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
         loanDto.setDisburseAmount(request.getNewPrincipal());
+        loanDto.setIsSlab(request.getIsSlab());
+        loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
         loanModificationRequest.setLoan(loanDto);
         List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
         loanModificationRequest.setCollateral(loanAssetModels);
@@ -258,7 +259,7 @@ public class LoanRestructuringService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED)).orElseThrow(
+        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED)).orElseThrow(
                 () -> new NotFoundException("Loan with ID " + loanId + " is neither disbursed nor expired and cannot be processed."));
 
         Optional<AdditionalFacilityDetailsModel> additionalFacilityDetailsModel =  additionalFacilityDetailsRepo.findByLoanIdOpt(loanId);
@@ -304,7 +305,7 @@ public class LoanRestructuringService {
                     .orElseThrow(
                             () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED))
                     .orElseThrow(() -> new LoanRestructuringException(
                             "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
@@ -362,10 +363,12 @@ public class LoanRestructuringService {
 
                 processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
                         request, auditMetaInfoDto, successfulJournalTransactionIds);
-
                 // close old newLoan
                 commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                 oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
+                if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
+                    oldLoan.setStatus(LoanStatus.RESCHEDULED);
+                }
                 oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 loanRepository.save(oldLoan);
 
@@ -569,6 +572,8 @@ public class LoanRestructuringService {
         loanDto.setGenerateAccount(request.getGenerateAccount());
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanDto.setIsSlab(request.getIsSlab());
+        loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
 
         // Difference between total outstanding balance and the new principal value
         BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
