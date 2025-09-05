@@ -644,11 +644,17 @@ public class LoanService {
                 throw new NotFoundException("Product with product id: " + request.getLoan().getProductId() + " not found");
             }
 
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving business date");
+            }
+
             mapper.registerModule(new JavaTimeModule());
 
             tokenMap.put("ACCESS_TOKEN", token);
             loan = getDisbursedLoan(loanId, "modified");
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
+            LocalDate startDate = LocalDate.parse(businessData.getDate());
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             loanRequestModel.setCustomerId(loan.getCustomerId());
@@ -657,10 +663,9 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
-
-
+            loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
+            loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(startDate.atStartOfDay()));
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
-
             LoanTermsDto loanTermRequest = new LoanTermsDto();
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
@@ -732,6 +737,8 @@ public class LoanService {
             //validate disbursement details
             validateDisbursementDetail(request.getLoan());
             validateCurrency(request.getLoan(), product);
+
+
 
             if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
                 loanRequestModel.setMoratoriumValue(1);
