@@ -1259,7 +1259,7 @@ public class CorporateLoanService {
         existingLoanRequest.setApplicationStage(loanActivityState);
         Optional<LoanRestructuring> loanRestructuring = null;
         if (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-            loanRestructuring = loanRestructuringRepository.findByLoanIdAndStatus(existingLoanRequest.getLoanId(), RestructuringStatus.INITIATED);
+            loanRestructuring = loanRestructuringRepository.findByLoanRequestId(existingLoanRequest.getRequestId());
         }
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             existingLoanRequest.setStatus(LoanStatus.APPROVED);

@@ -3267,7 +3267,7 @@ public class LoanService {
 
             if (fetchType.equals(LoanFetchType.ACTIVE)) {
                 // Fetch Active loans
-                List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
+                List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED, LoanStatus.RESCHEDULED);
                 List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
                 loanModelPage = loanRepository.findAllByStatusInAndRequestStatusAndApplicationStageIn(
                                 loanStatuses, RequestStatusEnum.ACTIVE,
