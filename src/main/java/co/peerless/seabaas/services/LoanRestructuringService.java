@@ -20,6 +20,7 @@ import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanRestructureRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
+import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.request.WaiverRequest;
 import co.peerless.seabaas.dto.response.ChargeResponseDto;
@@ -32,6 +33,7 @@ import co.peerless.seabaas.dto.response.RestructuringLoanResponseDto;
 import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.RestructuringStatus;
@@ -82,6 +84,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.CommonUtil.convertModelToDto;
@@ -172,6 +177,18 @@ public class LoanRestructuringService {
             if(request.getGenerateAccount() != null &&  !request.getGenerateAccount()) {
                 LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
                 loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
+
+                if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
+                    LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
+                    checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
+                    checkerRequestDto.setRequestId(userProfileDto.getId());
+                    checkerRequestDto.setApproverComment("Superuser approval");
+                    commonUtil.logLoanActivities(userProfileDto.getId(), "INITIATED",
+                            "Loan restructuring initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW",
+                            loanActivityRepository);
+
+                    CompletableFuture.supplyAsync(() ->  reviewLoanRestructuring(checkerRequestDto, true));
+                }
             }else {
                 RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
                 if (isACorporateLoan(oldLoan.getLoanTypeName())) {

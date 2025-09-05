@@ -766,15 +766,6 @@ public class LoanService {
             inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
                     false, createdLoanRequest.getRequestId());
             emailNotificationService.sendNewLoanRequestsEmailNotification(createdLoanRequest);
-            if (loanRequestModel.getSuperUser()) {
-                RequestReviewDto requestReviewDto = new RequestReviewDto();
-                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-                requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
-                requestReviewDto.setApproverComment("Approved by Super User");
-                requestReviewDto.setIsOverdraw(true);
-                ExecutorService executor = Executors.newFixedThreadPool(10);
-                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto), executor);
-            }
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
 
@@ -1788,6 +1779,8 @@ public class LoanService {
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
+                updatedLoanRequest.setCreatedById(userProfile.getId());
+                updatedLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
@@ -1831,7 +1824,9 @@ public class LoanService {
                                                   AuditMetaInfoDto auditMetaInfoDto) {
 
         Collection<LoanTranchModel> disbursements;
-
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        existingLoanRequest.setCreatedById(userProfile.getId());
+        existingLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
         if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
                 (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
             existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));

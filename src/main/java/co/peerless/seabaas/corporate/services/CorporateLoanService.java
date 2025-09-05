@@ -684,6 +684,7 @@ public class CorporateLoanService {
 
             loanTranchRequest.setReviewedBy(userProfile.getUsername());
             loanTranchRequest.setReviewedById(userProfile.getId());
+            loanTranchRequest.setReviewedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
             loanTranchRequest.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
             loanTranchRequest.setReviewerBranch(branchCode);
             loanTranchRequest.setStatus(request.getTranchStatus());
