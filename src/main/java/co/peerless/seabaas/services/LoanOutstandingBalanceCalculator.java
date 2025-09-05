@@ -144,7 +144,6 @@ public class LoanOutstandingBalanceCalculator {
                     balPaidPerScheduleDto.setInterestPaid(roundBigDecimalAmount(interestAccruedPerSchedule));
                     balPaidPerScheduleDto.setPrincipalPaid(roundBigDecimalAmount(principalOwedPerSchedule));
                     balPaidPerScheduleDto.setTotalAmountPaid(roundBigDecimalAmount(principalOwedPerSchedule.add(interestAccruedPerSchedule)));
-
                     balPaidPerScheduleList.add(balPaidPerScheduleDto);
 
 

@@ -366,16 +366,17 @@ public class LoanRestructuringService {
                 // close old newLoan
                 commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                 oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
+                oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
                     oldLoan.setStatus(LoanStatus.RESCHEDULED);
-                }
-                oldLoan.setApplicationStage(LoanActivityState.CLOSED);
-                loanRepository.save(oldLoan);
+                    oldLoan.setApplicationStage(LoanActivityState.INITIATED);
 
+                }
+                loanRepository.save(oldLoan);
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
                 loanRestructuring.setLoanId(loanResponse.getLoanId());
 
-                persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+                persistLoanRepaymentSchedule(loanOutstandingBalanceDto, loanRestructuring);
 
                 loanActivityState = "APPROVED LOAN RESTRUCTURING";
                 loanActivityComment = "Approved loan restructuring by ";
@@ -496,7 +497,7 @@ public class LoanRestructuringService {
         }
     }
 
-    private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+    private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanRestructuring loanRestructuring) {
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
@@ -505,6 +506,12 @@ public class LoanRestructuringService {
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
+                    if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
+                    model.setDeleted(true);
+                    model.setDeleteBy(loanRestructuring.getReviewedBy());
+                    model.setDeletedById(loanRestructuring.getReviewedById());
+                    model.setDeletedDate(LocalDateTime.now());
+                    }
                     break;
                 }
             }
