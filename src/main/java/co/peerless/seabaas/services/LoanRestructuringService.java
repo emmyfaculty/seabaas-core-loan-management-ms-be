@@ -601,10 +601,11 @@ public class LoanRestructuringService {
 
         // Difference between total outstanding balance and the new principal value
         BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
-        if (difference.compareTo(BigDecimal.ZERO) < 0) {
-            throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
-                    HttpStatus.BAD_REQUEST);
-        } else if (difference.compareTo(BigDecimal.ZERO) == 0) {
+//        if (difference.compareTo(BigDecimal.ZERO) < 0) {
+//            throw new LoanRestructuringException("new principal cannot be less than total outstanding balance",
+//                    HttpStatus.BAD_REQUEST);when
+//        } else
+        if (difference.compareTo(BigDecimal.ZERO) <= 0) {
             loanDto.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
