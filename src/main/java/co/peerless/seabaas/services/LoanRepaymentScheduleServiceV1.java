@@ -399,7 +399,12 @@ public class LoanRepaymentScheduleServiceV1 {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360) {
+                if (isActual360 && (
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
+                )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),
@@ -449,7 +454,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
             int days = effectiveDays.get(i);
-            if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+            if(loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                 days = isActual360 ? DAYS_IN_MONTH :  effectiveDays.get(i);
             }
             dto.setPeriodsInDay(days);
@@ -619,7 +624,12 @@ public class LoanRepaymentScheduleServiceV1 {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360) {
+                if (isActual360 && (
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
+                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
+                )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),
@@ -687,7 +697,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
             dto.setScheduleStartDate(scheduleStartDate);
             int days = effectiveDays.get(i);
-            if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+            if(loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                 days = isActual360 ? DAYS_IN_MONTH :  effectiveDays.get(i);
             }
             dto.setPeriodsInDay(days);
@@ -852,7 +862,12 @@ public class LoanRepaymentScheduleServiceV1 {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360) {
+                if (isActual360 && (
+                        !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
+                        )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),  // customUnit
@@ -913,7 +928,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
             int days = effectiveDays.get(i);
-            if(loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+            if(loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                 days = isActual360 ? DAYS_IN_MONTH :  effectiveDays.get(i);
             }
             dto.setPeriodsInDay(days);
