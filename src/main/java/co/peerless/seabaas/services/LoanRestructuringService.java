@@ -33,6 +33,7 @@ import co.peerless.seabaas.dto.response.RestructuringLoanResponseDto;
 import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -167,7 +168,7 @@ public class LoanRestructuringService {
                         HttpStatus.BAD_REQUEST);
             }
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED))
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
                     .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
                             HttpStatus.BAD_REQUEST));
 
@@ -276,7 +277,7 @@ public class LoanRestructuringService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED)).orElseThrow(
+        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED)).orElseThrow(
                 () -> new NotFoundException("Loan with ID " + loanId + " is neither disbursed nor expired and cannot be processed."));
 
         Optional<AdditionalFacilityDetailsModel> additionalFacilityDetailsModel =  additionalFacilityDetailsRepo.findByLoanIdOpt(loanId);
@@ -306,12 +307,12 @@ public class LoanRestructuringService {
 
             if (byASuperUser) {
                 loanRestructuring = loanRestructuringRepository
-                        .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.INITIATED)
+                        .findByLoanId(request.getRequestId())
                         .orElseThrow(() -> new NotFoundException(String.format(
                                 "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
             } else {
                 loanRestructuring = loanRestructuringRepository
-                        .findByLoanRequestIdAndStatus(request.getRequestId(), RestructuringStatus.PENDING)
+                        .findByLoanRequestId(request.getRequestId())
                         .orElseThrow(() -> new NotFoundException(String.format(
                                 "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
             }
@@ -322,7 +323,7 @@ public class LoanRestructuringService {
                     .orElseThrow(
                             () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED, LoanStatus.RESCHEDULED))
+            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
                     .orElseThrow(() -> new LoanRestructuringException(
                             "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
 
@@ -340,7 +341,19 @@ public class LoanRestructuringService {
 
             Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
                     .findByLoanId(loanResponse.getLoan().getLoanId());
-            LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
+
+            //                    if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
+//                    model.setDeleted(true);
+//                    model.setDeleteBy(loanRestructuring.getReviewedBy());
+//                    model.setDeletedById(loanRestructuring.getReviewedById());
+//                    model.setDeletedDate(LocalDateTime.now());
+//                    }
+//                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+//                        model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
+//                    }
+//            LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
+
+            LocalDate dueDate  = loanOutstandingBalanceDto.getLastDueDate();
 
             log.info("Loan maturity local date: {}", dueDate );
 
@@ -385,9 +398,7 @@ public class LoanRestructuringService {
                 oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
                 oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-                    oldLoan.setStatus(LoanStatus.RESCHEDULED);
                     oldLoan.setApplicationStage(LoanActivityState.INITIATED);
-
                 }
                 loanRepository.save(oldLoan);
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
@@ -514,7 +525,21 @@ public class LoanRestructuringService {
         }
     }
 
-    private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanRestructuring loanRestructuring) {
+    private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanRestructuring loanRestructuring ) {
+        Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
+                .findByLoanId(loanRestructuring.getLoanId());
+
+        if (loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
+            for (LoanRepaymentScheduleModel schedule : repaymentScheduleModelCollection) {
+                schedule.setDeleted(true);
+                schedule.setDeleteBy(loanRestructuring.getReviewedBy());
+                schedule.setDeletedById(loanRestructuring.getReviewedById());
+                schedule.setDeletedDate(LocalDateTime.now());
+                schedule.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
+            }
+        }
+        loanRepaymentScheduleRepository.saveAll(repaymentScheduleModelCollection);
+
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
@@ -523,12 +548,6 @@ public class LoanRestructuringService {
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
-                    if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-                    model.setDeleted(true);
-                    model.setDeleteBy(loanRestructuring.getReviewedBy());
-                    model.setDeletedById(loanRestructuring.getReviewedById());
-                    model.setDeletedDate(LocalDateTime.now());
-                    }
                     break;
                 }
             }

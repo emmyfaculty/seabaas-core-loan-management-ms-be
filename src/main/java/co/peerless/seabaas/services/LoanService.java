@@ -664,12 +664,7 @@ public class LoanService {
             loanRequestModel.setBvn(loan.getBvn());
             loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(startDate.atStartOfDay()));
-
-
-
-
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
-
             LoanTermsDto loanTermRequest = new LoanTermsDto();
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
@@ -3267,7 +3262,7 @@ public class LoanService {
 
             if (fetchType.equals(LoanFetchType.ACTIVE)) {
                 // Fetch Active loans
-                List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED, LoanStatus.RESCHEDULED);
+                List<LoanStatus> loanStatuses = List.of(LoanStatus.DISBURSED);
                 List<LoanActivityState> loanActivityStates = List.of(LoanActivityState.APPROVED, LoanActivityState.NON_PERFORMING, LoanActivityState.PERFORMING);
                 loanModelPage = loanRepository.findAllByStatusInAndRequestStatusAndApplicationStageIn(
                                 loanStatuses, RequestStatusEnum.ACTIVE,
