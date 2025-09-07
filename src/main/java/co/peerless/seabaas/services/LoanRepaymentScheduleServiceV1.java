@@ -1408,10 +1408,6 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentSchedule.get(0).setAccuredInterest(BigDecimal.ZERO);
         }
         this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
-
-
-
-
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
             if(loanDetails.getRepaymentAcct()  != null && !loanDetails.getRepaymentAcct().isEmpty()) {
 
