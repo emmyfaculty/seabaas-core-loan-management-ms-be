@@ -864,6 +864,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
                 if (isActual360 && (
                         !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
+                                !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY) ||
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
@@ -1621,11 +1622,13 @@ public class LoanRepaymentScheduleServiceV1 {
         return date.withDayOfMonth(adjustedDay);
     }
 
-    private LocalDate calculateDueDate(LocalDate loanEndDate, LocalDate startDate,  String frequency, int installment, int interval, LoanModel loanModel, boolean is30E) {
+    private LocalDate calculateDueDate(LocalDate loanEndDate, LocalDate startDate, String frequency, int installment, int interval, LoanModel loanModel, boolean is30E) {
         if ("CUSTOM".equals(frequency)) {
-            return calculateCustomDueDate(loanModel.getRepaymentStartDate(), startDate, loanEndDate, interval * installment, loanModel.getCustomTenorDuration());
+            LocalDate customDate = calculateCustomDueDate(loanModel.getRepaymentStartDate(), startDate, loanEndDate, interval * installment, loanModel.getCustomTenorDuration());
+            return customDate.isAfter(loanEndDate) ? loanEndDate : customDate;
         }
-        return switch (frequency.toUpperCase()) {
+
+        LocalDate computedDate = switch (frequency.toUpperCase()) {
             case "DAILY" -> startDate.plusDays(installment);
             case "WEEKLY" -> startDate.plusWeeks(installment);
             case "MONTHLY" -> startDate.plusMonths(installment);
@@ -1634,6 +1637,7 @@ public class LoanRepaymentScheduleServiceV1 {
             case "ANNUALLY" -> startDate.plusYears(installment);
             default -> throw new BadRequestException("Invalid repayment frequency: " + frequency);
         };
+        return computedDate.isAfter(loanEndDate) ? loanEndDate : computedDate;
     }
 
     private LocalDate calculateCustomDueDate(LocalDate repaymentStartDate ,  LocalDate bookingDate, LocalDate  loanendDate, int interval, LoanCustomTenorPeriod period) {
