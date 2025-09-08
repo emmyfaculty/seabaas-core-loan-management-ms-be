@@ -411,6 +411,10 @@ public class LoanRepaymentScheduleServiceV1 {
                             interval
                     );
                 }
+                if (days == 0) {
+                    totalPeriods  = totalPeriods - 1;
+                    continue;
+                }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
@@ -635,6 +639,10 @@ public class LoanRepaymentScheduleServiceV1 {
                             loanDetails.getCustomTenorDuration(),
                             interval
                     );
+                }
+                if (days == 0) {
+                    totalPeriods  = totalPeriods - 1;
+                    continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
@@ -875,11 +883,16 @@ public class LoanRepaymentScheduleServiceV1 {
                             interval
                     );
                 }
+                if (days == 0) {
+                    totalPeriods  = totalPeriods - 1;
+                    continue;
+                }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
         }
+
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
         for (int i = 0; i < moratoriumPeriods; i++) skip.set(i, true);
 
@@ -1408,6 +1421,10 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentSchedule.get(0).setAccuredInterest(BigDecimal.ZERO);
         }
         this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
+
+
+
+
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
             if(loanDetails.getRepaymentAcct()  != null && !loanDetails.getRepaymentAcct().isEmpty()) {
 
@@ -1636,6 +1653,21 @@ public class LoanRepaymentScheduleServiceV1 {
         return computedDate.isAfter(loanEndDate) ? loanEndDate : computedDate;
     }
 
+//    private LocalDate calculateDueDate(LocalDate loanEndDate, LocalDate startDate,  String frequency, int installment, int interval, LoanModel loanModel, boolean is30E) {
+//        if ("CUSTOM".equals(frequency)) {
+//            return calculateCustomDueDate(loanModel.getRepaymentStartDate(), startDate, loanEndDate, interval * installment, loanModel.getCustomTenorDuration());
+//        }
+//        return switch (frequency.toUpperCase()) {
+//            case "DAILY" -> startDate.plusDays(installment);
+//            case "WEEKLY" -> startDate.plusWeeks(installment);
+//            case "MONTHLY" -> startDate.plusMonths(installment);
+//            case "QUARTERLY" -> startDate.plusMonths(installment * 3L);
+//            case "BI_ANNUALLY" -> startDate.plusMonths(installment * 6L);
+//            case "ANNUALLY" -> startDate.plusYears(installment);
+//            default -> throw new BadRequestException("Invalid repayment frequency: " + frequency);
+//        };
+//    }
+
     private LocalDate calculateCustomDueDate(LocalDate repaymentStartDate ,  LocalDate bookingDate, LocalDate  loanendDate, int interval, LoanCustomTenorPeriod period) {
         if (repaymentStartDate == null || bookingDate == null || loanendDate == null || period == null) {
             throw new IllegalArgumentException("Parameters cannot be null");
@@ -1751,7 +1783,6 @@ public class LoanRepaymentScheduleServiceV1 {
             }
             tempDate = nextDate;
         }
-
         return periods;
     }
 
@@ -1854,6 +1885,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         return calculatePeriodsUsingDays(loanModel, startDate, endDate, daysInYear, interestComputeType);
     }
+
 
 
     private boolean isActualActual(String interestComputeType) {
