@@ -65,6 +65,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.BeanUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -352,7 +353,7 @@ public class LoanRestructuringService {
 
                 log.info("Loan maturity local date time: {}", Timestamp.valueOf(dueDate.atStartOfDay()) );
 
-                loanRepository.save(loan);
+                loan = loanRepository.save(loan);
             }
             assert loan != null;
             loanResponse.setLoanMaturityDate(loan.getLoanMaturityDate());
@@ -376,22 +377,23 @@ public class LoanRestructuringService {
 
             if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
-                //Deduct restructuring fee from customer
-                processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
-
-                processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
-                        request, auditMetaInfoDto, successfulJournalTransactionIds);
-                // close old newLoan
-                commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
-                oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
-                oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-                    oldLoan.setApplicationStage(LoanActivityState.INITIATED);
-                    oldLoan.setStatus(LoanStatus.DISBURSED);
+                    LoanModel loanModel = new LoanModel();
+                    BeanUtils.copyProperties(loan, loanModel);
+                    loan.setApplicationStage(LoanActivityState.INITIATED);
+                    loan.setStatus(LoanStatus.DISBURSED);
+                }else {
+                    processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
+
+                    processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
+                            request, auditMetaInfoDto, successfulJournalTransactionIds);
+                    commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
+                    oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
+                    oldLoan.setApplicationStage(LoanActivityState.CLOSED);
+                    loanRepository.save(oldLoan);
+                    loanRestructuring.setStatus(RestructuringStatus.APPROVED);
+                    loanRestructuring.setLoanId(loanResponse.getLoanId());
                 }
-                loanRepository.save(oldLoan);
-                loanRestructuring.setStatus(RestructuringStatus.APPROVED);
-                loanRestructuring.setLoanId(loanResponse.getLoanId());
 
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto, loanRestructuring);
 

@@ -1206,7 +1206,6 @@ public class CorporateLoanService {
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 updatedLoanRequest.setTranches(tranches);
                 loanRequestRepository.save(updatedLoanRequest);
-                createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
