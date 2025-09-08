@@ -387,6 +387,7 @@ public class LoanRestructuringService {
                 oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
                     oldLoan.setApplicationStage(LoanActivityState.INITIATED);
+                    oldLoan.setStatus(LoanStatus.DISBURSED);
                 }
                 loanRepository.save(oldLoan);
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
