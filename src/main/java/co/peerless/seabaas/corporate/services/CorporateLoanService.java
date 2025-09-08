@@ -1957,6 +1957,7 @@ public class CorporateLoanService {
         loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setApplicationStage(LoanActivityState.PERFORMING);
         loanModel.setIsLoanRecord(true);
+        loanModel.setPrincipal(loanModel.getPrincipal());
         LoanModel createdLoan = loanRepository.save(loanModel);
         generateRepaymentSchedule(createdLoan.getLoanId());
 
