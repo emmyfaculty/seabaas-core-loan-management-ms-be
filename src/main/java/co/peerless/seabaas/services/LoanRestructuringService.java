@@ -378,23 +378,27 @@ public class LoanRestructuringService {
             if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
+                    Optional<LoanRequestModel> loanRequestModels = loanRequestRepository.findById(request.getRequestId());
                     LoanModel loanModel = new LoanModel();
-                    BeanUtils.copyProperties(loan, loanModel);
-                    loan.setApplicationStage(LoanActivityState.INITIATED);
-                    loan.setStatus(LoanStatus.DISBURSED);
+                    BeanUtils.copyProperties(loanRequestModels.get(), loanModel);
+                    processRestructuringFeePayments(loanRestructuring, loanModel, loanRequestModel, successfulJournalTransactionIds);
+                    processLoanAccountPayments(loanRestructuring, loanModel, loanRequestModel, loanResponse.getLoanAccount(),
+                            request, auditMetaInfoDto, successfulJournalTransactionIds);
+                    loanModel.setApplicationStage(LoanActivityState.INITIATED);
+                    loanModel.setStatus(LoanStatus.DISBURSED);
+                    loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+                    loanRepository.save(loanModel);
                 }else {
                     processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
-
                     processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
                             request, auditMetaInfoDto, successfulJournalTransactionIds);
                     commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                     oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
                     oldLoan.setApplicationStage(LoanActivityState.CLOSED);
                     loanRepository.save(oldLoan);
-                    loanRestructuring.setStatus(RestructuringStatus.APPROVED);
-                    loanRestructuring.setLoanId(loanResponse.getLoanId());
                 }
-
+                loanRestructuring.setStatus(RestructuringStatus.APPROVED);
+                loanRestructuring.setLoanId(loanResponse.getLoanId());
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto, loanRestructuring);
 
                 loanActivityState = "APPROVED LOAN RESTRUCTURING";

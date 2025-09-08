@@ -1028,7 +1028,6 @@ public class CorporateLoanService {
                             existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                             existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
                         }
-                        // We can update tranches ONLY IF the loan status is APPROVED and disbursementMethod is SCHEDULEDDISBURSEMENTDATE.
                         else if (existingLoan.getStatus().equals(LoanStatus.APPROVED)
                                 && existingLoan.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                             Collection<LoanTranchModel> tranches =
