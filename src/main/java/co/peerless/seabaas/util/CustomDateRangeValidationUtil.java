@@ -42,7 +42,7 @@ public final class CustomDateRangeValidationUtil {
         if(loanDto.getRepaymentStartDate() == null) {
             throw new BadRequestException("Repayment start date cannot be null");
         }
-        if (loanDto.getInterestValueEffectiveDate() != null
+        if (loanDto.getInterestValueEffectiveDate() != null &&  loanDto.getDisburseDate() != null
                 && loanDto.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
                 && (loanDto.getRepaymentStartDate().isBefore(loanDto.getDisburseDate().toLocalDateTime().toLocalDate())
                 || loanDto.getRepaymentStartDate().isEqual(loanDto.getDisburseDate().toLocalDateTime().toLocalDate()))) {
