@@ -1208,10 +1208,9 @@ public class CorporateLoanService {
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
-
             } else {
-                //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
+                updatedLoanRequest.setRequestId(request.getRequestId());
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 if (tranches != null && !tranches.isEmpty() && !updatedLoanRequest.isCreditLine()) {
                     tranches.stream().filter(tranch -> tranch.getTranchId() == 1)
