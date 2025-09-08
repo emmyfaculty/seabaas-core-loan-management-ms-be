@@ -1028,7 +1028,6 @@ public class CorporateLoanService {
                             existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                             existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
                         }
-                        // We can update tranches ONLY IF the loan status is APPROVED and disbursementMethod is SCHEDULEDDISBURSEMENTDATE.
                         else if (existingLoan.getStatus().equals(LoanStatus.APPROVED)
                                 && existingLoan.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                             Collection<LoanTranchModel> tranches =
@@ -1206,7 +1205,6 @@ public class CorporateLoanService {
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 updatedLoanRequest.setTranches(tranches);
                 loanRequestRepository.save(updatedLoanRequest);
-                createLoanRecordWithoutDisbursement(updatedLoanRequest);
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
