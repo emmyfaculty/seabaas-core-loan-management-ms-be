@@ -378,16 +378,13 @@ public class LoanRestructuringService {
             if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
 
                 if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-                    Optional<LoanRequestModel> loanRequestModels = loanRequestRepository.findById(request.getRequestId());
-                    LoanModel loanModel = new LoanModel();
-                    BeanUtils.copyProperties(loanRequestModels.get(), loanModel);
-                    processRestructuringFeePayments(loanRestructuring, loanModel, loanRequestModel, successfulJournalTransactionIds);
-                    processLoanAccountPayments(loanRestructuring, loanModel, loanRequestModel, loanResponse.getLoanAccount(),
+                    processRestructuringFeePayments(loanRestructuring, loan, loanRequestModel, successfulJournalTransactionIds);
+                    processLoanAccountPayments(loanRestructuring, loan, loanRequestModel, loanResponse.getLoanAccount(),
                             request, auditMetaInfoDto, successfulJournalTransactionIds);
-                    loanModel.setApplicationStage(LoanActivityState.INITIATED);
-                    loanModel.setStatus(LoanStatus.DISBURSED);
-                    loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
-                    loanRepository.save(loanModel);
+                    loan.setApplicationStage(LoanActivityState.INITIATED);
+                    loan.setStatus(LoanStatus.DISBURSED);
+                    loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+                    loanRepository.save(loan);
                 }else {
                     processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
                     processLoanAccountPayments(loanRestructuring, oldLoan, loanRequestModel, loanResponse.getLoanAccount(),
@@ -413,7 +410,7 @@ public class LoanRestructuringService {
                     LocalDateTime.now(), "Review Loan restructuring", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), loanResponse.getLoan().getPrincipal().toString(),
                     loanResponse.getProductName(), oldLoan.getCustomerNumber(), loanRestructuring.getAcctNo(), httpServletRequest);
-            
+
             commonUtil.logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
