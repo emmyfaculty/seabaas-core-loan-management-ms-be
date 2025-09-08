@@ -407,17 +407,13 @@ public class LoanRestructuringService {
 
                 emailNotificationService.sendEmailNotificationUponLoanRestructuring(loanRestructuring, oldLoan, loanResponse.getLoanId());
             }
-
             loanRestructuringRepository.save(loanRestructuring);
-
-
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService,
                     "", "",
                     LocalDateTime.now(), "Review Loan restructuring", changedFields.toString(), auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanResponse.getLoanAccount(), loanResponse.getLoan().getPrincipal().toString(),
                     loanResponse.getProductName(), oldLoan.getCustomerNumber(), loanRestructuring.getAcctNo(), httpServletRequest);
-
-
+            
             commonUtil.logLoanActivities(loanResponse.getLoanId(), loanActivityState, loanActivityComment + userProfileDto.getFirstname(), userProfileDto, loanActivityNextAction, loanActivityRepository);
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
 
