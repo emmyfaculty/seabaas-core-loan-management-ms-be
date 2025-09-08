@@ -16,6 +16,7 @@ import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanDraftDto;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.LoanRepaymentDto;
+import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
@@ -1964,7 +1965,7 @@ public class CorporateLoanService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId) {
+    protected void  generateRepaymentSchedule(UUID loanId) {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
     }
 

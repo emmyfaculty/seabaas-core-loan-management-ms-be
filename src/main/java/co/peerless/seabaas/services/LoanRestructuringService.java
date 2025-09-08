@@ -341,19 +341,7 @@ public class LoanRestructuringService {
 
             Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
                     .findByLoanId(loanResponse.getLoan().getLoanId());
-
-            //                    if(loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-//                    model.setDeleted(true);
-//                    model.setDeleteBy(loanRestructuring.getReviewedBy());
-//                    model.setDeletedById(loanRestructuring.getReviewedById());
-//                    model.setDeletedDate(LocalDateTime.now());
-//                    }
-//                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
-//                        model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
-//                    }
-//            LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
-
-            LocalDate dueDate  = loanOutstandingBalanceDto.getLastDueDate();
+            LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
 
             log.info("Loan maturity local date: {}", dueDate );
 
@@ -526,28 +514,20 @@ public class LoanRestructuringService {
     }
 
     private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanRestructuring loanRestructuring ) {
-        Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
-                .findByLoanId(loanRestructuring.getLoanId());
-
-        if (loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
-            for (LoanRepaymentScheduleModel schedule : repaymentScheduleModelCollection) {
-                schedule.setDeleted(true);
-                schedule.setDeleteBy(loanRestructuring.getReviewedBy());
-                schedule.setDeletedById(loanRestructuring.getReviewedById());
-                schedule.setDeletedDate(LocalDateTime.now());
-                schedule.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
-            }
-        }
-        loanRepaymentScheduleRepository.saveAll(repaymentScheduleModelCollection);
 
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
+                    model.setDeleted(true);
+                    model.setDeleteBy(loanRestructuring.getReviewedBy());
+                    model.setDeletedById(loanRestructuring.getReviewedById());
+                    model.setDeletedDate(LocalDateTime.now());
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
+                    model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     break;
                 }
             }
