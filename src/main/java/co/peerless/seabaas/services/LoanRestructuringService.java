@@ -698,12 +698,17 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
         loanRestructuring.setOldLoanId(initialLoanId);
         loanRestructuring.setDateCreated(getCurrentTimestamp());
+
         loanRestructuring
                 .setCreatedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
         loanRestructuring.setCreatedById(userProfileDto.getId());
-        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
-        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
-        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
+        loanRestructuring.setTotalInterestAccrued(BigDecimal.ZERO);
+        loanRestructuring.setTotalPenaltyAccrued(BigDecimal.ZERO);
+        loanRestructuring.setTotalPrincipalOwed(request.getNewPrincipal());
+        loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
+//        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
+//        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
+//        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanRestructuring.setGenerateAccount(request.getGenerateAccount());
         return loanRestructuring;
     }
