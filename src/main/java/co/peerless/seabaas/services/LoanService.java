@@ -307,11 +307,10 @@ public class LoanService {
 
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-//            validateObligorLimit(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
-            validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
 
-
-//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
+            if(request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING) ) {
+                validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+            }
             boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
 
             if (!isValidationSuccess) {

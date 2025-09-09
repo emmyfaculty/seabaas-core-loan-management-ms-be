@@ -224,15 +224,15 @@ public class CorporateLoanService {
                     throw new BadRequestException("Invalid customer repayment " + errors);
                 }
             }
-            LoanModel globalCreditLine = loanRepository.findByLoanId(creditLineId)
-                    .orElseThrow(() -> new NotFoundException("Credit Line with Loan Id [" + creditLineId + "] not found"));
+
 
 
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
                     throw new BadRequestException("Credit Line Id cannot be null. Credit line Id required for loan contract booking");
                 }
-
+                LoanModel globalCreditLine = loanRepository.findByLoanId(creditLineId)
+                        .orElseThrow(() -> new NotFoundException("Credit Line with Loan Id [" + creditLineId + "] not found"));
                 // Query the loan account to compute sum of all loan amount the customer still owes
                 BigDecimal sumOfContracts = commonUtil.getSumOfLoanContractsByCreditLine(creditLineId);
 
