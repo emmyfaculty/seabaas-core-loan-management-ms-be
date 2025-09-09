@@ -310,7 +310,7 @@ public class LoanRestructuringService {
 
             if (byASuperUser) {
                 loanRestructuring = loanRestructuringRepository
-                        .findByLoanId(request.getRequestId())
+                        .findByLoanRequestId(request.getRequestId())
                         .orElseThrow(() -> new NotFoundException(String.format(
                                 "There is no Pending restructure request for  request id: %s.", request.getRequestId())));
             } else {
