@@ -2776,7 +2776,7 @@ public class LoanService {
 //            throw new LoanModificationException("new principal cannot be less than total outstanding principal",
 //                    HttpStatus.BAD_REQUEST);
 //        } else
-        if (difference.compareTo(BigDecimal.ZERO) == 0) {
+        if (difference.compareTo(BigDecimal.ZERO) <= 0) {
             loanRequestModel.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));

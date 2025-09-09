@@ -189,7 +189,7 @@ public class LoanRestructuringService {
                             "Loan restructuring initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW",
                             loanActivityRepository);
 
-                    CompletableFuture.supplyAsync(() ->  reviewLoanRestructuring(checkerRequestDto, true));
+//                    CompletableFuture.supplyAsync(() ->  reviewLoanRestructuring(checkerRequestDto, true));
                 }
             }else {
                 RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
