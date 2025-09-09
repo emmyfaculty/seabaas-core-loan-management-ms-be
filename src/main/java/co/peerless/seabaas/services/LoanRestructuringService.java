@@ -223,6 +223,8 @@ public class LoanRestructuringService {
         LoanModificationRequest loanModificationRequest = new LoanModificationRequest();
         LoanDto loanDto = modelMapper.map(oldLoan, LoanDto.class);
         loanDto.setPrincipal(request.getNewPrincipal());
+        loanDto.setPreviousPrincipal(oldLoan.getPreviousPrincipal());
+        loanDto.setBvn(oldLoan.getBvn());
         loanDto.setInterestRate(request.getInterestRate());
         loanDto.setTenorValue(request.getTenorValue());
         loanDto.setTenorPeriod(request.getTenorPeriod());
