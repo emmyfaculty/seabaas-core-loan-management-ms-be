@@ -1212,7 +1212,6 @@ public class CorporateLoanService {
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
             } else {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
-                updatedLoanRequest.setRequestId(request.getRequestId());
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 if (tranches != null && !tranches.isEmpty() && !updatedLoanRequest.isCreditLine()) {
                     tranches.stream().filter(tranch -> tranch.getTranchId() == 1)

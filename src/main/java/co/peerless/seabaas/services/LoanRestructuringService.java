@@ -173,6 +173,11 @@ public class LoanRestructuringService {
                     .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
                             HttpStatus.BAD_REQUEST));
 
+
+
+            if(request.getNewPrincipal().compareTo(oldLoan.getPrincipal()) < 0){
+                throw new BadRequestException("New principal must be greater than or equal to existing principal");
+            }
             ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
             validateOutstandingBalance(request.getOutstandingBalance(), loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
@@ -698,12 +703,17 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
         loanRestructuring.setOldLoanId(initialLoanId);
         loanRestructuring.setDateCreated(getCurrentTimestamp());
+
         loanRestructuring
                 .setCreatedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
         loanRestructuring.setCreatedById(userProfileDto.getId());
-        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
-        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
-        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
+        loanRestructuring.setTotalInterestAccrued(BigDecimal.ZERO);
+        loanRestructuring.setTotalPenaltyAccrued(BigDecimal.ZERO);
+        loanRestructuring.setTotalPrincipalOwed(request.getNewPrincipal());
+        loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
+//        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
+//        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
+//        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanRestructuring.setGenerateAccount(request.getGenerateAccount());
         return loanRestructuring;
     }
