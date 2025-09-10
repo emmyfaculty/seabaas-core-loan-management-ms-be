@@ -728,9 +728,13 @@ public class LoanRestructuringService {
     private void processLoanAccountPayments(LoanRestructuring loanRestructuring, LoanModel oldLoan, LoanRequestModel newLoanRequest, String newLoanAccountNumber,
                                 LoanCheckerRequestDto request, AuditMetaInfoDto auditMetaInfoDto, List<String> successfulJournalTransactionIds) {
 
-        BigDecimal totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
-        BigDecimal totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
-        BigDecimal principalOwed = loanRestructuring.getTotalPrincipalOwed();
+//        BigDecimal totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
+//        BigDecimal totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
+//        BigDecimal principalOwed = loanRestructuring.getTotalPrincipalOwed();
+
+        BigDecimal totalPenalty = BigDecimal.ZERO;
+        BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
+        BigDecimal principalOwed = loanRestructuring.getTotalOutstandingBalance();
         String extraErrorMessage;
 
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());
