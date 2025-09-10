@@ -86,9 +86,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.CommonUtil.convertModelToDto;
@@ -188,7 +185,6 @@ public class LoanRestructuringService {
                     commonUtil.logLoanActivities(userProfileDto.getId(), "INITIATED",
                             "Loan restructuring initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW",
                             loanActivityRepository);
-
                 }
             }else {
                 RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
@@ -520,10 +516,6 @@ public class LoanRestructuringService {
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
-                    model.setDeleted(true);
-                    model.setDeleteBy(loanRestructuring.getReviewedBy());
-                    model.setDeletedById(loanRestructuring.getReviewedById());
-                    model.setDeletedDate(LocalDateTime.now());
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
@@ -531,6 +523,12 @@ public class LoanRestructuringService {
                     model.setDateFullyPaid(LocalDate.now());
                     model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     break;
+                }
+                if(!loanRestructuring.getGenerateAccount()) {
+                    model.setDeleted(true);
+                    model.setDeleteBy(loanRestructuring.getReviewedBy());
+                    model.setDeletedById(loanRestructuring.getReviewedById());
+                    model.setDeletedDate(LocalDateTime.now());
                 }
             }
         }
