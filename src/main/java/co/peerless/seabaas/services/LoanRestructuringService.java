@@ -184,7 +184,6 @@ public class LoanRestructuringService {
             if(request.getGenerateAccount() != null &&  !request.getGenerateAccount()) {
                 LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
                 loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
-
                 if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
                     LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
                     checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
@@ -243,6 +242,7 @@ public class LoanRestructuringService {
         } else {
             loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
         }
+
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
         loanDto.setDisburseAmount(request.getNewPrincipal());
@@ -250,7 +250,13 @@ public class LoanRestructuringService {
         loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
         loanModificationRequest.setLoan(loanDto);
         List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
+        BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
         loanModificationRequest.setCollateral(loanAssetModels);
+        if (difference.compareTo(BigDecimal.ZERO) <= 0) {
+            loanDto.setInitiateDisbursement(false);
+        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
+            loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
+        }
         return loanModificationRequest;
     }
 
