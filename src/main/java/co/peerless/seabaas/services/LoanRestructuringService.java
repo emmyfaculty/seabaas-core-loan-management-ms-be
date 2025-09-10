@@ -175,8 +175,8 @@ public class LoanRestructuringService {
 
 
 
-            if(request.getNewPrincipal().compareTo(oldLoan.getPrincipal()) < 0){
-                throw new BadRequestException("New principal must be greater than or equal to existing principal");
+            if(request.getNewPrincipal().compareTo(request.getOutstandingBalance()) < 0){
+                throw new BadRequestException("New principal must be equal or greater than the outstanding balance");
             }
             ResponseBodyWrapperDto<LoanResponseBodyDto> loanCreationResp;
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
