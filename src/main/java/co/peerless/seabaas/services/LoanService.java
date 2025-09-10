@@ -653,7 +653,12 @@ public class LoanService {
             loanRequestModel.setBvn(loan.getBvn());
             loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(startDate.atStartOfDay()));
-            validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
+            BigDecimal difference = request.getLoan().getPrincipal().subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+            if (difference.compareTo(BigDecimal.ZERO) <= 0) {
+                loanRequestModel.setInitiateDisbursement(false);
+            } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
+                loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
+            }
             LoanTermsDto loanTermRequest = new LoanTermsDto();
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
@@ -661,12 +666,7 @@ public class LoanService {
             loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
             loanTermRequest.setRepaymentStartDate(request.getLoan().getRepaymentStartDate());
             loanTermRequest.setRepaymentPattern(request.getLoan().getRepaymentPattern());
-            //This is to check if any loan term was modified
             LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
-
-//            validateObligorLimitNew(request.getLoan(), token, false);
-
-//            boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), true);
             boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
 
             if (!isValidationSuccess) {
@@ -676,14 +676,6 @@ public class LoanService {
             if (loanRequestModel.getDisburseAmount() != null) {
                 validateDisbursementDate(request.getLoan());
             }
-
-            /*
-            if (!request.getLoan().isRepaymentStartDateValid()) {
-                throw new BadRequestException("Repayment start date cannot be before today");
-            }
-
-             */
-
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
             updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate());
