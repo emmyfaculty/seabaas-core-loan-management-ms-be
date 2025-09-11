@@ -86,9 +86,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.CommonUtil.convertModelToDto;
@@ -185,15 +182,9 @@ public class LoanRestructuringService {
                 LoanModificationRequest loanModificationRequest = builLoanModificationRequest(request, oldLoan);
                 loanCreationResp =   loanService.requestRestructuringModification(oldLoan.getLoanId(), loanModificationRequest);
                 if (Boolean.TRUE.equals(userProfileDto.getIs_superuser())) {
-                    LoanCheckerRequestDto checkerRequestDto = new LoanCheckerRequestDto();
-                    checkerRequestDto.setApprovalStatus(LoanActivityState.APPROVED);
-                    checkerRequestDto.setRequestId(userProfileDto.getId());
-                    checkerRequestDto.setApproverComment("Superuser approval");
                     commonUtil.logLoanActivities(userProfileDto.getId(), "INITIATED",
                             "Loan restructuring initiated by " + userProfileDto.getFirstname(), userProfileDto, "REVIEW",
                             loanActivityRepository);
-
-//                    CompletableFuture.supplyAsync(() ->  reviewLoanRestructuring(checkerRequestDto, true));
                 }
             }else {
                 RequestBodyWrapperDto requestWrapper = buildLoanRequest(request, oldLoan);
@@ -245,18 +236,12 @@ public class LoanRestructuringService {
 
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-        loanDto.setDisburseAmount(request.getNewPrincipal());
+        loanDto.setDisburseAmount(oldLoan.getDisburseAmount());
         loanDto.setIsSlab(request.getIsSlab());
         loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
-        loanModificationRequest.setLoan(loanDto);
         List<LoanAssetModel> loanAssetModels = loanAssetRepository.findAllByLoanIdAndIsRequestFalse(request.getLoanId());
-        BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
         loanModificationRequest.setCollateral(loanAssetModels);
-        if (difference.compareTo(BigDecimal.ZERO) <= 0) {
-            loanDto.setInitiateDisbursement(false);
-        } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
-            loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
-        }
+        loanModificationRequest.setLoan(loanDto);
         return loanModificationRequest;
     }
 
@@ -531,10 +516,6 @@ public class LoanRestructuringService {
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
-                    model.setDeleted(true);
-                    model.setDeleteBy(loanRestructuring.getReviewedBy());
-                    model.setDeletedById(loanRestructuring.getReviewedById());
-                    model.setDeletedDate(LocalDateTime.now());
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
                     model.setInterestPaid(obpps.getInterestPaid());
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
@@ -542,6 +523,12 @@ public class LoanRestructuringService {
                     model.setDateFullyPaid(LocalDate.now());
                     model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     break;
+                }
+                if(!loanRestructuring.getGenerateAccount()) {
+                    model.setDeleted(true);
+                    model.setDeleteBy(loanRestructuring.getReviewedBy());
+                    model.setDeletedById(loanRestructuring.getReviewedById());
+                    model.setDeletedDate(LocalDateTime.now());
                 }
             }
         }
@@ -600,7 +587,6 @@ public class LoanRestructuringService {
         } else {
             loanDto.setRepaymentStartDate(request.getRepaymentStartDate());
         }
-
         loanDto.setCustomStartDate(request.getCustomStartDate());
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
@@ -610,7 +596,6 @@ public class LoanRestructuringService {
         loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
         loanDto.setIsSlab(request.getIsSlab());
         loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
-
         // Difference between total outstanding balance and the new principal value
         BigDecimal difference = request.getNewPrincipal().subtract(request.getOutstandingBalance());
 //        if (difference.compareTo(BigDecimal.ZERO) < 0) {
@@ -717,9 +702,9 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalPenaltyAccrued(BigDecimal.ZERO);
         loanRestructuring.setTotalPrincipalOwed(request.getNewPrincipal());
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
-//        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
-//        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
-//        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
+        loanRestructuring.setTotalInterestAccrued(loanOutstandingBalanceDto.getTotalInterestAccrued());
+        loanRestructuring.setTotalPenaltyAccrued(loanOutstandingBalanceDto.getTotalOutstandingPenalty());
+        loanRestructuring.setTotalPrincipalOwed(loanOutstandingBalanceDto.getTotalPrincipalOwed());
         loanRestructuring.setGenerateAccount(request.getGenerateAccount());
         return loanRestructuring;
     }
@@ -740,9 +725,12 @@ public class LoanRestructuringService {
 
         BigDecimal totalPenalty = BigDecimal.ZERO;
         BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
+        if(!loanRestructuring.getGenerateAccount()) {
+            totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
+            totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
+        }
         BigDecimal principalOwed = loanRestructuring.getTotalOutstandingBalance();
         String extraErrorMessage;
-
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());
 
         try {
