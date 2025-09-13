@@ -160,17 +160,9 @@ public class LoanDisbursementService {
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
-
-
-
-
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
-
         log.info("loanRequest ========  {} loan id {}", loanRequest, loanRequest.getLoanId());
-
-
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
-
         List<TransactionJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> principleDisbursementDebitEntries =  new ArrayList<>();
         List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries =  new ArrayList<>();
@@ -437,7 +429,9 @@ public class LoanDisbursementService {
                                    Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
-        LoanModel updatedLoanModel = null;
+        LoanModel updatedLoanModel = new LoanModel();
+        BeanUtils.copyProperties(loanRequest, updatedLoanModel);
+
         try {
             if (LoanRequestType.TRANCH_ADDITION.equals(loanRequest.getLoanRequestType())) {
                 Collection<LoanTranchModel> tranchModels = loanTranchRepository.saveAll(loanRequest.getTranches());
@@ -537,7 +531,6 @@ public class LoanDisbursementService {
                     }
                 }
             }
-
             //upon successful disbursement generate repayment schedule
             if (updatedLoanDisbursementModels != null && !updatedLoanDisbursementModels.isEmpty()) {
                 generateRepaymentSchedule(loanId, loanMap);
@@ -690,7 +683,6 @@ public class LoanDisbursementService {
         if (loanOptional.isPresent()) {
             LoanModel loan = loanOptional.get();
             loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
-
             loanRepository.save(loan);
         }
 
