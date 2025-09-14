@@ -85,7 +85,7 @@ public class LoanOutstandingBalanceCalculator {
             totalInterestPaid = totalInterestPaid.add(schedule.getInterestPaid() == null ? BigDecimal.ZERO : schedule.getInterestPaid());
             totalPenaltyPaid = totalPenaltyPaid.add(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
 
-            if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+            if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && !schedule.getPaymentStatus().equals(LoanRepaymentStatus.RESCHEDULED)) {
 
                 //Fetch next schedule repayment date
                 if (!seenTheNextScheduledRepayment) {
