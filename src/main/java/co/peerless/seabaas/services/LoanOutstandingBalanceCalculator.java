@@ -85,7 +85,7 @@ public class LoanOutstandingBalanceCalculator {
             totalInterestPaid = totalInterestPaid.add(schedule.getInterestPaid() == null ? BigDecimal.ZERO : schedule.getInterestPaid());
             totalPenaltyPaid = totalPenaltyPaid.add(schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid());
 
-            if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID) && !schedule.getPaymentStatus().equals(LoanRepaymentStatus.RESCHEDULED)) {
+            if (!schedule.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
 
                 //Fetch next schedule repayment date
                 if (!seenTheNextScheduledRepayment) {
@@ -105,9 +105,8 @@ public class LoanOutstandingBalanceCalculator {
                     lastDueDate = schedule.getDueDate();
                 }
 
-                BigDecimal interestOwedPerSchedule = schedule.getInterest();
+                BigDecimal interestOwedPerSchedule =  !schedule.getPaymentStatus().equals(LoanRepaymentStatus.RESCHEDULED) ?  schedule.getInterest() : BigDecimal.ZERO;
                 BigDecimal principalOwedPerSchedule = schedule.getPrincipal();
-
                 BigDecimal interestAccruedPerSchedule = schedule.getInterestAccrued() == null ? BigDecimal.ZERO
                         : schedule.getInterestAccrued();
 

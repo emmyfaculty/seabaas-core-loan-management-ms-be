@@ -526,6 +526,8 @@ public class LoanRestructuringService {
                 }
                 if(!loanRestructuring.getGenerateAccount()) {
                     model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    model.setInterestAccrued(BigDecimal.ZERO);
+                    model.setPenalty(BigDecimal.ZERO);
                     model.setDeleted(true);
                     model.setDeleteBy(loanRestructuring.getReviewedBy());
                     model.setDeletedById(loanRestructuring.getReviewedById());
