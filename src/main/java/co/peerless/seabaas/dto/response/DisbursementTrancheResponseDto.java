@@ -1,5 +1,6 @@
 package co.peerless.seabaas.dto.response;
 
+import co.peerless.seabaas.dto.TransactionResponseDto;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
@@ -8,6 +9,11 @@ import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.Transient;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,6 +26,7 @@ import java.util.UUID;
 @Setter
 @Getter
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class DisbursementTrancheResponseDto {
 
     private BigDecimal totalTranchAllocations;
@@ -29,6 +36,7 @@ public class DisbursementTrancheResponseDto {
     @Getter
     @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class DisbursementTranch {
         private UUID id;
         private Integer tranchId;
@@ -60,11 +68,27 @@ public class DisbursementTrancheResponseDto {
         private UUID deletedById;
         private String deleteBy;
         //private String journal_request_body;
-        //private String journal_response_body;
+
+        private String journal_response_body;
+
+        private TransactionResponseDto journalResponse;
+
+        public TransactionResponseDto getJournalResponse() {
+            if (journal_response_body != null) {
+                ObjectMapper mapper = new ObjectMapper();
+                try {
+                    return mapper.readValue(journal_response_body, TransactionResponseDto.class);
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException("Failed to parse journal_response_body", e);
+                }
+            }
+            return null;
+        }
         //private String transactionReversalBody;
         private boolean isTransactionReversed;
         private boolean isDisbursed;
         private UUID requestId;
         private UUID loanId;
     }
+
 }
