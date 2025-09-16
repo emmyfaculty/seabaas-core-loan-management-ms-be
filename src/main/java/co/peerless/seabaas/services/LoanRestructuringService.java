@@ -390,6 +390,13 @@ public class LoanRestructuringService {
                     commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                     oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
                     oldLoan.setApplicationStage(LoanActivityState.CLOSED);
+                    LoanModel loanModel = loanRepository.findByLoanId(loanResponse.getLoanId()).get();
+                    if(loanModel.getDisburseAmount() != null  &&  loanModel.getDisburseAmount().compareTo(BigDecimal.ZERO) >= 0) {
+                        loanModel.setDisburseAmount(oldLoan.getDisburseAmount().add(loanModel.getDisburseAmount()));
+                    }else {
+                        loanModel.setDisburseAmount(oldLoan.getDisburseAmount());
+                    }
+                    loanRepository.save(loanModel);
                     loanRepository.save(oldLoan);
                 }
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
@@ -521,10 +528,13 @@ public class LoanRestructuringService {
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
-                    model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
+                    model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     break;
                 }
                 if(!loanRestructuring.getGenerateAccount()) {
+                    model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    model.setInterestAccrued(BigDecimal.ZERO);
+                    model.setPenalty(BigDecimal.ZERO);
                     model.setDeleted(true);
                     model.setDeleteBy(loanRestructuring.getReviewedBy());
                     model.setDeletedById(loanRestructuring.getReviewedById());
@@ -606,6 +616,7 @@ public class LoanRestructuringService {
             loanDto.setInitiateDisbursement(false);
         } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
             loanDto.setDisburseAmount(roundBigDecimalAmount(difference));
+
         }
 
         requestWrapper.setLoan(loanDto);

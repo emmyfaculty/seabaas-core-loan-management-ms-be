@@ -41,7 +41,6 @@ public class LoanOutstandingBalanceCalculator {
 //    private LoggerUtil log;
 
 
-
     public LoanOutstandingBalanceDto calculate(LoanModel loan, boolean shouldGetPrincipalBal) {
 
         List<LoanRepaymentScheduleModel> loanRepaymentSchedule = loanRepaymentScheduleRepository
@@ -60,20 +59,20 @@ public class LoanOutstandingBalanceCalculator {
         LoanOutstandingBalanceDto loanOutstandingBalanceDto = new LoanOutstandingBalanceDto();
         BigDecimal totalOutstandingAmountOwed = BigDecimal.ZERO;
 
-        BigDecimal totalInterestOwed =  BigDecimal.ZERO;
-        BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
-        BigDecimal totalPrincipalPaid =  BigDecimal.ZERO;
-        BigDecimal totalFullTermInterest =  BigDecimal.ZERO;
-        BigDecimal totalInterestPaid =  BigDecimal.ZERO;
-        BigDecimal totalPenaltyCharged =  BigDecimal.ZERO;
-        BigDecimal totalPenaltyPaid =  BigDecimal.ZERO;
-        BigDecimal pastDueObligationAmount =  BigDecimal.ZERO;
+        BigDecimal totalInterestOwed = BigDecimal.ZERO;
+        BigDecimal totalInterestAccrued = BigDecimal.ZERO;
+        BigDecimal totalPrincipalPaid = BigDecimal.ZERO;
+        BigDecimal totalFullTermInterest = BigDecimal.ZERO;
+        BigDecimal totalInterestPaid = BigDecimal.ZERO;
+        BigDecimal totalPenaltyCharged = BigDecimal.ZERO;
+        BigDecimal totalPenaltyPaid = BigDecimal.ZERO;
+        BigDecimal pastDueObligationAmount = BigDecimal.ZERO;
         LocalDate nextScheduledRepayment = null;
 
         boolean seenTheNextScheduledRepayment = false;
         int remainingRepaymentPeriods = 0;
 
-        BigDecimal totalOutstandingPenalty =  BigDecimal.ZERO;
+        BigDecimal totalOutstandingPenalty = BigDecimal.ZERO;
 
         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
 
@@ -107,7 +106,6 @@ public class LoanOutstandingBalanceCalculator {
 
                 BigDecimal interestOwedPerSchedule = schedule.getInterest();
                 BigDecimal principalOwedPerSchedule = schedule.getPrincipal();
-
                 BigDecimal interestAccruedPerSchedule = schedule.getInterestAccrued() == null ? BigDecimal.ZERO
                         : schedule.getInterestAccrued();
 
@@ -138,13 +136,13 @@ public class LoanOutstandingBalanceCalculator {
                 totalInterestAccrued = totalInterestAccrued.add(interestAccruedPerSchedule);
                 totalInterestOwed = totalInterestOwed.add(interestOwedPerSchedule);
 
-                    OutstandingBalPaidPerScheduleDto balPaidPerScheduleDto = new OutstandingBalPaidPerScheduleDto();
-                    balPaidPerScheduleDto.setScheduleId(schedule.getId());
-                    balPaidPerScheduleDto.setPaymentStatus(LoanRepaymentStatus.PAID);
-                    balPaidPerScheduleDto.setInterestPaid(roundBigDecimalAmount(interestAccruedPerSchedule));
-                    balPaidPerScheduleDto.setPrincipalPaid(roundBigDecimalAmount(principalOwedPerSchedule));
-                    balPaidPerScheduleDto.setTotalAmountPaid(roundBigDecimalAmount(principalOwedPerSchedule.add(interestAccruedPerSchedule)));
-                    balPaidPerScheduleList.add(balPaidPerScheduleDto);
+                OutstandingBalPaidPerScheduleDto balPaidPerScheduleDto = new OutstandingBalPaidPerScheduleDto();
+                balPaidPerScheduleDto.setScheduleId(schedule.getId());
+                balPaidPerScheduleDto.setPaymentStatus(LoanRepaymentStatus.PAID);
+                balPaidPerScheduleDto.setInterestPaid(roundBigDecimalAmount(interestAccruedPerSchedule));
+                balPaidPerScheduleDto.setPrincipalPaid(roundBigDecimalAmount(principalOwedPerSchedule));
+                balPaidPerScheduleDto.setTotalAmountPaid(roundBigDecimalAmount(principalOwedPerSchedule.add(interestAccruedPerSchedule)));
+                balPaidPerScheduleList.add(balPaidPerScheduleDto);
 
 
             } else {
@@ -161,7 +159,7 @@ public class LoanOutstandingBalanceCalculator {
         }
 
 
-        totalPrincipalOwed =  totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : totalPrincipalOwed;
+        totalPrincipalOwed = totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : totalPrincipalOwed;
 
         totalOutstandingAmountOwed = totalInterestAccrued.add(totalPrincipalOwed).add(totalOutstandingPenalty);
 
@@ -185,7 +183,7 @@ public class LoanOutstandingBalanceCalculator {
         loanOutstandingBalanceDto.setNextRepaymentDate(nextScheduledRepayment);
         loanOutstandingBalanceDto.setPastDueObligationAmount(pastDueObligationAmount);
         loanOutstandingBalanceDto.setRemainingRepaymentPeriods(remainingRepaymentPeriods);
-        loanOutstandingBalanceDto.setRemainingTenorCountInDays((int)getRemainingTenorInDays(loan, loanRepaymentSchedule));
+        loanOutstandingBalanceDto.setRemainingTenorCountInDays((int) getRemainingTenorInDays(loan, loanRepaymentSchedule));
         loanOutstandingBalanceDto.setLastDueDate(lastDueDate);
         return loanOutstandingBalanceDto;
     }
