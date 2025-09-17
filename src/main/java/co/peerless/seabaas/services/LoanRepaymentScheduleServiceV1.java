@@ -1224,24 +1224,29 @@ public class LoanRepaymentScheduleServiceV1 {
 
         while (!periodStart.isAfter(maturityDate)) {
             LocalDate periodEnd = calculateDueDate(
-                    periodStart,
                     endDate,
+                    periodStart,
                     loanDetails.getRepaymentFrequency().name(),
-                    interval,
+                    1,
                     interval,
                     loanDetails,
                     isActual360
             );
+
             if (periodEnd.isAfter(maturityDate)) {
                 periodEnd = maturityDate;
             }
 
+            if (periodEnd.isBefore(periodStart) || periodEnd.equals(periodStart)) {
+                break;
+            }
             dueDates.add(periodEnd);
             long daysBetween = ChronoUnit.DAYS.between(periodStart, periodEnd);
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
-
-            if (periodEnd.equals(maturityDate)) break;
+            if (periodEnd.equals(maturityDate) || periodStart.isAfter(maturityDate)) {
+                break;
+            }
         }
 
         long totalLoanDays = computeTotalLoanDays(
