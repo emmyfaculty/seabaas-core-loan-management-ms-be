@@ -1122,22 +1122,8 @@ public class CommonUtil {
     public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
             PropConfigs propConfigs) {
 
-        String accessToken = CommonUtil.getCurrentUserToken();
-        ResponseEntity<AccountRetrieverResponseDto> accountDetails
-                = accountRetrieverClient.fetchAccountDetails(loanModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(accessToken));
-
-        if (accountDetails.getBody() == null
-                || accountDetails.getBody().getValue() == null
-                || accountDetails.getBody().getValue().getBranchCode() == null) {
-            String msg = String.format(
-                    "Branch code missing for account [%s] during LM account creation",
-                    loanModel.getAcctNo());
-            log.error(msg);
-            throw new IllegalStateException(msg);
-        }
-
-        String branchCode = accountDetails.getBody().getValue().getBranchCode();
-        log.info("Branch code of customer account: {}", branchCode);
+        String branchCode = loanModel.getCustomerBranch();
+        log.info("Branch code of customer account now being used as branchCode: {}", branchCode);
 
         AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
@@ -1171,6 +1157,36 @@ public class CommonUtil {
         populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
 
         return accountOpeningRequestDto;
+    }
+
+    public String getCustomerBranchCode(String accountNo) {
+        try {
+            String accessToken = CommonUtil.getCurrentUserToken();
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(accountNo, accessToken);
+
+            if (accountDetails.getBody() == null
+                    || accountDetails.getBody().getValue() == null
+                    || accountDetails.getBody().getValue().getBranchCode() == null) {
+                String msg = String.format(
+                        "Branch code missing for account [%s] during account booking",
+                        accountNo);
+                log.error(msg);
+                throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
+            }
+            return accountDetails.getBody().getValue().getBranchCode();
+        } catch (HttpClientErrorException e) {
+            throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
+                    HttpStatus.BAD_REQUEST);
+        } catch (HttpServerErrorException e) {
+            throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
+                    HttpStatus.EXPECTATION_FAILED);
+        } catch (ResourceAccessException e) {
+            throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel,
