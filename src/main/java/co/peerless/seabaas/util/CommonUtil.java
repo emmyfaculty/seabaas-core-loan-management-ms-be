@@ -1121,6 +1121,24 @@ public class CommonUtil {
 
     public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
             PropConfigs propConfigs) {
+
+        String accessToken = CommonUtil.getCurrentUserToken();
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails
+                = accountRetrieverClient.fetchAccountDetails(loanModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(accessToken));
+
+        if (accountDetails.getBody() == null
+                || accountDetails.getBody().getValue() == null
+                || accountDetails.getBody().getValue().getBranchCode() == null) {
+            String msg = String.format(
+                    "Branch code missing for account [%s] during LM account creation",
+                    loanModel.getAcctNo());
+            log.error(msg);
+            throw new IllegalStateException(msg);
+        }
+
+        String branchCode = accountDetails.getBody().getValue().getBranchCode();
+        log.info("Branch code of customer account: {}", branchCode);
+
         AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
         accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
         accountOpeningRequestDto.setCustomerId(loanModel.getCustomerId());
@@ -1128,7 +1146,7 @@ public class CommonUtil {
                 .setAccountName(String.format("%s - %s", loanModel.getCustomerName(), loanModel.getLoanAccount()));
         accountOpeningRequestDto.setAccountDescription("LOAN ACCOUNT");
         accountOpeningRequestDto.setAccountType(propConfigs.getAccountType());
-        accountOpeningRequestDto.setBranchCode(loanModel.getInitiatorBranch());
+        accountOpeningRequestDto.setBranchCode(branchCode);
         accountOpeningRequestDto.setCurrencyCode(loanModel.getCurrency());
         accountOpeningRequestDto.setPostedBy(loanModel.getReviewedBy());
         accountOpeningRequestDto.setCreditBalanceUpdateFrequency(propConfigs.getCreditBalUpdateFreq());
