@@ -51,5 +51,6 @@ public class AccountRetrieverResponseDto {
         private String accountGroup;
         private String parentLedgerName;
         private String currencyCode;
+        private String branchCode;
     }
 }
