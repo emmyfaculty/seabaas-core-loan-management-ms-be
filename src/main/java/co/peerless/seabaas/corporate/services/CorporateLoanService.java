@@ -322,6 +322,12 @@ public class CorporateLoanService {
                     if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                         loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
+
+                    if(request.getLoan().getAcctNo() != null){
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo());
+                        loanRequestModel.setCustomerBranch(branchCode);
+                    }
+
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
                     commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
