@@ -307,7 +307,6 @@ public class LoanService {
 
             product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-
             if(request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING) ) {
                 validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
             }
@@ -362,6 +361,12 @@ public class LoanService {
                 // so we should apply the new fees provided and not the ones defined on the product.
                 if (request.getCharges() == null)
                     loanRequestModel.setApplyDefaultProductFees(true);
+
+                if(request.getLoan().getAcctNo() != null){
+                    String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo());
+                    log.info("Customer branch code: {}", branchCode );
+                    loanRequestModel.setCustomerBranch(branchCode);
+                }
 
                 loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                 loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
