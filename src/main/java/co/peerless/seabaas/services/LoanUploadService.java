@@ -94,11 +94,16 @@ public class LoanUploadService {
                 throw new BadRequestException("Error retrieving business date");
             }
             mapper.setLoanUserDetails(loanRequestModel, userProfile);
-            mapper.setLoanDetails(loanRequestModel, uploadModel);
+            mapper.setLoanDetails(loanRequestModel, uploadModel, businessData);
+            mapper.seAccountDetails(loanRequestModel, uploadModel);
             CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto =validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
             if (customerProfileResponseDto != null) {
                 mapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
             }
+//            CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAccount(String.valueOf(uploadModel.getCustomerId()), errors);
+//            if (customerProfileResponseDto != null) {
+//                mapper.seAccountDetails(loanRequestModel, customerProfileResponseDto);
+//            }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if(product != null) {
                 mapper.setLoanProductDetails(loanRequestModel, product);
@@ -115,6 +120,9 @@ public class LoanUploadService {
             }
         }
     }
+
+
+    private void validateAccount() {}
 
 
     private ProductResponseDto validateRequestAndFetchProductDetails(UUID productId, List<String> errors) {

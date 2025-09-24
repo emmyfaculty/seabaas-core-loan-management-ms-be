@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 
@@ -114,7 +115,7 @@ public class LoanUploadModel {
     private String bulletType;
 
     @Column(name = "lm_repayment_start_date")
-    private String repaymentStartDate;
+    private LocalDate repaymentStartDate;
 
     @Column(name = "lm_booking_date")
     private String bookingDate;

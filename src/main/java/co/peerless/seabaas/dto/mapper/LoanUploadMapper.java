@@ -4,6 +4,7 @@ import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto
 import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -12,9 +13,11 @@ import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
+import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
+import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import org.apache.poi.ss.usermodel.Cell;
@@ -26,6 +29,8 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +47,7 @@ import static co.peerless.seabaas.util.LoanUploadUtil.parseUUID;
 @Component
 public class LoanUploadMapper {
 
+    DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
     public Map<String, Integer> createHeaderMap(Row headerRow) {
         Map<String, Integer> headerMap = new HashMap<>();
         if (headerRow != null) {
@@ -53,6 +59,28 @@ public class LoanUploadMapper {
             }
         }
         return headerMap;
+    }
+
+    private static LocalDateTime parseDateTime(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+
+        DateTimeFormatter[] formatters = {
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
+                DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"),
+                DateTimeFormatter.ofPattern("MM/dd/yyyy HH:mm:ss"),
+                DateTimeFormatter.ISO_LOCAL_DATE_TIME
+        };
+
+        for (DateTimeFormatter formatter : formatters) {
+            try {
+                return LocalDateTime.parse(value, formatter);
+            } catch (DateTimeParseException e) {
+                // Continue to next formatter
+            }
+        }
+        throw new DateTimeParseException("Unable to parse date: " + value, value, 0);
     }
 
     public void setCustomerDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
@@ -87,13 +115,15 @@ public class LoanUploadMapper {
     }
 
     public void setRepaymentDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
+
         loan.setRepaymentSource(getCellValue(getCell(row, headerMap, "repayment_source")));
         loan.setRepaymentAcct(getCellValue(getCell(row, headerMap, "repayment_acct")));
         loan.setEquityContribution(parseInteger(getCellValue(getCell(row, headerMap, "equity_contribution"))));
         loan.setRepaymentFrequency(getCellValue(getCell(row, headerMap, "repayment_frequency")));
         loan.setRepaymentPattern(getCellValue(getCell(row, headerMap, "repayment_pattern")));
         loan.setBulletType(getCellValue(getCell(row, headerMap, "bullet_type")));
-        loan.setRepaymentStartDate(getCellValue(getCell(row, headerMap, "repayment_start_date")));
+        LocalDateTime dateTime = parseDateTime(getCellValue(getCell(row, headerMap, "repayment_start_date")));
+        loan.setRepaymentStartDate(dateTime.toLocalDate());
     }
 
     public void setProductDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
@@ -111,10 +141,13 @@ public class LoanUploadMapper {
     public  void setLoanCustomerDetails(LoanRequestModel loanRequestModel,  CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         loanRequestModel.setCustomerId(customerProfileResponseDto.getCustomerId());
         ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().getFirst();
-        loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
+        if(profileDtos.getFirstName() != null && profileDtos.getSurname() !=null ){
+            loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
+        }else {
+            loanRequestModel.setCustomerName("");
+        }
         loanRequestModel.setCustomerNumber(profileDtos.getMobileNumber());
         loanRequestModel.setCustomerBranch(profileDtos.getBranch());
-        loanRequestModel.setCustomerName(profileDtos.getOtherNames());
         loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
         loanRequestModel.setSkipCustomerKYCValidation(false);
         loanRequestModel.setEmails(profileDtos.getEmail());
@@ -127,11 +160,25 @@ public class LoanUploadMapper {
         loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
         loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
         loanRequestModel.setApplyDefaultProductFees(false);
+        loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
+        loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+
     }
 
+    public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel) {
+        loanRequestModel.setAcctNo(uploadModel.getAcctNo());
+    }
 
-    public void setLoanDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel) {
+    public void setLoanDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
+        loanRequestModel.setTranchedDisbursementEnabled(false);
+        loanRequestModel.setDisbursed(String.valueOf(uploadModel.getPrincipal()));
+        loanRequestModel.setIsLoanRequest(true);
+        loanRequestModel.setIsLoanRecord(false);
+        loanRequestModel.setLoanAccount(null);
+        loanRequestModel.setIsLoanDraft(false);
+        loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
         loanRequestModel.setPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
+        loanRequestModel.setPreviousPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setInterestRate(BigDecimal.valueOf(uploadModel.getInterestRate()));
         loanRequestModel.setTenorValue(uploadModel.getTenorValue());
         loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(uploadModel.getTenorPeriod()));
@@ -143,6 +190,9 @@ public class LoanUploadMapper {
         loanRequestModel.setMoratoriumDuration(MoratoriumDuration.valueOf(uploadModel.getMoratoriumDuration()));
         loanRequestModel.setDisburseMethod(DisbursementMethodEnum.valueOf(uploadModel.getDisburseMethod()));
         loanRequestModel.setDisburseAcct(uploadModel.getDisburseAcct());
+        loanRequestModel.setLoanPurpose(uploadModel.getProductPurpose());
+
+
         if (Objects.nonNull(uploadModel.getDisburseDate())) {
             loanRequestModel.setDisburseDate(Timestamp.valueOf(uploadModel.getDisburseDate()));
         }
@@ -154,7 +204,7 @@ public class LoanUploadMapper {
         loanRequestModel.setRepaymentPattern(LoanRepaymentPattern.valueOf(uploadModel.getRepaymentPattern()));
         loanRequestModel.setBulletType(BulletType.valueOf(uploadModel.getBulletType()));
         if (Objects.nonNull(uploadModel.getRepaymentStartDate())) {
-            loanRequestModel.setRepaymentStartDate(LocalDate.parse(uploadModel.getRepaymentStartDate()));
+            loanRequestModel.setRepaymentStartDate(uploadModel.getRepaymentStartDate());
         }
         loanRequestModel.setInterestAccrualOption(InterestAccrualOptionEnum.valueOf(uploadModel.getInterestAccrualOption()));
         if (Objects.nonNull(uploadModel.getInterestValueEffectiveDate())) {
@@ -162,20 +212,35 @@ public class LoanUploadMapper {
         }
         if (Objects.nonNull(uploadModel.getInterestValueScheduledDate())) {
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(uploadModel.getInterestValueScheduledDate()));
+        }else {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            LocalDate localDate = LocalDate.parse(businessData.getDate(), formatter);
+            Timestamp timestamp = Timestamp.valueOf(localDate.atStartOfDay());
+            loanRequestModel.setInterestValueScheduledDate(timestamp);
         }
         if (Objects.nonNull(uploadModel.getBookingDate())) {
             loanRequestModel.setBookingDate(Timestamp.valueOf(uploadModel.getBookingDate()));
         }
+        if (uploadModel.getIsMoratoriumReq() && uploadModel.getMoratoriumValue() <= 0) {
+            loanRequestModel.setMoratoriumValue(1);
+        }
+        loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
+        loanRequestModel.setTransactionSubSource(4);
+
+
     }
 
 
     public void setLoanUserDetails(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
+        loanRequestModel.setSuperUser(userProfile.getIs_superuser());
         loanRequestModel.setCreatedBy(String.valueOf(userProfile.getId()));
         loanRequestModel.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
         loanRequestModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         loanRequestModel.setLastModifiedBy(String.valueOf(userProfile.getId()));
         loanRequestModel.setLastModifiedBy(userProfile.getFirstname() + " " + userProfile.getFirstname());
         loanRequestModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanRequestModel.setBvn("");
+
     }
 
     private Cell getCell(Row row, Map<String, Integer> headerMap, String headerName) {
