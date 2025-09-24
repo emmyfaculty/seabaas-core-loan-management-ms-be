@@ -86,12 +86,13 @@ public class EmailRepaymentNotificationConfig {
     @Bean
     public Job innitiateEmailNotificationForLoanRepaymentUpdates_Job() {
 
-        return new JobBuilder("initiateEmailNotificationForLoanRepaymentUpdates_Job", jobRepository)
-                .preventRestart()
-                .incrementer(new RunIdIncrementer())
-                .start(sendRemindersForAllLoanRepaymentsObligationsNearingMaturityStep(dataSource))
-                .next(sendPenaltyNotificationEmailForAllPastDuePaymentsStep(dataSource))
-                .build();
+//        return new JobBuilder("initiateEmailNotificationForLoanRepaymentUpdates_Job", jobRepository)
+//                .preventRestart()
+//                .incrementer(new RunIdIncrementer())
+//                .start(sendRemindersForAllLoanRepaymentsObligationsNearingMaturityStep(dataSource))
+//                .next(sendPenaltyNotificationEmailForAllPastDuePaymentsStep(dataSource))
+//                .build();
+        return null;
     }
 
     @Bean
@@ -122,12 +123,13 @@ public class EmailRepaymentNotificationConfig {
         if (listOfDaysLeftToLoanRepaymentMaturityString.isEmpty()) {
             return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>().build();
         }
-        return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>()
-                .name("getAllLoanRepaymentsObligationsNearingMaturity_Reader")
-                .dataSource(dataSource)
-                .sql(String.format(LOAN_REPAYMENT_REMINDER_SQL_QUERY, LoanRepaymentStatus.NOT_DUE.name(), listOfDaysLeftToLoanRepaymentMaturityString, LoanActivityState.PERFORMING.name()))
-                .rowMapper(new BeanPropertyRowMapper<>(DueLoanRepaymentDto.class))
-                .build();
+//        return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>()
+//                .name("getAllLoanRepaymentsObligationsNearingMaturity_Reader")
+//                .dataSource(dataSource)
+//                .sql(String.format(LOAN_REPAYMENT_REMINDER_SQL_QUERY, LoanRepaymentStatus.NOT_DUE.name(), listOfDaysLeftToLoanRepaymentMaturityString, LoanActivityState.PERFORMING.name()))
+//                .rowMapper(new BeanPropertyRowMapper<>(DueLoanRepaymentDto.class))
+//                .build();
+        return null;
     }
 
     @Bean
@@ -158,29 +160,33 @@ public class EmailRepaymentNotificationConfig {
         if (listOfDaysPastLoanDueObligationString.isEmpty()) {
             return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>().build();
         }
-        return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>()
-                .name("getAllPastDueLoanObligations_Reader")
-                .dataSource(dataSource)
-                .sql(String.format(LOAN_REPAYMENT_PENALTY_SQL_QUERY, listOfDaysPastLoanDueObligationString, LoanActivityState.PERFORMING.name()))
-                .rowMapper(new BeanPropertyRowMapper<>(DueLoanRepaymentDto.class))
-                .build();
+//        return new JdbcCursorItemReaderBuilder<DueLoanRepaymentDto>()
+//                .name("getAllPastDueLoanObligations_Reader")
+//                .dataSource(dataSource)
+//                .sql(String.format(LOAN_REPAYMENT_PENALTY_SQL_QUERY, listOfDaysPastLoanDueObligationString, LoanActivityState.PERFORMING.name()))
+//                .rowMapper(new BeanPropertyRowMapper<>(DueLoanRepaymentDto.class))
+//                .build();
+        return null;
     }
 
     @Bean
     public Step sendRemindersForAllLoanRepaymentsObligationsNearingMaturityStep(DataSource dataSource) {
-        return new StepBuilder("sendRemindersForAllLoanRepaymentsObligationsNearingMaturity_Step", jobRepository)
-                .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
-                .reader(getAllLoanRepaymentsObligationsNearingMaturity(dataSource))
-                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, commonUtil, imminentObligationEmailTemplate, imminentObligationEmailSubject, internalNotificationEmailAddress))
-                .build();
+//        return new StepBuilder("sendRemindersForAllLoanRepaymentsObligationsNearingMaturity_Step", jobRepository)
+//                .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
+//                .reader(getAllLoanRepaymentsObligationsNearingMaturity(dataSource))
+//                .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, commonUtil, imminentObligationEmailTemplate, imminentObligationEmailSubject, internalNotificationEmailAddress))
+//                .build();
+        return null;
+
     }
 
     @Bean
     public Step sendPenaltyNotificationEmailForAllPastDuePaymentsStep(DataSource dataSource) {
-        return new StepBuilder("sendPenaltyNotificationEmailForAllPastDuePayments_Step", jobRepository)
-                .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
-                .reader(getAllPastDueLoanObligations(dataSource))
-                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize, pastDueObligationEmailSubject, internalNotificationEmailAddress))
-                .build();
+//        return new StepBuilder("sendPenaltyNotificationEmailForAllPastDuePayments_Step", jobRepository)
+//                .<DueLoanRepaymentDto, DueLoanRepaymentDto>chunk(10, transactionManager)
+//                .reader(getAllPastDueLoanObligations(dataSource))
+//                .writer(new PastDueLoanObligationsEmailNotificationSender(objectMapper, emailNotificationSender, commonUtil, pastDueObligationEmailTemplate, numberOfDaysToPenalize, pastDueObligationEmailSubject, internalNotificationEmailAddress))
+//                .build();
+        return null;
     }
 }
