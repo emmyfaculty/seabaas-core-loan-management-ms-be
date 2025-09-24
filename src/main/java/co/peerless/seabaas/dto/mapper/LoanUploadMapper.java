@@ -9,15 +9,20 @@ import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
+import co.peerless.seabaas.enums.InterestRateTypeEnum;
 import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
+import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
+import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
+import co.peerless.seabaas.enums.MoratoriumTypeEnum;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import org.apache.poi.ss.usermodel.Cell;
@@ -147,10 +152,14 @@ public class LoanUploadMapper {
             loanRequestModel.setCustomerName("");
         }
         loanRequestModel.setCustomerNumber(profileDtos.getMobileNumber());
-        loanRequestModel.setCustomerBranch(profileDtos.getBranch());
+        loanRequestModel.setCustomerBranch(customerProfileResponseDto.getBranch());
         loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
         loanRequestModel.setSkipCustomerKYCValidation(false);
         loanRequestModel.setEmails(profileDtos.getEmail());
+        loanRequestModel.setBvn("");
+        if(profileDtos.getBvn() != null) {
+            loanRequestModel.setBvn(profileDtos.getBvn());
+        }
     }
 
     public void setLoanProductDetails(LoanRequestModel loanRequestModel, ProductResponseDto product) {
@@ -162,16 +171,29 @@ public class LoanUploadMapper {
         loanRequestModel.setApplyDefaultProductFees(false);
         loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
         loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
+        if(product.getResponseData().isHasPenalty()) {
+            loanRequestModel.setPenalInterest(BigDecimal.valueOf(product.getResponseData().getChargeAndTaxResponse().getInterestRate()));
+        }
+
+
 
     }
 
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel) {
         loanRequestModel.setAcctNo(uploadModel.getAcctNo());
+        loanRequestModel.setCurrency("NGN");
     }
 
     public void setLoanDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         loanRequestModel.setTranchedDisbursementEnabled(false);
-        loanRequestModel.setDisbursed(String.valueOf(uploadModel.getPrincipal()));
+        loanRequestModel.setIsDisburseNotificationReq(false);
+        loanRequestModel.setInterestRateSpread(BigDecimal.ZERO);
+        loanRequestModel.setBaseInterestRate(BigDecimal.ZERO);
+        loanRequestModel.setInitiateDisbursement(false);
+        loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
+        loanRequestModel.setRepaymentChannel("Direct Debit");
+        loanRequestModel.setDisburseAmount(BigDecimal.valueOf(uploadModel.getPrincipal()));
+        loanRequestModel.setPrincipalBeforeEquity(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setIsLoanRequest(true);
         loanRequestModel.setIsLoanRecord(false);
         loanRequestModel.setLoanAccount(null);
@@ -226,6 +248,16 @@ public class LoanUploadMapper {
         }
         loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
         loanRequestModel.setTransactionSubSource(4);
+        loanRequestModel.setLoanRequestType(LoanRequestType.BOOKING);
+        loanRequestModel.setEquityContribution(BigInteger.valueOf(uploadModel.getEquityContribution()));
+        loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
+        loanRequestModel.setStaff(false);
+        loanRequestModel.setIsInsiderLoan(false);
+        loanRequestModel.setPlacement(false);
+        loanRequestModel.setEarningDuration(0);
+        loanRequestModel.setApplicableTranchMethod(TranchMethodEnum.AdhocTranche);
+        loanRequestModel.setMoratoriumType(MoratoriumTypeEnum.Principal_and_interest);
+        loanRequestModel.setMoratoriumDuration(MoratoriumDuration.valueOf(uploadModel.getMoratoriumDuration()));
 
 
     }
@@ -233,13 +265,16 @@ public class LoanUploadMapper {
 
     public void setLoanUserDetails(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
         loanRequestModel.setSuperUser(userProfile.getIs_superuser());
-        loanRequestModel.setCreatedBy(String.valueOf(userProfile.getId()));
+        loanRequestModel.setTenantId(userProfile.getTenant_id());
+        loanRequestModel.setCreatedById(userProfile.getId());
         loanRequestModel.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
         loanRequestModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
-        loanRequestModel.setLastModifiedBy(String.valueOf(userProfile.getId()));
+        loanRequestModel.setLastModifiedById(userProfile.getId());
         loanRequestModel.setLastModifiedBy(userProfile.getFirstname() + " " + userProfile.getFirstname());
         loanRequestModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-        loanRequestModel.setBvn("");
+        loanRequestModel.setInitiatorBranch(userProfile.getBranch());
+        loanRequestModel.setReviewerBranch(userProfile.getBranch());
+        loanRequestModel.setReviewer(userProfile.getFirstname() + " " + userProfile.getFirstname());
 
     }
 
