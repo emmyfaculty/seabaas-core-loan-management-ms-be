@@ -15,6 +15,7 @@ import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
+import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
@@ -128,5 +129,6 @@ public class LoanResponseDto {
     private String loanOriginatingBranch;
     private LocalDate repaymentStartDate;
     private List<CustomRepaymentDateRange> repaymentDateRange;
-
+    private Boolean isSlab;
+    private AdditionalFacilityDetailsModel additionalFacilityDetails;
 }

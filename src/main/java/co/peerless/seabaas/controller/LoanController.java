@@ -1,6 +1,7 @@
 package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.corporate.services.CorporateLoanService;
+import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
@@ -13,12 +14,12 @@ import co.peerless.seabaas.dto.request.TranchCheckerRequestDto;
 import co.peerless.seabaas.dto.request.TrancheRequest;
 import co.peerless.seabaas.dto.request.UpdateLoanRelationshipOfficerRequestDto;
 import co.peerless.seabaas.dto.request.WriteOffLoanRequestDto;
+import co.peerless.seabaas.dto.response.CustomRepaymentSummaryResponse;
 import co.peerless.seabaas.dto.response.DisbursementTrancheResponseDto;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
-import co.peerless.seabaas.dto.response.UniqueIdentifierResponseDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
@@ -42,7 +43,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -205,7 +205,7 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-    @DuplicatePrevention
+//    @DuplicatePrevention
     @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestBody LoanCheckerRequestDto request,
                  @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
@@ -895,6 +895,15 @@ public class LoanController {
     public ResponseEntity<ResponseBodyWrapperDto<String>> loanRepaymentExternalCall(@Valid @RequestBody RepaymentRequestDto repaymentRequestDto) {
         return ResponseEntity.ok(repaymentDetailsService.processLoanRepayment(repaymentRequestDto));
     }
+
+
+
+    @PostMapping(value = "/custom-loan-details", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<CustomRepaymentSummaryResponse>> customLoanDetails(@Valid @RequestBody CustomRepaymentSummaryRequest request) {
+        log.info("customLoanDetails request  {}", request);
+        return ResponseEntity.ok(loanService.customLoanDetails(request));
+    }
+
 
 
 }
