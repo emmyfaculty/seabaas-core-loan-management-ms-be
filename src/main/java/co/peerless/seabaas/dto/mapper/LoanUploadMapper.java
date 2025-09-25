@@ -145,7 +145,7 @@ public class LoanUploadMapper {
 
     public  void setLoanCustomerDetails(LoanRequestModel loanRequestModel,  CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         loanRequestModel.setCustomerId(customerProfileResponseDto.getCustomerId());
-        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().getFirst();
+        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
         if(profileDtos.getFirstName() != null && profileDtos.getSurname() !=null ){
             loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
         }else {

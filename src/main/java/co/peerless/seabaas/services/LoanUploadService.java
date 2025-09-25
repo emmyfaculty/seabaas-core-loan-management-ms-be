@@ -14,23 +14,19 @@ import co.peerless.seabaas.dto.AccountingEntryDto;
 import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
-import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
-import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanUploadStatus;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
-import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
-import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
 import co.peerless.seabaas.repository.lms.LoanAssetRepository;
@@ -188,7 +184,17 @@ public class LoanUploadService {
                 uploadModel = repository.save(uploadModel);
                 loanRequestModel = loanRequestRepository.save(loanRequestModel);
                 commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-                processApproval(loanRequestModel);
+                try {
+                    processApproval(loanRequestModel);
+                }catch (Exception ex){
+
+
+                    log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
+                    uploadModel.setFailureReason(uploadModel.getFailureReason() + " Error during loan approval: " + ex.getMessage());
+                    uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                   repository.save(uploadModel);
+                    continue;
+                }
                 log.info("Loan request processed successfully for Customer ID {}: Loan ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
             }
         }
@@ -210,26 +216,25 @@ public class LoanUploadService {
         Optional<LoanModel> loanModel = loanRepository.findByLoanId(updatedLoanRequest.getLoanId());
         processLoanAccountPayments(loanModel.get(), loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
-                "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
+                "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                 userProfile, "PERFORMING", loanActivityRepository);
         try {
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
-                    startTime, "New Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                    startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
                     loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
         } catch (JsonProcessingException e) {
             log.error("Error while populating audit log: {}", e.getMessage());
         }
-        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
     }
 
 
-
     private void processLoanAccountPayments(LoanModel loanModel, LoanRequestModel newLoanRequest, String newLoanAccountNumber,
-                                            AuditMetaInfoDto auditMetaInfoDto ) {
+                                            AuditMetaInfoDto auditMetaInfoDto) {
         BigDecimal totalPenalty = BigDecimal.ZERO;
-        BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
+        BigDecimal totalInterestAccrued = BigDecimal.ZERO;
         BigDecimal principalOwed = loanModel.getPrincipal();
         String extraErrorMessage;
         List<String> successfulJournalTransactionIds = new ArrayList<>();
@@ -238,15 +243,15 @@ public class LoanUploadService {
         try {
 
             postPaymentJournal(totalPenalty, totalInterestAccrued, principalOwed, loanModel, newLoanRequest, productResponseDto,
-                    newLoanAccountNumber, auditMetaInfoDto, successfulJournalTransactionIds );
+                    newLoanAccountNumber, auditMetaInfoDto, successfulJournalTransactionIds);
 
         } catch (Exception ex) {
 
-            log.error("LoanRestructuringService | Error paying loan restructuring outstanding balance for loan ID ["
+            log.error("LoanUploadService | Error paying loan principal for loan ID ["
                     + loanModel.getLoanId() + "]", ex);
             extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
             throw new LoanRestructuringException(
-                    String.format("Oops! We encountered an error while paying loan restructuring outstanding balance for this loan ID - %s", extraErrorMessage),
+                    String.format("Oops! We encountered an error while paying loan principal  this loan ID - %s %s", loanModel.getLoanId(), extraErrorMessage),
                     HttpStatus.INTERNAL_SERVER_ERROR);
         }
 
@@ -256,18 +261,18 @@ public class LoanUploadService {
                                     String newLoanAccountNumber, AuditMetaInfoDto auditMetaInfoDto, List<String> successfulJournalTransactionIds) {
 
         try {
-             JournalResponseStatus journalResponseStatus;
+            JournalResponseStatus journalResponseStatus;
             TransactionJournalDto transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
                     newLoanAccountNumber, oldLoan, newLoanRequest, auditMetaInfoDto, productResponseDto);
-            log.info("LoanRestructuringService | Processing loan restructuring outstanding payments for Approver branch [{}]",
+            log.info("LoanUploadService | Processing loan restructuring outstanding payments for Approver branch [{}]",
                     oldLoan.getReviewerBranch());
             journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
             if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
                 successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
             }
-            log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
+            log.info("LoanUploadService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
-            log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
+            log.error("LoanUploadService | Error processing loan restructuring journal posting", e);
             throw e;
         }
     }
@@ -279,20 +284,12 @@ public class LoanUploadService {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
-
-
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
-
             totalDebitAmount = totalDebitAmount.add(totalPenalty);
-
             Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
                     productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.PenaltyRepayment);
-
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
-
-
-            //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
@@ -315,8 +312,6 @@ public class LoanUploadService {
                     AccountEventEnum.InterestRepayment);
 
             AccountingEntryDto accountingEntry = accountingEntryOptional.get();
-
-            //TODO: Verify from Bayo how this multiple credit thing works
             accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
                 if (ledger.getType().equalsIgnoreCase("Credit")) {
                     TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
@@ -329,7 +324,6 @@ public class LoanUploadService {
                 }
             });
 
-//            repaidAmountsDto.setRepaidInterest(interestAccrued);
         }
 
         if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
@@ -342,8 +336,6 @@ public class LoanUploadService {
                     .creditAmount(roundBigDecimalAmount(principalOwed))
                     .build();
             creditEntries.add(creditEntry);
-
-//            repaidAmountsDto.setRepaidPrincipal(principalOwed);
         }
 
 
@@ -358,7 +350,7 @@ public class LoanUploadService {
 
         TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
                 .debitAccountNumber(newLoanAccountNumber)
-                .debitNarration(String.format("Loan Restructuring - Loan: %s - Loan Ref: %s", oldLoan.getProductName(), oldLoan.getLoanAccount()))
+                .debitNarration(String.format("Loan Booking - Loan: %s - Loan Ref: %s", oldLoan.getProductName(), oldLoan.getLoanAccount()))
                 .debitAmount(roundBigDecimalAmount(totalDebitAmount))
                 .build();
 
@@ -404,7 +396,6 @@ public class LoanUploadService {
     }
 
 
-
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {
 
         mapper.registerModule(new JavaTimeModule());
@@ -420,31 +411,27 @@ public class LoanUploadService {
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
-        Optional<LoanRestructuring> loanRestructuring = null;
 
-        if (loanActivityState.equals(LoanActivityState.APPROVED)) {
-            existingLoanRequest.setStatus(LoanStatus.APPROVED);
-            existingLoanRequest.setReviewedBy(userFullname);
-            existingLoanRequest.setReviewedById(user.getId());
-            existingLoanRequest.setReviewedDate(getCurrentTimestamp());
-            existingLoanRequest.setReviewerBranch(branchCode);
-            existingLoanRequest.setReviewerComment(comment);
-            if ((!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && !existingLoanRequest.isCreditLine())
-                    || (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && Objects.requireNonNull(loanRestructuring).isPresent() && loanRestructuring.get().getGenerateAccount() != null && loanRestructuring.get().getGenerateAccount())) {
-                String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
+        existingLoanRequest.setStatus(LoanStatus.APPROVED);
+        existingLoanRequest.setReviewedBy(userFullname);
+        existingLoanRequest.setReviewedById(user.getId());
+        existingLoanRequest.setReviewedDate(getCurrentTimestamp());
+        existingLoanRequest.setReviewerBranch(branchCode);
+        existingLoanRequest.setReviewerComment(comment);
 
-                existingLoanRequest.setLoanAccount(loanAccountNumber);
-                AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
-                try {
-                    log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-                    AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-                    log.info("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
-                } catch (Exception exception) {
-                    log.error("CorporateLoanService | confirmAction | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
-                    throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
-                }
-            }
+        String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
+
+        existingLoanRequest.setLoanAccount(loanAccountNumber);
+        AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
+        try {
+            log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+            log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
+        } catch (Exception exception) {
+            log.error("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+            throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
         }
+
         return existingLoanRequest;
     }
 
@@ -476,13 +463,13 @@ public class LoanUploadService {
         if (customerProfileDto != null) {
             if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)
                     && !customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-                log.info("LoanService | createLoan | Customer's KYC is Incomplete and Account Status is Inactive");
-                errors.add("Customer's KYC is Incomplete and Account Status is Inactive");
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete and Account Status is Inactive");
+                errors.add("LoanUploadService's KYC is Incomplete and Account Status is Inactive");
             } else if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)) {
-                log.info("LoanService | createLoan | Customer's Account Status is Inactive");
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's Account Status is Inactive");
                 errors.add("Customer's Account Status is Inactive");
             } else if (!customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-                log.info("LoanService | createLoan | Customer's KYC is Incomplete");
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete");
                 errors.add("Customer's KYC is Incomplete");
             }
         }
@@ -495,10 +482,10 @@ public class LoanUploadService {
             String TEMP_PATH = "loan_upload_";
             File tempFile = Files.createTempFile(TEMP_PATH, ".xlsx").toFile();
             file.transferTo(tempFile);
-            log.info("Temporary file created: {}", tempFile.getAbsolutePath());
+            log.info("LoanUploadService | createTempFile | Temporary file created: {}", tempFile.getAbsolutePath());
             return tempFile;
         } catch (IOException e) {
-            log.error("Error creating temporary file: {}", e.getMessage(), e);
+            log.error("LoanUploadService | createTempFile | Error creating temporary file: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to create temporary file", e);
         }
 
