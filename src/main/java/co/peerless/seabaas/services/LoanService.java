@@ -1187,9 +1187,10 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-    @SneakyThrows
-    @Transactional(rollbackFor = Exception.class)
+//    @SneakyThrows
+//    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto) {
+
 
 
         LoanModel loanRecordToBeModified = null;
@@ -1441,7 +1442,7 @@ public class LoanService {
                 log.info("LoanService | ReviewLoanModificationRequest : An exception occurred while posting unsuccessful audit log | error message : {}", ex.getMessage(), ex);
             }
 
-            throw e;
+            throw new LoanModificationException("An exception has occurred while modifying a loan: error message: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
 
         }
 
@@ -2598,9 +2599,14 @@ public class LoanService {
         boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
                 existingLoan.getInterestRate() != null &&
                 loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
-        boolean repaymentStartDateChanged = loanRequestModel.getRepaymentStartDate() != null;
 
-        return principalChanged || tenorPeriodChanged || tenorValueChanged || interestRateChanged || repaymentStartDateChanged;
+        boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
+        boolean repaymentPatternChanged = isRepaymentPatternChanged(loanRequestModel, existingLoan);
+
+//        boolean repaymentStartDateChanged = loanRequestModel.getRepaymentStartDate() != null;
+
+        return principalChanged || tenorPeriodChanged || tenorValueChanged ||
+                interestRateChanged || repaymentFrequencyChanged || repaymentPatternChanged;
     }
 
     private boolean isTenorPeriodChanged(LoanRequestModel loanRequestModel) {
@@ -2613,6 +2619,20 @@ public class LoanService {
         int remainingTenorInDays = daysBetweenRequestDateAndNow + loanOutstandingBalanceDto.getRemainingTenorCountInDays();
 
         return !Objects.equals(loanRequestModel.getTenorValue(), remainingTenorInDays);
+    }
+
+    private boolean isRepaymentFrequencyChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
+        if(loanRequestModel.getRepaymentFrequency() == null || existingLoan.getRepaymentFrequency() == null){
+            return false;
+        }
+        return !Objects.equals(loanRequestModel.getRepaymentFrequency(), existingLoan.getRepaymentFrequency());
+    }
+
+    private boolean isRepaymentPatternChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
+        if(loanRequestModel.getRepaymentPattern() == null || existingLoan.getRepaymentPattern() == null){
+            return false;
+        }
+        return !Objects.equals(loanRequestModel.getRepaymentPattern(), existingLoan.getRepaymentPattern());
     }
 
     private boolean isPrincipalChanged(LoanRequestModel loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
