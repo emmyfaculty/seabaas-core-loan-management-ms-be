@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -125,5 +126,11 @@ public class LoanUploadModel {
 
     @Column(name = "lm_failure_reason")
     private String failureReason;
+
+    @Column(name = "lm_updated_at")
+    private Timestamp updatedDate;
+    @Column(name = "lm_created_at")
+    private Timestamp createdDate;
+
 
 }

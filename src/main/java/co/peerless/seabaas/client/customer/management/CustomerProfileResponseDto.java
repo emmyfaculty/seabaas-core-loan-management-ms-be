@@ -23,6 +23,7 @@ public class CustomerProfileResponseDto {
         private String status;
         private String approvalStatus;
         private String approver;
+        private String categoryOfCustomer;
         private String approverId;
         private String branch;
         private Boolean monitoring;
@@ -33,7 +34,6 @@ public class CustomerProfileResponseDto {
         @JsonProperty("customer_profiles")
         public List<ProfileDto> customer_profiles;
         public List<CustomerProductDto> customer_products;
-        private String categoryOfCustomer;
     }
 }
 

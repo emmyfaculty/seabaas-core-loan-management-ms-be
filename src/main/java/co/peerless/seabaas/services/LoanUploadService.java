@@ -113,7 +113,6 @@ public class LoanUploadService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
-
     public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository, LoanRequestRepository loanRequestRepository, CamsService camsService, CustomerProfileRetrieverService customerProfileRetrieverService, RetrieveProductCreditFactoryDetails retrieveProductDetails, CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanActivityRepository loanActivityRepository, PropConfigs propConfigs, LoanAssetRepository loanAssetRepository, AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, RetrieveProductCreditFactoryDetails productDetails, LoanDisbursementService loanDisbursementService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
@@ -153,13 +152,13 @@ public class LoanUploadService {
     private void processLoanRequests(List<LoanUploadModel> loanRequests) {
         List<String> errors = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
-        LoanRequestModel loanRequestModel = new LoanRequestModel();
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
         for (LoanUploadModel uploadModel : loanRequests) {
             log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
-            EocDateChangeResponse.Value businessData = camsService.eocDate();
-            if (businessData == null || businessData.getDate() == null) {
-                throw new BadRequestException("Error retrieving business date");
-            }
+            LoanRequestModel loanRequestModel = new LoanRequestModel();
             loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
             loanUploadMapper.setLoanDetails(loanRequestModel, uploadModel, businessData);
             loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel);
@@ -184,6 +183,7 @@ public class LoanUploadService {
                 log.error("Errors found for Customer ID {}: {}", uploadModel.getCustomerId(), String.join("; ", errors));
                 uploadModel.setFailureReason(String.join("; ", errors));
                 uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                uploadModel.setUpdatedDate(Timestamp.valueOf(LocalDateTime.now()));
                 uploadModel = repository.save(uploadModel);
             } else {
                 uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
@@ -192,7 +192,7 @@ public class LoanUploadService {
                 commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 try {
                     processApproval(loanRequestModel);
-                }catch (Exception ex){
+                } catch (Exception ex) {
 
 
                     log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
@@ -575,6 +575,7 @@ public class LoanUploadService {
             }
             LoanUploadModel loan = parseRow(row, headerMap);
             if (isValidLoan(loan)) {
+                loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
                 loanRequests.add(loan);
                 log.debug("Added loan request for row {}: customerId={}, acctNo={}", i + 1, loan.getCustomerId(), loan.getAcctNo());
             } else {

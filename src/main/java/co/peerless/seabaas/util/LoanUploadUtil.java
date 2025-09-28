@@ -16,7 +16,7 @@ import java.util.UUID;
 
 @Component
 public class LoanUploadUtil {
-    ;
+ ;
     private static final DecimalFormat DECIMAL_FORMAT = new DecimalFormat("#.##########");
 
     private static LoggerUtil staticLogger;

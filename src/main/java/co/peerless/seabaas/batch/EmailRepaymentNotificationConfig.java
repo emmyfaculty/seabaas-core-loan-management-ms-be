@@ -173,6 +173,7 @@ public class EmailRepaymentNotificationConfig {
                 .reader(getAllLoanRepaymentsObligationsNearingMaturity(dataSource))
                 .writer(new LoanRepaymentObligationNearingMaturityEmailReminderSender(objectMapper, emailNotificationSender, commonUtil, imminentObligationEmailTemplate, imminentObligationEmailSubject, internalNotificationEmailAddress))
                 .build();
+
     }
 
     @Bean
