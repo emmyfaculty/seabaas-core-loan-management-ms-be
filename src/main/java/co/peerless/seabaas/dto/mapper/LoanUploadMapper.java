@@ -198,7 +198,6 @@ public class LoanUploadMapper {
         loanRequestModel.setIsLoanRecord(false);
         loanRequestModel.setLoanAccount(null);
         loanRequestModel.setIsLoanDraft(false);
-        loanRequestModel.setIsGraceReq(false);
         loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
         loanRequestModel.setPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setPreviousPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
@@ -259,8 +258,7 @@ public class LoanUploadMapper {
         loanRequestModel.setApplicableTranchMethod(TranchMethodEnum.AdhocTranche);
         loanRequestModel.setMoratoriumType(MoratoriumTypeEnum.Principal_and_interest);
         loanRequestModel.setMoratoriumDuration(MoratoriumDuration.valueOf(uploadModel.getMoratoriumDuration()));
-
-
+        loanRequestModel.setIsGraceReq(false);
     }
 
 
