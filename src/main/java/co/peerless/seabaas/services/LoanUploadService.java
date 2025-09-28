@@ -4,6 +4,7 @@ package co.peerless.seabaas.services;
 import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -112,8 +113,23 @@ public class LoanUploadService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
 
-    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository, LoanRequestRepository loanRequestRepository, CamsService camsService, CustomerProfileRetrieverService customerProfileRetrieverService, RetrieveProductCreditFactoryDetails retrieveProductDetails, CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanActivityRepository loanActivityRepository, PropConfigs propConfigs, LoanAssetRepository loanAssetRepository, AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, RetrieveProductCreditFactoryDetails productDetails, LoanDisbursementService loanDisbursementService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository,
+                             LoanRequestRepository loanRequestRepository,
+                             CamsService camsService,
+                             CustomerProfileRetrieverService customerProfileRetrieverService,
+                             RetrieveProductCreditFactoryDetails retrieveProductDetails,
+                             CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil,
+                             AuditLogPublisherService auditLogPublisherService,
+                             LoanActivityRepository loanActivityRepository,
+                             PropConfigs propConfigs,
+                             AccountOpeningClient accountOpeningClient, LoanRepository loanRepository,
+                             LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService,
+                             RetrieveProductCreditFactoryDetails productDetails,
+                             LoanDisbursementService loanDisbursementService,
+                             LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                             AccountRetrieverClient accountRetrieverClient) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -131,6 +147,7 @@ public class LoanUploadService {
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.loanDisbursementService = loanDisbursementService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.accountRetrieverClient = accountRetrieverClient;
     }
 
     @Async
@@ -149,6 +166,7 @@ public class LoanUploadService {
 
 
     private void processLoanRequests(List<LoanUploadModel> loanRequests) {
+        String token = CommonUtil.getCurrentUserToken();
         List<String> errors = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
         EocDateChangeResponse.Value businessData = camsService.eocDate();
@@ -159,8 +177,6 @@ public class LoanUploadService {
             log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
             LoanRequestModel loanRequestModel = new LoanRequestModel();
             loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-            loanUploadMapper.setLoanDetails(loanRequestModel, uploadModel, businessData);
-            loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel);
             CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
             if (customerProfileResponseDto != null) {
                 if (uploadModel.getAcctNo() != null) {
@@ -168,6 +184,9 @@ public class LoanUploadService {
                     loanRequestModel.setCustomerBranch(branchCode);
                 }
                 loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
+                loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountRetrieverClient,
+                        customerProfileResponseDto, token);
+
             }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if (product != null) {

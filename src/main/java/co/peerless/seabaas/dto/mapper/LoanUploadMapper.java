@@ -1,5 +1,7 @@
 package co.peerless.seabaas.dto.mapper;
 
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
@@ -25,8 +27,10 @@ import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
+import co.peerless.seabaas.util.CommonUtil;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -36,9 +40,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -53,6 +55,7 @@ import static co.peerless.seabaas.util.LoanUploadUtil.parseUUID;
 public class LoanUploadMapper {
 
     DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
     public Map<String, Integer> createHeaderMap(Row headerRow) {
         Map<String, Integer> headerMap = new HashMap<>();
         if (headerRow != null) {
@@ -143,21 +146,17 @@ public class LoanUploadMapper {
     }
 
 
-    public  void setLoanCustomerDetails(LoanRequestModel loanRequestModel,  CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
+    public void setLoanCustomerDetails(LoanRequestModel loanRequestModel, CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         loanRequestModel.setCustomerId(customerProfileResponseDto.getCustomerId());
         ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
-        if(profileDtos.getFirstName() != null && profileDtos.getSurname() !=null ){
-            loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
-        }else {
-            loanRequestModel.setCustomerName("");
-        }
+        loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
         loanRequestModel.setCustomerNumber(profileDtos.getMobileNumber());
         loanRequestModel.setCustomerBranch(customerProfileResponseDto.getBranch());
         loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
         loanRequestModel.setSkipCustomerKYCValidation(false);
         loanRequestModel.setEmails(profileDtos.getEmail());
         loanRequestModel.setBvn("");
-        if(profileDtos.getBvn() != null) {
+        if (profileDtos.getBvn() != null) {
             loanRequestModel.setBvn(profileDtos.getBvn());
         }
     }
@@ -171,17 +170,36 @@ public class LoanUploadMapper {
         loanRequestModel.setApplyDefaultProductFees(false);
         loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
         loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
-        if(product.getResponseData().isHasPenalty()) {
+        if (product.getResponseData().isHasPenalty()) {
             loanRequestModel.setPenalInterest(BigDecimal.valueOf(product.getResponseData().getChargeAndTaxResponse().getInterestRate()));
         }
 
 
-
     }
 
-    public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel) {
+    public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
+                                 AccountRetrieverClient accountRetrieverClient,
+                                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto,
+                                 String token
+    ) {
         loanRequestModel.setAcctNo(uploadModel.getAcctNo());
-        loanRequestModel.setCurrency("NGN");
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                .fetchAccountDetails(loanRequestModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(token));
+        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
+        if (accountDetails.getBody() == null && accountDetails.getBody().getValue() == null) {
+            return;
+        }
+        loanRequestModel.setCurrency(accountDetails.getBody().getValue().getCurrencyCode());
+        if (accountDetails.getBody().getValue().getAccountGroup().equalsIgnoreCase("Corporate")) {
+            loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
+        } else {
+            if (profileDtos.getFirstName() != null && profileDtos.getSurname() != null) {
+                loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
+            } else {
+                loanRequestModel.setCustomerName("");
+            }
+        }
+
     }
 
     public void setLoanDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
@@ -238,13 +256,13 @@ public class LoanUploadMapper {
         }
         if (Objects.nonNull(uploadModel.getInterestValueScheduledDate())) {
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(uploadModel.getInterestValueScheduledDate()));
-        }else {
+        } else {
             loanRequestModel.setInterestValueScheduledDate(timestamp);
         }
         if (Objects.nonNull(uploadModel.getBookingDate())) {
             loanRequestModel.setBookingDate(Timestamp.valueOf(uploadModel.getBookingDate()));
             loanRequestModel.setDisburseDate(Timestamp.valueOf(uploadModel.getBookingDate()));
-        }else {
+        } else {
             loanRequestModel.setBookingDate(timestamp);
             loanRequestModel.setDisburseDate(timestamp);
 

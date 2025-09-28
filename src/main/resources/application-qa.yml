@@ -75,7 +75,7 @@ job:
         loan-disbursement:
             enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
-        loan-repayment-email-notification-cron: ${LOAN_REPAYMENT_NOTIFICATION:'0 0 8 * * *'} # Job will execute everyday at 8:00 AM
+        loan-repayment-email-notification-cron: ${LOAN_REPAYMENT_NOTIFICATION:0 0 8 * * *} # Job will execute everyday at 8:00 AM
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
 lm:
     openapi:
