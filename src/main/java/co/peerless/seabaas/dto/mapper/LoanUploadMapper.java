@@ -226,6 +226,9 @@ public class LoanUploadMapper {
         loanRequestModel.setRepaymentFrequency(LoanRepaymentFrequency.valueOf(uploadModel.getRepaymentFrequency()));
         loanRequestModel.setRepaymentPattern(LoanRepaymentPattern.valueOf(uploadModel.getRepaymentPattern()));
         loanRequestModel.setBulletType(BulletType.valueOf(uploadModel.getBulletType()));
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        LocalDate localDate = LocalDate.parse(businessData.getDate(), formatter);
+        Timestamp timestamp = Timestamp.valueOf(localDate.atStartOfDay());
         if (Objects.nonNull(uploadModel.getRepaymentStartDate())) {
             loanRequestModel.setRepaymentStartDate(uploadModel.getRepaymentStartDate());
         }
@@ -236,13 +239,15 @@ public class LoanUploadMapper {
         if (Objects.nonNull(uploadModel.getInterestValueScheduledDate())) {
             loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(uploadModel.getInterestValueScheduledDate()));
         }else {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-            LocalDate localDate = LocalDate.parse(businessData.getDate(), formatter);
-            Timestamp timestamp = Timestamp.valueOf(localDate.atStartOfDay());
             loanRequestModel.setInterestValueScheduledDate(timestamp);
         }
         if (Objects.nonNull(uploadModel.getBookingDate())) {
             loanRequestModel.setBookingDate(Timestamp.valueOf(uploadModel.getBookingDate()));
+            loanRequestModel.setDisburseDate(Timestamp.valueOf(uploadModel.getBookingDate()));
+        }else {
+            loanRequestModel.setBookingDate(timestamp);
+            loanRequestModel.setDisburseDate(timestamp);
+
         }
         if (uploadModel.getIsMoratoriumReq() && uploadModel.getMoratoriumValue() <= 0) {
             loanRequestModel.setMoratoriumValue(1);
