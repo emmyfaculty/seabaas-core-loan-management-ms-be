@@ -198,6 +198,7 @@ public class LoanUploadMapper {
         loanRequestModel.setIsLoanRecord(false);
         loanRequestModel.setLoanAccount(null);
         loanRequestModel.setIsLoanDraft(false);
+        loanRequestModel.setIsGraceReq(false);
         loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
         loanRequestModel.setPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setPreviousPrincipal(BigDecimal.valueOf(uploadModel.getPrincipal()));
