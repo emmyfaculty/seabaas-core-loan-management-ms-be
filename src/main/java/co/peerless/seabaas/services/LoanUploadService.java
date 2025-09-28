@@ -409,23 +409,21 @@ public class LoanUploadService {
 
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {
-
         mapper.registerModule(new JavaTimeModule());
         String branchCode = "HQ";
         if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
             branchCode = extractBranchCode(user.getBranch_code().get(0));
         }
-
-        String userFullname = String.format("%s %s", user.getFirstname(), user.getLastname());
+        String userFullName = String.format("%s %s", user.getFirstname(), user.getLastname());
 
         existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
-        existingLoanRequest.setLastModifiedBy(userFullname);
+        existingLoanRequest.setLastModifiedBy(userFullName);
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
 
         existingLoanRequest.setStatus(LoanStatus.APPROVED);
-        existingLoanRequest.setReviewedBy(userFullname);
+        existingLoanRequest.setReviewedBy(userFullName);
         existingLoanRequest.setReviewedById(user.getId());
         existingLoanRequest.setReviewedDate(getCurrentTimestamp());
         existingLoanRequest.setReviewerBranch(branchCode);
