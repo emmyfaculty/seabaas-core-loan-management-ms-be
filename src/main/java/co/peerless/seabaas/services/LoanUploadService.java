@@ -26,10 +26,12 @@ import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
 import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
 import co.peerless.seabaas.repository.lms.LoanAssetRepository;
+import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
@@ -59,8 +61,10 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -107,9 +111,9 @@ public class LoanUploadService {
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
 
-
-    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository, LoanRequestRepository loanRequestRepository, CamsService camsService, CustomerProfileRetrieverService customerProfileRetrieverService, RetrieveProductCreditFactoryDetails retrieveProductDetails, CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanActivityRepository loanActivityRepository, PropConfigs propConfigs, LoanAssetRepository loanAssetRepository, AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, RetrieveProductCreditFactoryDetails productDetails, LoanDisbursementService loanDisbursementService) {
+    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository, LoanRequestRepository loanRequestRepository, CamsService camsService, CustomerProfileRetrieverService customerProfileRetrieverService, RetrieveProductCreditFactoryDetails retrieveProductDetails, CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanActivityRepository loanActivityRepository, PropConfigs propConfigs, LoanAssetRepository loanAssetRepository, AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, RetrieveProductCreditFactoryDetails productDetails, LoanDisbursementService loanDisbursementService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -126,6 +130,7 @@ public class LoanUploadService {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.loanDisbursementService = loanDisbursementService;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
     //    @Async
@@ -214,6 +219,14 @@ public class LoanUploadService {
         LoanRequestModel updatedLoanRequest = changeLoanObjectStatusToApproved(LoanActivityState.APPROVED, APPROVED, userProfile, loanRequestModel, token, propConfigs);
         createLoanRecordWithoutDisbursement(updatedLoanRequest);
         loanRequestRepository.save(updatedLoanRequest);
+        Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(updatedLoanRequest.getLoanId());
+        LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(repaymentScheduleModelCollection, updatedLoanRequest.getLoanId());
+        Optional<LoanModel> loanOptional = loanRepository.findByLoanId(updatedLoanRequest.getLoanId());
+        if (loanOptional.isPresent()) {
+            LoanModel loan = loanOptional.get();
+            loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+            loanRepository.save(loan);
+        }
         Optional<LoanModel> loanModel = loanRepository.findByLoanId(updatedLoanRequest.getLoanId());
         processLoanAccountPayments(loanModel.get(), loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
