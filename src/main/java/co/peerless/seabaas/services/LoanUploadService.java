@@ -133,18 +133,17 @@ public class LoanUploadService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
     }
 
-    //    @Async
-//    @Transactional
+    @Async
     public void processFileAsync(MultipartFile file) {
         validateRequest(file);
         File tempFile = createTempFile(file);
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
-        log.info("loanRequest1 {}", loanRequests);
+        log.info("loan update sRequest {}", loanRequests);
         if (!loanRequests.isEmpty()) {
-            loanRequests = repository.saveAllAndFlush(loanRequests);
+            loanRequests = repository.saveAll(loanRequests);
             processLoanRequests(loanRequests);
         } else {
-            log.info("No valid loan requests found to save.");
+            log.info("No valid loan  upload requests found to save.");
         }
     }
 
@@ -168,13 +167,8 @@ public class LoanUploadService {
                     String branchCode = commonUtil.getCustomerBranchCode(uploadModel.getAcctNo());
                     loanRequestModel.setCustomerBranch(branchCode);
                 }
-
                 loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
             }
-//            CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAccount(String.valueOf(uploadModel.getCustomerId()), errors);
-//            if (customerProfileResponseDto != null) {
-//                mapper.seAccountDetails(loanRequestModel, customerProfileResponseDto);
-//            }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if (product != null) {
                 loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
@@ -189,7 +183,8 @@ public class LoanUploadService {
                 uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
                 uploadModel = repository.save(uploadModel);
                 loanRequestModel = loanRequestRepository.save(loanRequestModel);
-                commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 try {
                     processApproval(loanRequestModel);
                 } catch (Exception ex) {
@@ -225,22 +220,25 @@ public class LoanUploadService {
         if (loanOptional.isPresent()) {
             LoanModel loan = loanOptional.get();
             loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
-            loanRepository.save(loan);
+            loan = loanRepository.save(loan);
+            processLoanAccountPayments(loan, loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
+            log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
+            commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
+                    "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
+                    userProfile, "PERFORMING", loanActivityRepository);
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
+                        startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                        auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
+                        loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                e.printStackTrace();
+                log.error("Error while populating audit log: {}", e.getMessage());
+            }
+            commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+        } else {
+            log.info("No loan record found for Loan ID = {}", updatedLoanRequest.getLoanId());
         }
-        Optional<LoanModel> loanModel = loanRepository.findByLoanId(updatedLoanRequest.getLoanId());
-        processLoanAccountPayments(loanModel.get(), loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
-        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
-                "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
-                userProfile, "PERFORMING", loanActivityRepository);
-        try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
-                    startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
-                    auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
-                    loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
-        } catch (JsonProcessingException e) {
-            log.error("Error while populating audit log: {}", e.getMessage());
-        }
-        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
     }
 
