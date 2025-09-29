@@ -31,7 +31,6 @@ import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
-import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
@@ -176,6 +175,7 @@ public class LoanUploadService {
         for (LoanUploadModel uploadModel : loanRequests) {
             log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
             LoanRequestModel loanRequestModel = new LoanRequestModel();
+            loanUploadMapper.setLoanRequestDetails(loanRequestModel,  uploadModel, businessData);
             loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
             CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
             if (customerProfileResponseDto != null) {
@@ -186,7 +186,6 @@ public class LoanUploadService {
                 loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
                 loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountRetrieverClient,
                         customerProfileResponseDto, token);
-
             }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if (product != null) {
@@ -603,7 +602,7 @@ public class LoanUploadService {
     private LoanUploadModel parseRow(Row row, Map<String, Integer> headerMap) {
         LoanUploadModel loan = new LoanUploadModel();
         loanUploadMapper.setCustomerDetails(loan, row, headerMap);
-        loanUploadMapper.setLoanDetails(loan, row, headerMap);
+        loanUploadMapper.setLoanRequestDetails(loan, row, headerMap);
         loanUploadMapper.setMoratoriumDetails(loan, row, headerMap);
         loanUploadMapper.setDisbursementDetails(loan, row, headerMap);
         loanUploadMapper.setRepaymentDetails(loan, row, headerMap);

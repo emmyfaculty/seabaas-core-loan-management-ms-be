@@ -97,7 +97,7 @@ public class LoanUploadMapper {
         loan.setRelationshipOfficer(parseUUID(getCellValue(getCell(row, headerMap, "relationship_officer"))));
     }
 
-    public void setLoanDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
+    public void setLoanRequestDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
         loan.setProductPurpose(getCellValue(getCell(row, headerMap, "product_purpose")));
         loan.setPrincipal(parseDouble(getCellValue(getCell(row, headerMap, "principal"))));
         loan.setInterestRate(parseDouble(getCellValue(getCell(row, headerMap, "interest_rate"))));
@@ -202,7 +202,7 @@ public class LoanUploadMapper {
 
     }
 
-    public void setLoanDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
+    public void setLoanRequestDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         loanRequestModel.setTranchedDisbursementEnabled(false);
         loanRequestModel.setIsDisburseNotificationReq(false);
         loanRequestModel.setInterestRateSpread(BigDecimal.ZERO);
