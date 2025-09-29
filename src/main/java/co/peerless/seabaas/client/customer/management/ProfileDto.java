@@ -18,5 +18,6 @@ public class ProfileDto {
     private String branch;
     private String surname;
     private String otherNames;
+    private String companyNameBusiness;
     private String bvn;
 }

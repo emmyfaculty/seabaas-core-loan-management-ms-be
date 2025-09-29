@@ -4,6 +4,7 @@ package co.peerless.seabaas.services;
 import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -30,7 +31,6 @@ import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
-import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
@@ -112,8 +112,23 @@ public class LoanUploadService {
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final AccountRetrieverClient accountRetrieverClient;
 
-    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository, LoanRequestRepository loanRequestRepository, CamsService camsService, CustomerProfileRetrieverService customerProfileRetrieverService, RetrieveProductCreditFactoryDetails retrieveProductDetails, CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil, AuditLogPublisherService auditLogPublisherService, LoanActivityRepository loanActivityRepository, PropConfigs propConfigs, LoanAssetRepository loanAssetRepository, AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService, RetrieveProductCreditFactoryDetails productDetails, LoanDisbursementService loanDisbursementService, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository) {
+    public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository,
+                             LoanRequestRepository loanRequestRepository,
+                             CamsService camsService,
+                             CustomerProfileRetrieverService customerProfileRetrieverService,
+                             RetrieveProductCreditFactoryDetails retrieveProductDetails,
+                             CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil,
+                             AuditLogPublisherService auditLogPublisherService,
+                             LoanActivityRepository loanActivityRepository,
+                             PropConfigs propConfigs,
+                             AccountOpeningClient accountOpeningClient, LoanRepository loanRepository,
+                             LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService,
+                             RetrieveProductCreditFactoryDetails productDetails,
+                             LoanDisbursementService loanDisbursementService,
+                             LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                             AccountRetrieverClient accountRetrieverClient) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -131,25 +146,26 @@ public class LoanUploadService {
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.loanDisbursementService = loanDisbursementService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.accountRetrieverClient = accountRetrieverClient;
     }
 
-    //    @Async
-//    @Transactional
+    @Async
     public void processFileAsync(MultipartFile file) {
         validateRequest(file);
         File tempFile = createTempFile(file);
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
-        log.info("loanRequest1 {}", loanRequests);
+        log.info("loan update sRequest {}", loanRequests);
         if (!loanRequests.isEmpty()) {
-            loanRequests = repository.saveAllAndFlush(loanRequests);
+            loanRequests = repository.saveAll(loanRequests);
             processLoanRequests(loanRequests);
         } else {
-            log.info("No valid loan requests found to save.");
+            log.info("No valid loan  upload requests found to save.");
         }
     }
 
 
     private void processLoanRequests(List<LoanUploadModel> loanRequests) {
+        String token = CommonUtil.getCurrentUserToken();
         List<String> errors = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
         EocDateChangeResponse.Value businessData = camsService.eocDate();
@@ -159,22 +175,18 @@ public class LoanUploadService {
         for (LoanUploadModel uploadModel : loanRequests) {
             log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
             LoanRequestModel loanRequestModel = new LoanRequestModel();
+            loanUploadMapper.setLoanRequestDetails(loanRequestModel,  uploadModel, businessData);
             loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-            loanUploadMapper.setLoanDetails(loanRequestModel, uploadModel, businessData);
-            loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel);
             CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
             if (customerProfileResponseDto != null) {
                 if (uploadModel.getAcctNo() != null) {
                     String branchCode = commonUtil.getCustomerBranchCode(uploadModel.getAcctNo());
                     loanRequestModel.setCustomerBranch(branchCode);
                 }
-
                 loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
+                loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountRetrieverClient,
+                        customerProfileResponseDto, token);
             }
-//            CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAccount(String.valueOf(uploadModel.getCustomerId()), errors);
-//            if (customerProfileResponseDto != null) {
-//                mapper.seAccountDetails(loanRequestModel, customerProfileResponseDto);
-//            }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if (product != null) {
                 loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
@@ -189,7 +201,8 @@ public class LoanUploadService {
                 uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
                 uploadModel = repository.save(uploadModel);
                 loanRequestModel = loanRequestRepository.save(loanRequestModel);
-                commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Individual loan booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                 try {
                     processApproval(loanRequestModel);
                 } catch (Exception ex) {
@@ -225,22 +238,25 @@ public class LoanUploadService {
         if (loanOptional.isPresent()) {
             LoanModel loan = loanOptional.get();
             loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
-            loanRepository.save(loan);
+            loan = loanRepository.save(loan);
+            processLoanAccountPayments(loan, loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
+            log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
+            commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
+                    "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
+                    userProfile, "PERFORMING", loanActivityRepository);
+            try {
+                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
+                        startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
+                        auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
+                        loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
+            } catch (JsonProcessingException e) {
+                e.printStackTrace();
+                log.error("Error while populating audit log: {}", e.getMessage());
+            }
+            commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+        } else {
+            log.info("No loan record found for Loan ID = {}", updatedLoanRequest.getLoanId());
         }
-        Optional<LoanModel> loanModel = loanRepository.findByLoanId(updatedLoanRequest.getLoanId());
-        processLoanAccountPayments(loanModel.get(), loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto);
-        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
-                "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
-                userProfile, "PERFORMING", loanActivityRepository);
-        try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
-                    startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
-                    auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
-                    loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
-        } catch (JsonProcessingException e) {
-            log.error("Error while populating audit log: {}", e.getMessage());
-        }
-        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
     }
 
@@ -411,23 +427,21 @@ public class LoanUploadService {
 
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {
-
         mapper.registerModule(new JavaTimeModule());
         String branchCode = "HQ";
         if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
             branchCode = extractBranchCode(user.getBranch_code().get(0));
         }
-
-        String userFullname = String.format("%s %s", user.getFirstname(), user.getLastname());
+        String userFullName = String.format("%s %s", user.getFirstname(), user.getLastname());
 
         existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
-        existingLoanRequest.setLastModifiedBy(userFullname);
+        existingLoanRequest.setLastModifiedBy(userFullName);
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
 
         existingLoanRequest.setStatus(LoanStatus.APPROVED);
-        existingLoanRequest.setReviewedBy(userFullname);
+        existingLoanRequest.setReviewedBy(userFullName);
         existingLoanRequest.setReviewedById(user.getId());
         existingLoanRequest.setReviewedDate(getCurrentTimestamp());
         existingLoanRequest.setReviewerBranch(branchCode);
@@ -588,7 +602,7 @@ public class LoanUploadService {
     private LoanUploadModel parseRow(Row row, Map<String, Integer> headerMap) {
         LoanUploadModel loan = new LoanUploadModel();
         loanUploadMapper.setCustomerDetails(loan, row, headerMap);
-        loanUploadMapper.setLoanDetails(loan, row, headerMap);
+        loanUploadMapper.setLoanRequestDetails(loan, row, headerMap);
         loanUploadMapper.setMoratoriumDetails(loan, row, headerMap);
         loanUploadMapper.setDisbursementDetails(loan, row, headerMap);
         loanUploadMapper.setRepaymentDetails(loan, row, headerMap);
