@@ -167,6 +167,8 @@ public class LoanUploadService {
 
     @Async
     public void processLoanRequests(List<LoanUploadModel> loanRequests) {
+
+
         String token = CommonUtil.getCurrentUserToken();
         List<String> errors = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
@@ -175,60 +177,60 @@ public class LoanUploadService {
             throw new BadRequestException("Error retrieving business date");
         }
         for (LoanUploadModel uploadModel : loanRequests) {
-            log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
-            LoanRequestModel loanRequestModel = new LoanRequestModel();
-            loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
-            loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-            CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
-            if (customerProfileResponseDto != null) {
-                if (uploadModel.getAcctNo() != null) {
-                    try {
-                        String branchCode = commonUtil.getCustomerBranchCode(uploadModel.getAcctNo());
-                        loanRequestModel.setCustomerBranch(branchCode);
-                    } catch (Exception exception) {
-                        errors.add("Error retrieving branch code for account number " + uploadModel.getAcctNo());
+            try {
+                log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
+                LoanRequestModel loanRequestModel = new LoanRequestModel();
+                loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
+                loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
+                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
+                if (customerProfileResponseDto != null) {
+                    loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
+                    AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(loanRequestModel,
+                            accountRetrieverClient, token, errors);
+                    if (accountResponse != null) {
+                        loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
                     }
                 }
-                loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
-                AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(loanRequestModel,
-                        accountRetrieverClient, token, errors);
-                if (accountResponse != null) {
-                    loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
+                ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
+                if (product != null) {
+                    loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
                 }
-            }
-            ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
-            if (product != null) {
-                loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
-            }
-            if (!errors.isEmpty()) {
-                log.error("Errors found for Customer ID {}: {}", uploadModel.getCustomerId(), String.join("; ", errors));
-                uploadModel.setFailureReason(String.join("; ", errors));
-                uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
-                uploadModel.setUpdatedDate(Timestamp.valueOf(LocalDateTime.now()));
-                uploadModel = repository.save(uploadModel);
-            } else {
-                uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
-                uploadModel = repository.save(uploadModel);
-                loanRequestModel = loanRequestRepository.save(loanRequestModel);
-                log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
-                commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-                try {
-                    processApproval(loanRequestModel);
-                } catch (Exception ex) {
-                    errors.add("error processing loan approval: " + ex.getMessage());
-                    log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
+                if (!errors.isEmpty()) {
+                    log.error("Errors found for Customer ID {}: {}", uploadModel.getCustomerId(), String.join("; ", errors));
                     uploadModel.setFailureReason(String.join("; ", errors));
                     uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
-                    repository.save(uploadModel);
-                    continue;
+                    uploadModel.setUpdatedDate(Timestamp.valueOf(LocalDateTime.now()));
+                    uploadModel = repository.save(uploadModel);
+                } else {
+                    List<String> errors1 = new ArrayList<>();
+                    uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
+                    uploadModel = repository.save(uploadModel);
+                    loanRequestModel = loanRequestRepository.save(loanRequestModel);
+                    log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                    commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                    try {
+                        processApproval(loanRequestModel, errors1);
+                    } catch (Exception ex) {
+                        errors.add("error processing loan approval: " + ex.getMessage());
+                        log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
+                        uploadModel.setFailureReason(String.join("; ", errors));
+                        uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                        repository.save(uploadModel);
+                        continue;
+                    }
+                    log.info("Loan request processed successfully for Customer ID {}: Loan ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
                 }
-                log.info("Loan request processed successfully for Customer ID {}: Loan ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+            }catch (Exception exception) {
+                log.error("Unexpected error processing loan request for Customer ID {}: {}", uploadModel.getCustomerId(), exception.getMessage());
+                uploadModel.setFailureReason("Unexpected error: " + exception.getMessage());
+                uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                repository.save(uploadModel);
             }
         }
     }
 
 
-    private void processApproval(LoanRequestModel loanRequestModel) {
+    private void processApproval(LoanRequestModel loanRequestModel, List<String> errors) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -237,7 +239,7 @@ public class LoanUploadService {
         auditMetaInfoDto.setAccountNumber(loanRequestModel.getAcctNo());
         auditMetaInfoDto.setLoanAmount(loanRequestModel.getPrincipal().toString());
         auditMetaInfoDto.setLoanProductName(loanRequestModel.getProductName());
-        LoanRequestModel updatedLoanRequest = changeLoanObjectStatusToApproved(LoanActivityState.APPROVED, APPROVED, userProfile, loanRequestModel, token, propConfigs);
+        LoanRequestModel updatedLoanRequest = changeLoanObjectStatusToApproved(LoanActivityState.APPROVED, APPROVED, userProfile, loanRequestModel, token, propConfigs, errors);
         createLoanRecordWithoutDisbursement(updatedLoanRequest);
         loanRequestRepository.save(updatedLoanRequest);
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(updatedLoanRequest.getLoanId());
@@ -434,7 +436,7 @@ public class LoanUploadService {
     }
 
 
-    private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {
+    private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs, List<String> errors) {
         mapper.registerModule(new JavaTimeModule());
         String branchCode = "HQ";
         if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
@@ -465,7 +467,7 @@ public class LoanUploadService {
             log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
         } catch (Exception exception) {
             log.error("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
-            throw new InternalErrorException("Error occurred: " + exception.getLocalizedMessage());
+            errors.add("Error opening internal loan account: " + exception.getLocalizedMessage());
         }
 
         return existingLoanRequest;
