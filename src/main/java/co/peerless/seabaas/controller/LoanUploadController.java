@@ -1,6 +1,12 @@
 package co.peerless.seabaas.controller;
 
 
+import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
+import co.peerless.seabaas.dto.response.LoanUploadResponse;
+import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.exceptions.ExcelProcessingException;
+import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.services.LoanUploadService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 
 
 @Tag(name = "Loan-Upload", description = "Loan Upload APIs")
@@ -27,14 +35,24 @@ public class LoanUploadController {
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<String> uploadFile(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
-            service.processFileAsync(file);
-            return ResponseEntity.ok("File processing started");
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            List<LoanUploadModel>  loanRequests =  service.processFileAsync(file);
+            service.processLoanRequests(loanRequests);
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                    .count(loanRequests.size())
+                    .message("processing " + loanRequests.size() + " loan upload requests")
+                    .build()));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body("Error initiating file processing: " + e.getMessage());
+           throw new ExcelProcessingException("Error processing Excel file: " + e.getMessage());
         }
     }
+
+    public ResponseStatusDto createResponseStatusDto() {
+        ResponseStatusDto status = new ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
+    }
+
 }

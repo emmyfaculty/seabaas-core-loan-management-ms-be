@@ -32,7 +32,7 @@ CREATE TABLE lm_loan_upload (
     lm_repayment_start_date VARCHAR(50) DEFAULT NULL,
     lm_booking_date  VARCHAR(50) DEFAULT NULL,
     lm_validation_status  VARCHAR(50) DEFAULT NULL,
-    lm_failure_reason  VARCHAR(500) DEFAULT NULL,
+    lm_failure_reason  TEXT DEFAULT NULL,
     lm_created_at  timestamp without time zone DEFAULT NULL,
     lm_updated_at  timestamp without time zone DEFAULT NULL
 );
@@ -41,3 +41,6 @@ CREATE INDEX idx_lm_loan_upload_customer_id ON lm_loan_upload (lm_customer_id);
 CREATE INDEX idx_lm_loan_upload_product_id ON lm_loan_upload (lm_product_id);
 CREATE INDEX idx_lm_loan_upload_relationship_officer ON lm_loan_upload (lm_relationship_officer);
 CREATE INDEX idx_lm_loan_upload_acct_no ON lm_loan_upload (lm_acct_no);
+
+ALTER TABLE lm_loan_upload
+ALTER COLUMN lm_failure_reason TYPE TEXT;
