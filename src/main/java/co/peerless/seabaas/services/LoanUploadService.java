@@ -5,6 +5,7 @@ import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -149,22 +150,23 @@ public class LoanUploadService {
         this.accountRetrieverClient = accountRetrieverClient;
     }
 
-    @Async
-    public void processFileAsync(MultipartFile file) {
+    public List<LoanUploadModel> processFileAsync(MultipartFile file) {
         validateRequest(file);
         File tempFile = createTempFile(file);
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
         log.info("loan update sRequest {}", loanRequests);
         if (!loanRequests.isEmpty()) {
             loanRequests = repository.saveAll(loanRequests);
-            processLoanRequests(loanRequests);
         } else {
             log.info("No valid loan  upload requests found to save.");
+            throw new BadRequestException("No valid loan upload requests found to process.");
         }
+        return loanRequests;
     }
 
 
-    private void processLoanRequests(List<LoanUploadModel> loanRequests) {
+    @Async
+    public void processLoanRequests(List<LoanUploadModel> loanRequests) {
         String token = CommonUtil.getCurrentUserToken();
         List<String> errors = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
@@ -175,17 +177,24 @@ public class LoanUploadService {
         for (LoanUploadModel uploadModel : loanRequests) {
             log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
             LoanRequestModel loanRequestModel = new LoanRequestModel();
-            loanUploadMapper.setLoanRequestDetails(loanRequestModel,  uploadModel, businessData);
+            loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
             loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
             CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
             if (customerProfileResponseDto != null) {
                 if (uploadModel.getAcctNo() != null) {
-                    String branchCode = commonUtil.getCustomerBranchCode(uploadModel.getAcctNo());
-                    loanRequestModel.setCustomerBranch(branchCode);
+                    try {
+                        String branchCode = commonUtil.getCustomerBranchCode(uploadModel.getAcctNo());
+                        loanRequestModel.setCustomerBranch(branchCode);
+                    } catch (Exception exception) {
+                        errors.add("Error retrieving branch code for account number " + uploadModel.getAcctNo());
+                    }
                 }
                 loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
-                loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountRetrieverClient,
-                        customerProfileResponseDto, token);
+                AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(loanRequestModel,
+                        accountRetrieverClient, token, errors);
+                if (accountResponse != null) {
+                    loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
+                }
             }
             ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
             if (product != null) {
@@ -206,10 +215,9 @@ public class LoanUploadService {
                 try {
                     processApproval(loanRequestModel);
                 } catch (Exception ex) {
-
-
+                    errors.add("error processing loan approval: " + ex.getMessage());
                     log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
-                    uploadModel.setFailureReason(uploadModel.getFailureReason() + " Error during loan approval: " + ex.getMessage());
+                    uploadModel.setFailureReason(String.join("; ", errors));
                     uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
                     repository.save(uploadModel);
                     continue;

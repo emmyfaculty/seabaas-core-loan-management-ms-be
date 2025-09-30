@@ -41,6 +41,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -177,27 +178,46 @@ public class LoanUploadMapper {
 
     }
 
+
+    public AccountRetrieverResponseDto.AccountValue getAccountDetails(LoanRequestModel loanRequestModel,
+                                                                      AccountRetrieverClient accountRetrieverClient,
+                                                                      String token, List<String> errors ) {
+        try {
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(loanRequestModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(token));
+            if(accountDetails.getStatusCode().is2xxSuccessful()){
+                if(Objects.nonNull(accountDetails.getBody()) && accountDetails.getBody().getValue() != null){
+                    return accountDetails.getBody().getValue();
+                }
+            }
+        }catch (Exception exception){
+            exception.printStackTrace();
+            errors.add("Error retrieving account details for account number: " + loanRequestModel.getAcctNo() + " - " + exception.getMessage());
+        }
+        return null;
+    }
+
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
-                                 AccountRetrieverClient accountRetrieverClient,
+                                 AccountRetrieverResponseDto.AccountValue accountValue,
                                  CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto,
-                                 String token
+                                    List<String> errors
     ) {
         loanRequestModel.setAcctNo(uploadModel.getAcctNo());
-        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                .fetchAccountDetails(loanRequestModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(token));
-        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
-        if (accountDetails.getBody() == null && accountDetails.getBody().getValue() == null) {
-            return;
-        }
-        loanRequestModel.setCurrency(accountDetails.getBody().getValue().getCurrencyCode());
-        if (accountDetails.getBody().getValue().getAccountGroup().equalsIgnoreCase("Corporate")) {
-            loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
-        } else {
-            if (profileDtos.getFirstName() != null && profileDtos.getSurname() != null) {
-                loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
+        try {
+            ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
+            loanRequestModel.setCurrency(accountValue.getCurrencyCode());
+            loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
+            if (accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
+                loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
             } else {
-                loanRequestModel.setCustomerName("");
+                if (profileDtos.getFirstName() != null && profileDtos.getSurname() != null) {
+                    loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
+                } else {
+                    loanRequestModel.setCustomerName("");
+                }
             }
+        } catch (Exception ex) {
+            errors.add("Error setting account details for account number: " + loanRequestModel.getAcctNo() + " - " + ex.getMessage());
         }
 
     }
