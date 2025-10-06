@@ -185,7 +185,7 @@ public class LoanUploadService {
                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
                 if (customerProfileResponseDto != null) {
                     loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
-                    AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(loanRequestModel,
+                    AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(uploadModel.getAcctNo(),
                             accountRetrieverClient, token, errors);
                     if (accountResponse != null) {
                         loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
@@ -368,8 +368,6 @@ public class LoanUploadService {
 
         if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
             totalDebitAmount = totalDebitAmount.add(principalOwed);
-
-
             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
                     .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
