@@ -179,12 +179,12 @@ public class LoanUploadMapper {
     }
 
 
-    public AccountRetrieverResponseDto.AccountValue getAccountDetails(LoanRequestModel loanRequestModel,
+    public AccountRetrieverResponseDto.AccountValue getAccountDetails(String accountNo,
                                                                       AccountRetrieverClient accountRetrieverClient,
                                                                       String token, List<String> errors ) {
         try {
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                    .fetchAccountDetails(loanRequestModel.getAcctNo(), CommonUtil.prependBearerToAccessToken(token));
+                    .fetchAccountDetails(accountNo, CommonUtil.prependBearerToAccessToken(token));
             if(accountDetails.getStatusCode().is2xxSuccessful()){
                 if(Objects.nonNull(accountDetails.getBody()) && accountDetails.getBody().getValue() != null){
                     return accountDetails.getBody().getValue();
@@ -192,7 +192,7 @@ public class LoanUploadMapper {
             }
         }catch (Exception exception){
             exception.printStackTrace();
-            errors.add("Error retrieving account details for account number: " + loanRequestModel.getAcctNo() + " - " + exception.getMessage());
+            errors.add("Error retrieving account details for account number: " + accountNo + " - " + exception.getMessage());
         }
         return null;
     }
