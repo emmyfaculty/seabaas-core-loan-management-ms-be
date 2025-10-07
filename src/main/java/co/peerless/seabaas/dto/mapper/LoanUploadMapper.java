@@ -102,7 +102,6 @@ public class LoanUploadMapper {
         loan.setProductPurpose(getCellValue(getCell(row, headerMap, "product_purpose")));
         loan.setPrincipal(parseDouble(getCellValue(getCell(row, headerMap, "principal"))));
         loan.setInterestRate(parseDouble(getCellValue(getCell(row, headerMap, "interest_rate"))));
-        loan.setTenorValue(parseInteger(getCellValue(getCell(row, headerMap, "tenor_value"))));
         loan.setTenorPeriod(getCellValue(getCell(row, headerMap, "tenor_period")));
         loan.setCustomTenor(parseInteger(getCellValue(getCell(row, headerMap, "custom_tenor"))));
         loan.setCustomTenorDuration(getCellValue(getCell(row, headerMap, "custom_tenor_duration")));
