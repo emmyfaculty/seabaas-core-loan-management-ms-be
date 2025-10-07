@@ -459,45 +459,92 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
 }
 
 
-private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount) {
-    List<LoanRepaymentScheduleDto> scheduleDtos = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, true, false, false, false);
-    int count = 0; // track how many schedules we've marked as paid
+    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount) {
+        List<LoanRepaymentScheduleDto> scheduleDtos =
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, true, false, false, false);
 
-    List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
-    for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : scheduleDtos) {
-        LoanRepaymentScheduleModel loanRepaymentScheduleModel = new LoanRepaymentScheduleModel();
-        loanRepaymentScheduleModel.setGracePeriod(LoanRepaymentScheduleDto.getGracePeriod());
-        loanRepaymentScheduleModel.setDueDate(LoanRepaymentScheduleDto.getDueDate());
-        loanRepaymentScheduleModel.setScheduleStartDate(LoanRepaymentScheduleDto.getScheduleStartDate());
-        loanRepaymentScheduleModel.setTotalAmount(LoanRepaymentScheduleDto.getTotalAmount());
-        loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
-        loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
-        if (count < repaymentCount) {
-            loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentStatus.PAID);
-            count++;
-        } else {
-            loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
+
+        // Accumulators for the combined paid schedules
+        BigDecimal totalPrincipal = BigDecimal.ZERO;
+        BigDecimal totalInterest = BigDecimal.ZERO;
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal totalAccruedInterest = BigDecimal.ZERO;
+        BigDecimal totalDeferredInterest = BigDecimal.ZERO;
+        BigDecimal totalOutstandingPrincipal = BigDecimal.ZERO;
+        BigDecimal totalOpeningPrincipal = BigDecimal.ZERO;
+
+        int count = 0;
+
+        for (LoanRepaymentScheduleDto dto : scheduleDtos) {
+            if (repaymentCount != null && count < repaymentCount) {
+                totalPrincipal = totalPrincipal.add(Optional.ofNullable(dto.getPrincipal()).orElse(BigDecimal.ZERO));
+                totalInterest = totalInterest.add(Optional.ofNullable(dto.getInterest()).orElse(BigDecimal.ZERO));
+                totalAmount = totalAmount.add(Optional.ofNullable(dto.getTotalAmount()).orElse(BigDecimal.ZERO));
+                totalAccruedInterest = totalAccruedInterest.add(Optional.ofNullable(dto.getAccuredInterest()).orElse(BigDecimal.ZERO));
+                totalDeferredInterest = totalDeferredInterest.add(Optional.ofNullable(dto.getDeferredInterest()).orElse(BigDecimal.ZERO));
+                totalOutstandingPrincipal = totalOutstandingPrincipal.add(Optional.ofNullable(dto.getOutstandingPrincialBalance()).orElse(BigDecimal.ZERO));
+                totalOpeningPrincipal = totalOpeningPrincipal.add(Optional.ofNullable(dto.getOpeningPrincialBalance()).orElse(BigDecimal.ZERO));
+                count++;
+            } else {
+                LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
+                model.setGracePeriod(dto.getGracePeriod());
+                model.setDueDate(dto.getDueDate());
+                model.setScheduleStartDate(dto.getScheduleStartDate());
+                model.setTotalAmount(dto.getTotalAmount());
+                model.setPrincipal(dto.getPrincipal());
+                model.setInterest(dto.getInterest());
+                model.setPaymentStatus(dto.getPaymentStatus());
+                model.setCreatedBy(dto.getCreatedBy());
+                model.setCreatedById(dto.getCreatedById());
+                model.setDateCreated(dto.getDateCreated());
+                model.setLastModifiedBy(dto.getLastModifiedBy());
+                model.setLastModifiedById(dto.getLastModifiedById());
+                model.setLastModifiedDate(dto.getLastModifiedDate());
+                model.setLoanId(dto.getLoanId());
+                model.setCurrency(dto.getCurrency());
+                model.setTenantId(dto.getTenantId());
+                model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
+                model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
+                model.setInterestAccrued(dto.getAccuredInterest());
+                model.setDeferredInterest(dto.getDeferredInterest());
+                model.setPeriodsInDay(dto.getPeriodsInDay());
+                loanRepaymentScheduleModels.add(model);
+            }
         }
-        loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
-        loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
-        loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
-        loanRepaymentScheduleModel.setLastModifiedBy(LoanRepaymentScheduleDto.getLastModifiedBy());
-        loanRepaymentScheduleModel.setLastModifiedById(LoanRepaymentScheduleDto.getLastModifiedById());
-        loanRepaymentScheduleModel.setLastModifiedDate(LoanRepaymentScheduleDto.getLastModifiedDate());
-        loanRepaymentScheduleModel.setLoanId(LoanRepaymentScheduleDto.getLoanId());
-        loanRepaymentScheduleModel.setCurrency(LoanRepaymentScheduleDto.getCurrency());
-        loanRepaymentScheduleModel.setTenantId(LoanRepaymentScheduleDto.getTenantId());
-        loanRepaymentScheduleModel.setOpeningPrincipalBalance(LoanRepaymentScheduleDto.getOpeningPrincialBalance());
-        loanRepaymentScheduleModel
-                .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
-        loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
-        loanRepaymentScheduleModel.setDeferredInterest(LoanRepaymentScheduleDto.getDeferredInterest());
-        loanRepaymentScheduleModel.setPeriodsInDay(LoanRepaymentScheduleDto.getPeriodsInDay());
-        loanRepaymentScheduleModels.add(loanRepaymentScheduleModel);
+
+        // If there were any paid schedules, combine them into one record
+        if (repaymentCount != null && repaymentCount > 0) {
+            LoanRepaymentScheduleDto firstDto = scheduleDtos.get(0);
+            LoanRepaymentScheduleDto lastPaidDto = scheduleDtos.get(repaymentCount - 1);
+
+            LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
+            paidModel.setGracePeriod(firstDto.getGracePeriod());
+            paidModel.setScheduleStartDate(firstDto.getScheduleStartDate());
+            paidModel.setDueDate(lastPaidDto.getDueDate());
+            paidModel.setTotalAmount(totalAmount);
+            paidModel.setPrincipal(totalPrincipal);
+            paidModel.setInterest(totalInterest);
+            paidModel.setPaymentStatus(LoanRepaymentStatus.PAID);
+            paidModel.setCreatedBy(firstDto.getCreatedBy());
+            paidModel.setCreatedById(firstDto.getCreatedById());
+            paidModel.setDateCreated(firstDto.getDateCreated());
+            paidModel.setLastModifiedBy(firstDto.getLastModifiedBy());
+            paidModel.setLastModifiedById(firstDto.getLastModifiedById());
+            paidModel.setLastModifiedDate(firstDto.getLastModifiedDate());
+            paidModel.setLoanId(firstDto.getLoanId());
+            paidModel.setCurrency(firstDto.getCurrency());
+            paidModel.setTenantId(firstDto.getTenantId());
+            paidModel.setOpeningPrincipalBalance(totalOpeningPrincipal);
+            paidModel.setOutstandingPrincipalBalance(totalOutstandingPrincipal);
+            paidModel.setInterestAccrued(totalAccruedInterest);
+            paidModel.setDeferredInterest(totalDeferredInterest);
+            paidModel.setPeriodsInDay(firstDto.getPeriodsInDay());
+            loanRepaymentScheduleModels.add(0, paidModel);
+        }
+        loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+        return loanRepaymentScheduleModels;
     }
-    loanRepaymentScheduleModels = this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
-    return loanRepaymentScheduleModels;
-}
 
 
 private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs, List<String> errors) {
