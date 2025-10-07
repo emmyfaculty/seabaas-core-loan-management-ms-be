@@ -1429,7 +1429,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
 
-
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
             if(loanDetails.getRepaymentAcct()  != null && !loanDetails.getRepaymentAcct().isEmpty()) {
 
@@ -1457,13 +1457,14 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
             loanRepaymentScheduleModel.setDeferredInterest(LoanRepaymentScheduleDto.getDeferredInterest());
             loanRepaymentScheduleModel.setPeriodsInDay(LoanRepaymentScheduleDto.getPeriodsInDay());
-            this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
             if (loanDetails.getIsMoratoriumReq()) {
                 loanDetails.setMoratoriumExpiryDate(startDate);
                 this.loanRepository.save(loanDetails);
             }
+            loanRepaymentScheduleModels.add(loanRepaymentScheduleModel);
         }
+        this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
     }
 
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
@@ -1861,7 +1862,7 @@ public class LoanRepaymentScheduleServiceV1 {
         }
     }
 
-    private int calculateTotalRepaymentPeriods(
+    public int calculateTotalRepaymentPeriods(
             LoanModel loanModel,
             LocalDate startDate,
             LocalDate endDate,

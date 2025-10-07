@@ -44,3 +44,10 @@ CREATE INDEX idx_lm_loan_upload_acct_no ON lm_loan_upload (lm_acct_no);
 
 ALTER TABLE lm_loan_upload
 ALTER COLUMN lm_failure_reason TYPE TEXT;
+
+ALTER TABLE lm_loan_upload
+ADD COLUMN lm_end_date timestamp DEFAULT NULL,
+ADD COLUMN lm_paid_repayment_count INTEGER DEFAULT NULL;
+
+
+

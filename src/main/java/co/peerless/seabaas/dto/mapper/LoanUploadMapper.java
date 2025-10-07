@@ -124,12 +124,13 @@ public class LoanUploadMapper {
     }
 
     public void setRepaymentDetails(LoanUploadModel loan, Row row, Map<String, Integer> headerMap) {
-
         loan.setRepaymentSource(getCellValue(getCell(row, headerMap, "repayment_source")));
         loan.setRepaymentAcct(getCellValue(getCell(row, headerMap, "repayment_acct")));
         loan.setEquityContribution(parseInteger(getCellValue(getCell(row, headerMap, "equity_contribution"))));
         loan.setRepaymentFrequency(getCellValue(getCell(row, headerMap, "repayment_frequency")));
         loan.setRepaymentPattern(getCellValue(getCell(row, headerMap, "repayment_pattern")));
+        loan.setEndDate(parseDateTime(getCellValue(getCell(row, headerMap, "end_date"))).toLocalDate());
+        loan.setPaidRepaymentCount(parseInteger(getCellValue(getCell(row, headerMap, "paid_repayment_count"))));
         loan.setBulletType(getCellValue(getCell(row, headerMap, "bullet_type")));
         LocalDateTime dateTime = parseDateTime(getCellValue(getCell(row, headerMap, "repayment_start_date")));
         loan.setRepaymentStartDate(dateTime.toLocalDate());
