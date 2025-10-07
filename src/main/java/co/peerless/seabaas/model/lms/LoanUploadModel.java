@@ -121,6 +121,12 @@ public class LoanUploadModel {
     @Column(name = "lm_booking_date")
     private String bookingDate;
 
+    @Column(name = "lm_end_date")
+    private LocalDate endDate;
+
+    @Column(name = "lm_paid_repayment_count")
+    private Integer paidRepaymentCount;
+
     @Column(name = "lm_validation_status")
     private String validationStatus;
 
