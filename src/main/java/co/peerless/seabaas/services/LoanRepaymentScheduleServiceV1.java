@@ -315,9 +315,16 @@ public class LoanRepaymentScheduleServiceV1 {
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
-        LocalDate endDate = calculateLoanEndDate(startDate,
-                loanDetails.getTenorValue(),
-                loanDetails.getTenorPeriod().name());
+        LocalDate endDate;
+        if("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+            endDate = calculateLoanEndDate(startDate,
+                    loanDetails.getTenorValue(),
+                    loanDetails.getCustomTenorDuration().name());
+        }else {
+            endDate = calculateLoanEndDate(startDate,
+                    loanDetails.getTenorValue(),
+                    loanDetails.getTenorPeriod().name());
+        }
 
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
@@ -552,9 +559,16 @@ public class LoanRepaymentScheduleServiceV1 {
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
-        LocalDate endDate = calculateLoanEndDate(startDate,
-                loanDetails.getTenorValue(),
-                loanDetails.getTenorPeriod().name());
+        LocalDate endDate;
+        if("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+            endDate = calculateLoanEndDate(startDate,
+                    loanDetails.getTenorValue(),
+                    loanDetails.getCustomTenorDuration().name());
+        }else {
+            endDate = calculateLoanEndDate(startDate,
+                    loanDetails.getTenorValue(),
+                    loanDetails.getTenorPeriod().name());
+        }
 
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
@@ -795,8 +809,6 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getTenorValue(),
                     loanDetails.getTenorPeriod().name());
         }
-
-
         int originalTotalPeriods = 0;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -1214,13 +1226,16 @@ public class LoanRepaymentScheduleServiceV1 {
                 ?  loanDetails.getIsSlab() != null &&  loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
-        LocalDate maturityDate = switch (loanDetails.getTenorPeriod()) {
-            case HOURS -> throw new IllegalArgumentException("HOURS not supported");
-            case DAYS -> startDate.plusDays(loanDetails.getTenorValue());
-            case WEEKS -> startDate.plusWeeks(loanDetails.getTenorValue());
-            case MONTHS -> startDate.plusMonths(loanDetails.getTenorValue());
-            case YEARS -> startDate.plusYears(loanDetails.getTenorValue());
-        };
+            LocalDate maturityDate;
+            if("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+                maturityDate = calculateLoanEndDate(startDate,
+                        loanDetails.getTenorValue(),
+                        loanDetails.getCustomTenorDuration().name());
+            }else {
+                maturityDate = calculateLoanEndDate(startDate,
+                        loanDetails.getTenorValue(),
+                        loanDetails.getTenorPeriod().name());
+            }
 
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
