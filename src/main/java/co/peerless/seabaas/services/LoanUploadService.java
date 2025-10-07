@@ -464,8 +464,6 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
                 loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, true, false, false, false);
 
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
-
-        // Accumulators for the combined paid schedules
         BigDecimal totalPrincipal = BigDecimal.ZERO;
         BigDecimal totalInterest = BigDecimal.ZERO;
         BigDecimal totalAmount = BigDecimal.ZERO;
