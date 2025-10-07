@@ -682,7 +682,7 @@ private void validateHeaderMap(Map<String, Integer> headerMap) throws IOExceptio
     String[] requiredHeaders = {
             "customer_id", "acct_no", "product_purpose", "principal", "interest_rate",
             "paid_repayment_count", "end_date",
-            "tenor_value", "tenor_period", "is_moratorium_req", "moratorium_value",
+            "tenor_period", "is_moratorium_req", "moratorium_value",
             "moratorium_period", "moratorium_duration", "disburse_method", "disburse_acct",
             "disburse_date", "is_disburse_not_req", "repayment_source", "repayment_acct",
             "equity_contribution", "repayment_frequency", "repayment_pattern",
