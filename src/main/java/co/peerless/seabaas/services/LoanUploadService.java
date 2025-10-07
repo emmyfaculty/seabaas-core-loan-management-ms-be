@@ -283,12 +283,12 @@ public class LoanUploadService {
         if(uploadModel.getPaidRepaymentCount() != null && uploadModel.getPaidRepaymentCount() > 0){
             repaymentCount = uploadModel.getPaidRepaymentCount();
         }
-        List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos = generateRepaymentSchedule(updatedLoanRequest.getRequestId(), loanModel, repaymentCount);
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos = generateRepaymentSchedule(updatedLoanRequest.getRequestId(), loanModel, repaymentCount, uploadModel.getEndDate());
         Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection = new ArrayList<>(loanRepaymentScheduleDtos);
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
         loanModel = loanRepository.save(loanModel);
-        processLoanAccountPayments(loanModel, loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto, product);
+//        processLoanAccountPayments(loanModel, loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto, product);
         log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
@@ -459,9 +459,9 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
 }
 
 
-    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount) {
+    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount, LocalDate endDate) {
         List<LoanRepaymentScheduleDto> scheduleDtos =
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, true, false, false, false);
+                loanRepaymentScheduleService.generateLoanRepaymentScheduleUpload(loanModel, endDate);
 
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
         BigDecimal totalPrincipal = BigDecimal.ZERO;
@@ -475,7 +475,7 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
         int count = 0;
 
         for (LoanRepaymentScheduleDto dto : scheduleDtos) {
-            if (repaymentCount != null && count < repaymentCount) {
+            if (repaymentCount != null && repaymentCount > 0 && count < repaymentCount) {
                 totalPrincipal = totalPrincipal.add(Optional.ofNullable(dto.getPrincipal()).orElse(BigDecimal.ZERO));
                 totalInterest = totalInterest.add(Optional.ofNullable(dto.getInterest()).orElse(BigDecimal.ZERO));
                 totalAmount = totalAmount.add(Optional.ofNullable(dto.getTotalAmount()).orElse(BigDecimal.ZERO));
@@ -511,11 +511,9 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
             }
         }
 
-        // If there were any paid schedules, combine them into one record
         if (repaymentCount != null && repaymentCount > 0) {
             LoanRepaymentScheduleDto firstDto = scheduleDtos.get(0);
             LoanRepaymentScheduleDto lastPaidDto = scheduleDtos.get(repaymentCount - 1);
-
             LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
             paidModel.setGracePeriod(firstDto.getGracePeriod());
             paidModel.setScheduleStartDate(firstDto.getScheduleStartDate());
