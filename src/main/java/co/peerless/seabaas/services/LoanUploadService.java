@@ -492,7 +492,7 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
                 model.setDueDate(dto.getDueDate());
                 model.setScheduleStartDate(dto.getScheduleStartDate());
                 model.setTotalAmount(dto.getTotalAmount());
-                model.setPrincipal(dto.getPrincipal());
+                model.setPrincipal(totalPrincipal);
                 model.setInterest(dto.getInterest());
                 model.setPaymentStatus(dto.getPaymentStatus());
                 model.setCreatedBy(dto.getCreatedBy());
@@ -517,7 +517,7 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
             LoanRepaymentScheduleDto firstDto = scheduleDtos.get(0);
             LoanRepaymentScheduleDto lastPaidDto = scheduleDtos.get(repaymentCount - 1);
             LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
-            paidModel.setGracePeriod(firstDto.getGracePeriod());
+            paidModel.setGracePeriod(lastPaidDto.getGracePeriod());
             paidModel.setScheduleStartDate(firstDto.getScheduleStartDate());
             paidModel.setDueDate(lastPaidDto.getDueDate());
             paidModel.setTotalAmount(totalAmount);
