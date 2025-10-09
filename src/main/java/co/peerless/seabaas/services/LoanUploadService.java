@@ -19,7 +19,6 @@ import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
-import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
@@ -73,7 +72,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static co.peerless.seabaas.services.LoanService.ACTIVE;
 import static co.peerless.seabaas.services.LoanService.APPROVED;
@@ -83,7 +82,6 @@ import static co.peerless.seabaas.util.CommonUtil.generateUniqueLoanAccountNumbe
 import static co.peerless.seabaas.util.CommonUtil.getCurrentUserProfile;
 import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
-import static co.peerless.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
@@ -112,7 +110,6 @@ public class LoanUploadService {
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepository loanRepository;
     private final ModelMapper modelMapper;
-
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
@@ -155,20 +152,21 @@ public class LoanUploadService {
         this.accountRetrieverClient = accountRetrieverClient;
     }
 
-    public List<LoanUploadModel> processFileAsync(MultipartFile file) {
+    public List<LoanUploadModel> processFileAsync(MultipartFile file, String loanAccount) {
         validateRequest(file);
         File tempFile = createTempFile(file);
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
-        log.info("loan update sRequest {}", loanRequests);
-        if (!loanRequests.isEmpty()) {
-            loanRequests = repository.saveAll(loanRequests);
-        } else {
-            log.info("No valid loan  upload requests found to save.");
+        log.info("Loan upload requests: {}", loanRequests);
+
+        if (loanRequests.isEmpty()) {
+            log.info("No valid loan upload requests found to save.");
             throw new BadRequestException("No valid loan upload requests found to process.");
         }
-        return loanRequests;
+        for (LoanUploadModel loanUpload : loanRequests) {
+            loanUpload.setLoanAccount(loanAccount);
+        }
+        return repository.saveAll(loanRequests);
     }
-
 
     @Async
     public void processLoanRequests(List<LoanUploadModel> loanRequests) {
@@ -288,7 +286,8 @@ public class LoanUploadService {
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
         loanModel = loanRepository.save(loanModel);
-//        processLoanAccountPayments(loanModel, loanRequestModel, loanRequestModel.getLoanAccount(), auditMetaInfoDto, product);
+        processLoanDisbursement(loanModel, uploadModel);
+        processPaymentRepayment(loanModel, uploadModel,product, loanRepaymentScheduleDtos);
         log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
@@ -307,141 +306,109 @@ public class LoanUploadService {
 }
 
 
-private void processLoanAccountPayments(LoanModel loanModel, LoanRequestModel newLoanRequest, String newLoanAccountNumber,
-                                        AuditMetaInfoDto auditMetaInfoDto, ProductResponseDto product) {
-    BigDecimal totalPenalty = BigDecimal.ZERO;
-    BigDecimal totalInterestAccrued = BigDecimal.ZERO;
-    BigDecimal principalOwed = loanModel.getPrincipal();
-    String extraErrorMessage;
-    List<String> successfulJournalTransactionIds = new ArrayList<>();
-    try {
+private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
+                                        ProductResponseDto product, List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos) {
 
-        postPaymentJournal(totalPenalty, totalInterestAccrued, principalOwed, loanModel, newLoanRequest, product,
-                newLoanAccountNumber, auditMetaInfoDto, successfulJournalTransactionIds);
+    try {
+        for (LoanRepaymentScheduleModel loanRepaymentScheduleDto : loanRepaymentScheduleDtos) {
+            if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+
+                processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
+                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
+            }
+        }
 
     } catch (Exception ex) {
-
-        log.error("LoanUploadService | Error paying loan principal for loan ID ["
-                + loanModel.getLoanId() + "]", ex);
-        extraErrorMessage = ex.getMessage().substring(ex.getMessage().lastIndexOf(":") + 1);
         throw new LoanRestructuringException(
-                String.format("Oops! We encountered an error while paying loan principal  this loan ID - %s %s", loanModel.getLoanId(), extraErrorMessage),
+                String.format("Oops! We encountered processing disbursement - %s %s", loanModel.getLoanId(), ex.getMessage()),
                 HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
 }
 
-private void postPaymentJournal(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, LoanModel oldLoan, LoanRequestModel newLoanRequest, ProductResponseDto productResponseDto,
-                                String newLoanAccountNumber, AuditMetaInfoDto auditMetaInfoDto, List<String> successfulJournalTransactionIds) {
-
-    try {
-        JournalResponseStatus journalResponseStatus;
-        TransactionJournalDto transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
-                newLoanAccountNumber, oldLoan, newLoanRequest, auditMetaInfoDto, productResponseDto);
-        log.info("LoanUploadService | Processing loan restructuring outstanding payments for Approver branch [{}]",
-                oldLoan.getReviewerBranch());
-        journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
-        if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
-            successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
-        }
-        log.info("LoanUploadService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
-    } catch (Exception e) {
-        log.error("LoanUploadService | Error processing loan restructuring journal posting", e);
-        throw e;
-    }
-}
 
 
-private TransactionJournalDto buildCustomerJournalDto(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, String newLoanAccountNumber,
-                                                      LoanModel oldLoan, LoanRequestModel newLoanRequest, AuditMetaInfoDto auditMetaInfoDto,
-                                                      ProductResponseDto productResponseDto) {
+ private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel) {
+        String narration =  "Principal Disbursement - " + loanModel.getAcctNo();
+     TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
+             loanUploadModel.getLoanAccount(),
+             loanModel.getLoanAccount(),
+             narration, loanModel.getPrincipal(), loanModel.getCurrency());
+     loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
 
-    List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
-    BigDecimal totalDebitAmount = BigDecimal.ZERO;
-    if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
-        totalDebitAmount = totalDebitAmount.add(totalPenalty);
-        Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                productResponseDto.getResponseData().getAccountingEntries(),
-                AccountEventEnum.PenaltyRepayment);
-        AccountingEntryDto accountingEntry = accountingEntryOptional.get();
-        accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
-                        .creditAccountNumber(ledger.getAccountNumber())
-                        .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PenaltyRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-                        .creditAmount(roundBigDecimalAmount(totalPenalty))
-                        .build();
+ }
 
-                creditEntries.add(creditEntry);
-            }
-        });
+
+    private void processRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
+                                  LoanRepaymentScheduleModel loanRepaymentScheduleModel,
+                                  ProductResponseDto product) {
+
+        String narration =  "Principal Repayment- " + loanModel.getAcctNo();
+        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
+                loanModel.getLoanAccount(),
+                loanUploadModel.getLoanAccount(),
+                narration, loanRepaymentScheduleModel.getPrincipal(), loanModel.getCurrency());
+        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
 
     }
+    private void  processInterestPayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
+                                         LoanRepaymentScheduleModel loanRepaymentScheduleModel,
+                                         ProductResponseDto product) {
 
-    if (interestAccrued.compareTo(BigDecimal.ZERO) > 0) {
-
-        totalDebitAmount = totalDebitAmount.add(interestAccrued);
-        Optional<AccountingEntryDto> accountingEntryOptional = CommonUtil.findAccountingEntryByEventName(
-                productResponseDto.getResponseData().getAccountingEntries(),
+        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                product.getResponseData().getAccountingEntries(),
                 AccountEventEnum.InterestRepayment);
-
-        AccountingEntryDto accountingEntry = accountingEntryOptional.get();
-        accountingEntry.getAccountingEntryLedgers().forEach(ledger -> {
+        AtomicReference<String> creditAccount = new AtomicReference<>("");
+        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
             if (ledger.getType().equalsIgnoreCase("Credit")) {
-                TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
-                        .creditAccountNumber(ledger.getAccountNumber())
-                        .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.InterestRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-                        .creditAmount(roundBigDecimalAmount(interestAccrued))
-                        .build();
-
-                creditEntries.add(creditEntry);
+                 creditAccount.set(ledger.getAccountNumber());
             }
         });
 
+        String narration =  "Interest Disbursement - " + loanModel.getAcctNo();
+        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
+                creditAccount.get(),
+                loanUploadModel.getLoanAccount(),
+                narration, loanRepaymentScheduleModel.getInterest(), loanModel.getCurrency());
+        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
     }
 
-    if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
-        totalDebitAmount = totalDebitAmount.add(principalOwed);
+
+
+
+    private TransactionJournalDto buildCustomerJournalDto(LoanModel loanModel, String creditAccount, String debitAccount, String narration, BigDecimal amount, String currency) {
         TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
-                .creditAccountNumber(oldLoan.getLoanAccount())
-                .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-                .creditAmount(roundBigDecimalAmount(principalOwed))
+                .creditAccountNumber(creditAccount)
+                .creditNarration(narration)
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .creditAmount(roundBigDecimalAmount(amount))
                 .build();
-        creditEntries.add(creditEntry);
-    }
-
-
-    auditMetaInfoDto.setDebitAccountLedgers(newLoanAccountNumber);
-
-    String commaSeparatedCreditAccounts = creditEntries.stream()
-            .map(TransactionJournalDto.CreditEntries::getCreditAccountNumber)
-            .collect(Collectors.joining(","));
-
-    auditMetaInfoDto.setCreditAccountLedgers(commaSeparatedCreditAccounts);
-
 
     TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
-            .debitAccountNumber(newLoanAccountNumber)
-            .debitNarration(String.format("Loan Booking - Loan: %s - Loan Ref: %s", oldLoan.getProductName(), oldLoan.getLoanAccount()))
-            .debitAmount(roundBigDecimalAmount(totalDebitAmount))
+            .debitAccountNumber(debitAccount)
+            .debitNarration(narration)
+            .transactionCategory(2)
+            .transactionSubSource(32)
+            .debitAmount(roundBigDecimalAmount(amount))
             .build();
 
     return TransactionJournalDto.builder()
             .requestId(UUID.randomUUID().toString())
-            .initiatedBy(newLoanRequest.getCreatedBy())
-            .approvedBy(newLoanRequest.getReviewedBy())
-            .transactionCategory(TRANSACTION_CATEGORY)
-            .loanContractId(oldLoan.getLoanId().toString())
-            .transactionSource(TRANSACTION_SOURCE)
-            .transactionSubSource(TRANSACTION_SUBSOURCE)
-            .initiatedByBranchCode(newLoanRequest.getInitiatorBranch())
-            .approvedByBranchCode(newLoanRequest.getReviewerBranch())
+            .initiatedBy(SYSTEM_NAME)
+            .approvedBy(SYSTEM_NAME)
+            .transactionSource(11)
+            .transactionSubSource(32)
+            .transactionCategory(2)
+            .initiatedByBranchCode("HQ")
+            .approvedByBranchCode("HQ")
             .thirdPartySource(SYSTEM_NAME)
-            .currencyCode(newLoanRequest.getCurrency())
+            .channelId("EOC_001")
+            .currencyCode(currency)
             .approvedDate(getUTCDateTimeStamp())
             .initiatedDate(getUTCDateTimeStamp())
             .valueDate(getUTCDateTimeStamp())
-            .creditEntries(creditEntries)
+            .creditEntries(List.of(creditEntry))
             .debitEntries(List.of(debitEntry))
             .build();
 }

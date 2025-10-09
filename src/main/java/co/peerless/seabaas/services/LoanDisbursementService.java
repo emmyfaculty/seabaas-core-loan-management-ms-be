@@ -1259,35 +1259,11 @@ public class LoanDisbursementService {
             String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
             String value = journalResponseNode.has("Value") ? "Value" : "value";
             String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
-            String journalTransactionId;
+            String journalTransactionId  = "";
 
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
-            } else {
-                // Addresses the issue where CAMs actually executes the transaction successfully but then returns an error in the response.
-                // This code segment will query CAMs to confirm whether there is a transaction with this request Id.
-                if (requestId != null && HttpStatus.INTERNAL_SERVER_ERROR.equals(response.getStatusCode())) {
-                    TransactionResponseBodyDto transactionResponse = accountTransactionsRetriever.getTransactionByRequestId(requestId);
-                    Optional<TransactionResponseBodyDto.Transaction> transactionOptional = transactionResponse.getTransactions()
-                            .stream()
-                            .filter(transaction -> CommonUtil.bigDecimalFuzzyCompare(transaction.getTransactionAmount(),
-                                    transactionJournalDto.getDebitEntries()
-                                            .stream().map(TransactionJournalDto.DebitEntries::getDebitAmount)
-                                            .reduce(BigDecimal.ZERO, BigDecimal::add), BigDecimal.valueOf(0.01)) == 0)
-                            .findFirst();
-                    if (transactionOptional.isPresent()) {
-                        TransactionResponseBodyDto.Transaction transaction = transactionOptional.get();
-                        return JournalResponseStatus.builder()
-                                .transactionId(transaction.getTransactionId())
-                                .is_posting_success(true)
-                                .journal_response_body(journalResponseNode.toString())
-                                .build();
-                    }
-                }
-                errors = journalResponseNode.get(errors).asText() + " | " + journalResponseNode.get(errorMessage).asText();
-                log.error("An error occurred while trying to post journal transaction: Exception details: {}", errors);
-                throw new InternalErrorException("An error occurred while trying to post journal transaction: Exception details: " + objectMapper.writeValueAsString(transactionJournalDto) + " | " + objectMapper.writeValueAsString(journalResponseNode));
             }
             journalResponseStatus = JournalResponseStatus.builder()
                     .transactionId(journalTransactionId)
