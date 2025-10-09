@@ -370,8 +370,6 @@ public class LoanDisbursementService {
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }
                         if (!taxCreditEntries.isEmpty() && !taxDebitEntries.isEmpty() &&  journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
-
-
                             transactionJournalDto = TransactionJournalDto.builder()
                                     .requestId(UUID.randomUUID().toString())
                                     .initiatedBy(loanRequest.getCreatedBy())
@@ -899,8 +897,8 @@ public class LoanDisbursementService {
     @Transactional
     public void applyUpfrontTaxDeductionsOnLoanDisbursed(final LoanDetailDto loanDetailDto, final LoanTranchModel disbursementModel,
                                                          BigDecimal approvedPrincipleAmount, final ProductResponseDto productResponseDto,
-                                                         AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> chargeAndTaxCreditEntries,
-                                                         List<TransactionJournalDto.DebitEntries> chargeAndTaxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                         AccountEventEnum eventName, List<TransactionJournalDto.CreditEntries> taxCreditEntries,
+                                                         List<TransactionJournalDto.DebitEntries> taxDebitEntries, Collection<ChargeAndTaxModel> chargeAndTaxModels,
                                                          List<TransactionJournalDto.CreditEntries> chargeAndCreditEntries
     ) {
 
@@ -939,10 +937,10 @@ public class LoanDisbursementService {
                                                             loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
                                                     .debitAccountNumber(credit.getCreditAccountNumber())
                                                     .build();
-                                            chargeAndTaxDebitEntries.add(taxDebitEntry);
+                                            taxDebitEntries.add(taxDebitEntry);
                                         }
                                     }
-                                    chargeAndTaxCreditEntries.add(taxCreditEntry);
+                                    taxCreditEntries.add(taxCreditEntry);
 
                                     // create a chargeAndTax object representing the transaction that will later be logged into the database
                                     ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, disbursementModel, taxResponseBodyDto, totalPayableTax);
