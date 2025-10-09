@@ -19,18 +19,25 @@ import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
+import co.peerless.seabaas.enums.BatchPostStatus;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanUploadStatus;
+import co.peerless.seabaas.enums.PostItem;
+import co.peerless.seabaas.enums.PostProcess;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.WebHookStatus;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
+import co.peerless.seabaas.model.lms.JournalPostRepayModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
+import co.peerless.seabaas.repository.lms.JournalRepaymentPostRepository;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
@@ -65,6 +72,7 @@ import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -115,6 +123,8 @@ public class LoanUploadService {
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final JournalRepaymentPostRepository journalPostingRepository;
+
 
     public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository,
                              LoanRequestRepository loanRequestRepository,
@@ -130,7 +140,7 @@ public class LoanUploadService {
                              RetrieveProductCreditFactoryDetails productDetails,
                              LoanDisbursementService loanDisbursementService,
                              LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                             AccountRetrieverClient accountRetrieverClient) {
+                             AccountRetrieverClient accountRetrieverClient, JournalRepaymentPostRepository journalPostingRepository) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -150,6 +160,7 @@ public class LoanUploadService {
         this.loanDisbursementService = loanDisbursementService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.accountRetrieverClient = accountRetrieverClient;
+        this.journalPostingRepository = journalPostingRepository;
     }
 
     public List<LoanUploadModel> processFileAsync(MultipartFile file, String loanAccount) {
@@ -314,7 +325,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
             if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
 
                 processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
-                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
+//                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
             }
         }
 
@@ -343,14 +354,111 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                                   LoanRepaymentScheduleModel loanRepaymentScheduleModel,
                                   ProductResponseDto product) {
 
-        String narration =  "Principal Repayment- " + loanModel.getAcctNo();
-        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
-                loanModel.getLoanAccount(),
-                loanUploadModel.getLoanAccount(),
-                narration, loanRepaymentScheduleModel.getPrincipal(), loanModel.getCurrency());
-        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
+
+        List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
+        List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                product.getResponseData().getAccountingEntries(),
+                AccountEventEnum.InterestRepayment);
+        AtomicReference<String> creditAccount = new AtomicReference<>("");
+        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
+                creditAccount.set(ledger.getAccountNumber());
+            }
+        });
+
+        //principal repayment (Credit)
+        debitEntries.add(TransactionJournalDto.DebitEntries.builder()
+                .debitAccountNumber(loanModel.getLoanAccount())
+                .debitNarration("Principal Repayment - " + loanModel.getAcctNo())
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .debitAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getPrincipal()))
+                .build());
+
+
+        // principal repayment
+        creditEntries.add(TransactionJournalDto.CreditEntries.builder()
+                .creditAccountNumber(loanUploadModel.getLoanAccount())
+                .creditNarration("Principal Repayment - " + loanModel.getAcctNo())
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .creditAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getPrincipal()))
+                .build());
+
+
+        //interest repayment (Credit)
+        debitEntries.add(TransactionJournalDto.DebitEntries.builder()
+                .debitAccountNumber(loanUploadModel.getLoanAccount())
+                .debitNarration("Interest Repayment - " + loanModel.getAcctNo())
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .debitAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getInterest()))
+                .build());
+
+        //interest repayment (Credit)
+        creditEntries.add(TransactionJournalDto.CreditEntries.builder()
+                .creditAccountNumber(creditAccount.get())
+                .creditNarration("Interest Repayment - " + loanModel.getAcctNo())
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .creditAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getInterest()))
+                .build());
+
+
+
+        TransactionJournalDto journalDto = TransactionJournalDto.builder()
+                .requestId(UUID.randomUUID().toString())
+                .initiatedBy(SYSTEM_NAME)
+                .approvedBy(SYSTEM_NAME)
+                .transactionSource(11)
+                .transactionSubSource(32)
+                .transactionCategory(2)
+                .initiatedByBranchCode("HQ")
+                .approvedByBranchCode("HQ")
+                .thirdPartySource(SYSTEM_NAME)
+                .channelId("EOC_001")
+                .currencyCode(loanModel.getCurrency())
+                .approvedDate(getUTCDateTimeStamp())
+                .initiatedDate(getUTCDateTimeStamp())
+                .valueDate(getUTCDateTimeStamp())
+                .creditEntries(creditEntries)
+                .debitEntries(debitEntries)
+                .build();
+        try {
+
+
+            JournalResponseStatus journalStatusResponse = loanDisbursementService.postJournalEntry(journalDto);
+            if (journalStatusResponse == null || !journalStatusResponse.is_posting_success()) {
+                log.error("Journal posting failed for loan account: {}", loanModel.getAcctNo());
+                throw new RuntimeException("Failed to post journal entry");
+            }
+
+            if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
+
+                loanRepaymentScheduleModel.setPrincipalPaid(loanRepaymentScheduleModel.getPrincipal());
+                loanRepaymentScheduleModel.setInterestPaid((loanRepaymentScheduleModel.getInterest()));
+                loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+
+            }
+        }catch (Exception exception) {
+            log.error("Error processing repayment for loan account {}: {}", loanModel.getAcctNo(), exception.getMessage());
+            throw new RuntimeException("Error processing repayment: " + exception.getMessage());
+        }
 
     }
+
+
+    private void  logRepayment(LoanModel loanModel, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
+        log.info("Processed repayment for Loan Account: {}, Schedule ID: {}, Principal Paid: {}, Interest Paid: {}",
+                loanModel.getAcctNo(),
+                loanRepaymentScheduleModel.getId(),
+                loanRepaymentScheduleModel.getPrincipalPaid(),
+                loanRepaymentScheduleModel.getInterestPaid());
+    }
+
+
     private void  processInterestPayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
                                          LoanRepaymentScheduleModel loanRepaymentScheduleModel,
                                          ProductResponseDto product) {
@@ -370,7 +478,92 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 creditAccount.get(),
                 loanUploadModel.getLoanAccount(),
                 narration, loanRepaymentScheduleModel.getInterest(), loanModel.getCurrency());
-        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
+        JournalResponseStatus journalStatusResponse =  loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
+        if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
+            loanRepaymentScheduleModel.setInterestPaid((loanRepaymentScheduleModel.getInterest()));
+            loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
+
+            for (int i = 0; i < buildCustomerJournalDto.getCreditEntries().size(); i++) {
+                TransactionJournalDto.CreditEntries creditEntries = buildCustomerJournalDto.getCreditEntries().get(i);
+                TransactionJournalDto.DebitEntries debitEntries = buildCustomerJournalDto.getDebitEntries().get(i);
+                saveJournalPostRepay(
+                        loanModel,
+                        loanRepaymentScheduleModel,
+                        journalStatusResponse,
+                        buildCustomerJournalDto,
+                        creditEntries,
+                        debitEntries
+                );
+            }
+
+        }
+
+    }
+
+    private void saveJournalPostRepay(LoanModel loanModel, LoanRepaymentScheduleModel loanRepaymentScheduleModel,
+                                      JournalResponseStatus journalStatusResponse, TransactionJournalDto buildCustomerJournalDto,
+                                      TransactionJournalDto.CreditEntries creditEntries,
+                                      TransactionJournalDto.DebitEntries debitEntries ) {
+
+
+        JournalPostRepayModel journalPost = new JournalPostRepayModel();
+        journalPost.setLoanId(loanModel.getLoanId());
+        journalPost.setScheduleId(loanRepaymentScheduleModel.getId());
+        journalPost.setLmRunId(buildCustomerJournalDto.getRequestId());
+        journalPost.setBatchId(buildCustomerJournalDto.getRequestId());
+        journalPost.setGroupReqId(buildCustomerJournalDto.getRequestId());
+        journalPost.setRequestId(buildCustomerJournalDto.getRequestId());
+        journalPost.setSingleRequestId(buildCustomerJournalDto.getRequestId());
+        journalPost.setPostItemType(loanRepaymentScheduleModel.getInterest().compareTo(BigDecimal.ZERO) > 0
+                ? PostItem.INTEREST : PostItem.PRINCIPAL);
+        journalPost.setRepaymentType("");
+        journalPost.setLienRequestId(null);
+        journalPost.setInitiatedByBranchCode(buildCustomerJournalDto.getInitiatedByBranchCode() != null
+                ? buildCustomerJournalDto.getInitiatedByBranchCode() : "HQ");
+        journalPost.setApprovedByBranchCode(buildCustomerJournalDto.getApprovedByBranchCode() != null
+                ? buildCustomerJournalDto.getApprovedByBranchCode() : "HQ");
+        journalPost.setBranchCode(loanModel.getCustomerBranch() != null ? loanModel.getCustomerBranch() : "");
+        journalPost.setDebitAccountNumber(debitEntries.getDebitAccountNumber());
+        journalPost.setDebitNarration(debitEntries.getDebitNarration());
+        journalPost.setCreditAccountNumber(creditEntries.getCreditAccountNumber());
+        journalPost.setCreditNarration(creditEntries.getCreditNarration());
+        journalPost.setDebitAmount(debitEntries.getDebitAmount());
+        journalPost.setCreditAmount(creditEntries.getCreditAmount());
+        journalPost.setOwedAmount(loanRepaymentScheduleModel.getPrincipal().add(loanRepaymentScheduleModel.getInterest()));
+        journalPost.setCurrency(buildCustomerJournalDto.getCurrencyCode() != null ? buildCustomerJournalDto.getCurrencyCode() : loanModel.getCurrency());
+        journalPost.setLoanContractId(loanModel.getAcctNo() != null ? loanModel.getAcctNo() : "");
+        journalPost.setAvailableBalance(null);
+        journalPost.setCurrentAvailableBalance(null);
+        journalPost.setFundsSwept(false);
+        journalPost.setBatchPostStatus( BatchPostStatus.SUCCESS);
+        journalPost.setWebHookStatus(WebHookStatus.SUCCESS);
+        journalPost.setPostProcess(PostProcess.SINGLE_POSTING);
+        journalPost.setResponseMessage(journalStatusResponse != null && journalStatusResponse.getResponseDescription() != null
+                ? journalStatusResponse.getResponseDescription() : "");
+        journalPost.setStatusResponseMessage(journalStatusResponse != null && journalStatusResponse.getResponseCode() != null
+                ? journalStatusResponse.getResponseCode() : "");
+        journalPost.setSingleStatusResponseMessage("");
+        journalPost.setSingleResponseMessage("");
+        journalPost.setResponseCode(journalStatusResponse != null && journalStatusResponse.getResponseCode() != null
+                ? journalStatusResponse.getResponseCode() : "");
+        journalPost.setResponseErrorMessage(journalStatusResponse != null && journalStatusResponse.getError_message() != null
+                ? journalStatusResponse.getError_message() : "");
+        journalPost.setResponseDescription(journalStatusResponse != null && journalStatusResponse.getError_message() != null
+                ? journalStatusResponse.getResponseDescription() : "");
+
+        journalPost.setPostedCount(journalStatusResponse != null && journalStatusResponse.is_posting_success() ? 1 : 0);
+        journalPost.setPaymentStatus(journalStatusResponse != null && journalStatusResponse.is_posting_success());
+        journalPost.setHasUpdatedSchedule(true);
+        journalPost.setLastBatchItem(false);
+        journalPost.setStatusCount(1);
+
+        LocalDateTime now = LocalDateTime.now();
+        journalPost.setDateCreated(now);
+        journalPost.setLmPostedDate(LocalDateTime.parse(buildCustomerJournalDto.getValueDate()));
+        journalPost.setUpdatedDate(now);
+        journalPost.setLmPostedRespDate(journalStatusResponse != null ? now : null);
+        journalPost.setLmCobDate("");
+        journalPostingRepository.save(journalPost);
     }
 
 
