@@ -49,9 +49,8 @@ ALTER TABLE lm_loan_upload
 ADD COLUMN lm_end_date timestamp DEFAULT NULL,
 ADD COLUMN lm_paid_repayment_count INTEGER DEFAULT NULL;
 
-
 ALTER TABLE lm_loan_upload
-ALTER COLUMN lm_loan_account VARCHAR(100) DEFAULT NULL;
+ADD COLUMN lm_loan_account VARCHAR(100) DEFAULT NULL;
 
 
 
