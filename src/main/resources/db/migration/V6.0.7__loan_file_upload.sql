@@ -51,7 +51,7 @@ ADD COLUMN lm_paid_repayment_count INTEGER DEFAULT NULL;
 
 
 ALTER TABLE lm_loan_upload
-ALTER COLUMN lm_loan_account VARCHAR(50) NULL;
+ALTER COLUMN lm_loan_account VARCHAR(100) DEFAULT NULL;
 
 
 
