@@ -47,6 +47,9 @@ public class LoanRestructureRequestDto implements Serializable {
     private Timestamp customStartDate;
     private String customTenor;
     private LoanCustomTenorPeriod customTenorDuration;
+    private Boolean isSlab;
+    private List<CustomRepaymentDateRange> repaymentDateRange;
+    private Boolean generateAccount;
 
     @Valid
     private List<ChargeRequestDto> charges;

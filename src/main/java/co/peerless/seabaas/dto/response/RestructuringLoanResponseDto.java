@@ -2,6 +2,7 @@ package co.peerless.seabaas.dto.response;
 
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
@@ -29,5 +30,6 @@ public class RestructuringLoanResponseDto {
     private RequestStatusEnum recordStatus;
     private String createdBy;
     private LoanResponseDto loan;
+    private AdditionalFacilityDetailsModel additionalFacilityDetails;
 
 }

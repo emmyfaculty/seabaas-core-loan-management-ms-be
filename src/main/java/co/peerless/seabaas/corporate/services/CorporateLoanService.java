@@ -16,6 +16,7 @@ import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanDraftDto;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.LoanRepaymentDto;
+import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
@@ -39,13 +40,13 @@ import co.peerless.seabaas.enums.InterestRateTypeEnum;
 import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanFetchType;
-import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.RestructuringStatus;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
@@ -55,6 +56,7 @@ import co.peerless.seabaas.model.lms.LoanActivityModel;
 import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
+import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import co.peerless.seabaas.repository.lms.CustomerObligorLimitRepository;
@@ -62,6 +64,7 @@ import co.peerless.seabaas.repository.lms.LoanActivityRepository;
 import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.services.CamsService;
@@ -101,7 +104,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -110,6 +112,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -136,6 +139,7 @@ import static java.util.Collections.singleton;
  * indicate that it is a service bean and {@link RequiredArgsConstructor} to generate a constructor with
  * required dependencies.
  * </p>
+ *
  * @version 1.0
  */
 @Service
@@ -184,6 +188,7 @@ public class CorporateLoanService {
     private final RedisTemplate<String, String> redisTemplate;
     private final AccountRetrieverClient accountRetrieverClient;
     private final CamsService camsService;
+    private final LoanRestructuringRepository loanRestructuringRepository;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -204,7 +209,7 @@ public class CorporateLoanService {
                 throw new BadRequestException("Error retrieving business date");
             }
 
-            if(request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
+            if (request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
 
 
                 List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
@@ -220,14 +225,14 @@ public class CorporateLoanService {
                 }
             }
 
+
+
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
                     throw new BadRequestException("Credit Line Id cannot be null. Credit line Id required for loan contract booking");
                 }
-
                 LoanModel globalCreditLine = loanRepository.findByLoanId(creditLineId)
                         .orElseThrow(() -> new NotFoundException("Credit Line with Loan Id [" + creditLineId + "] not found"));
-
                 // Query the loan account to compute sum of all loan amount the customer still owes
                 BigDecimal sumOfContracts = commonUtil.getSumOfLoanContractsByCreditLine(creditLineId);
 
@@ -260,10 +265,12 @@ public class CorporateLoanService {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
 //                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
 
-                commonUtil.customerWithinAllowedObligorLimit(
-                        request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+                if(request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING) ){
+                    BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
+                    commonUtil.customerWithinAllowedObligorLimit(
+                            request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
+                }
 
             } catch (Exception e) {
                 log.info("CorporateLoanService | createLoanRequest | Exception: ", e);
@@ -315,6 +322,12 @@ public class CorporateLoanService {
                     if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                         loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
+
+                    if(request.getLoan().getAcctNo() != null){
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo());
+                        loanRequestModel.setCustomerBranch(branchCode);
+                    }
+
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
                     commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
@@ -344,11 +357,11 @@ public class CorporateLoanService {
 
                     commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
 
-                    if(request.getLoan().getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+                    if (request.getLoan().getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
                         loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate());
-                    } else if(request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+                    } else if (request.getLoan().getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                         loanRequestModel.setInterestValueScheduledDate(request.getLoan().getDisburseDate());
-                    } else  {
+                    } else {
                         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
                         LocalDate localDate = LocalDate.parse(businessData.getDate(), formatter);
                         Timestamp timestamp = Timestamp.valueOf(localDate.atStartOfDay());
@@ -398,10 +411,10 @@ public class CorporateLoanService {
     }
 
 
-    private  void  setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel ) {
-        if(productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+    private void setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel) {
+        if (productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
             loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
-        }else {
+        } else {
             loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
     }
@@ -681,6 +694,7 @@ public class CorporateLoanService {
 
             loanTranchRequest.setReviewedBy(userProfile.getUsername());
             loanTranchRequest.setReviewedById(userProfile.getId());
+            loanTranchRequest.setReviewedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
             loanTranchRequest.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
             loanTranchRequest.setReviewerBranch(branchCode);
             loanTranchRequest.setStatus(request.getTranchStatus());
@@ -894,7 +908,7 @@ public class CorporateLoanService {
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
 //            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
 
             commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
 
@@ -1022,7 +1036,6 @@ public class CorporateLoanService {
                             existingLoan.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
                             existingLoan.setApplicationStage(LoanActivityState.IN_REVIEW);
                         }
-                        // We can update tranches ONLY IF the loan status is APPROVED and disbursementMethod is SCHEDULEDDISBURSEMENTDATE.
                         else if (existingLoan.getStatus().equals(LoanStatus.APPROVED)
                                 && existingLoan.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                             Collection<LoanTranchModel> tranches =
@@ -1203,9 +1216,7 @@ public class CorporateLoanService {
                 loanResponse = commonUtil.getLoanResponseBodyDto(updatedLoanRequest, false);
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 commonUtil.logLoanActivities(requestId, "APPROVED", "Corporate loan booking reviewed by " + userProfile.getFirstname(), userProfile, "DISBURSEMENT", loanActivityRepository);
-
             } else {
-                //update the loan object and send the update loan object to "disbursementToCustomer" method. At this stage, we should persist the changes to DB until loan is fully disbursed
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 if (tranches != null && !tranches.isEmpty() && !updatedLoanRequest.isCreditLine()) {
@@ -1252,6 +1263,10 @@ public class CorporateLoanService {
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
+        Optional<LoanRestructuring> loanRestructuring = null;
+        if (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
+            loanRestructuring = loanRestructuringRepository.findByLoanRequestId(existingLoanRequest.getRequestId());
+        }
         if (loanActivityState.equals(LoanActivityState.APPROVED)) {
             existingLoanRequest.setStatus(LoanStatus.APPROVED);
             existingLoanRequest.setReviewedBy(userFullname);
@@ -1259,8 +1274,8 @@ public class CorporateLoanService {
             existingLoanRequest.setReviewedDate(getCurrentTimestamp());
             existingLoanRequest.setReviewerBranch(branchCode);
             existingLoanRequest.setReviewerComment(comment);
-            // skip loan account creation if the request is credit line. Credit line does not have disbursement so there's not use for creating a loan account for it
-            if (!existingLoanRequest.isCreditLine()) {
+            if ((!existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && !existingLoanRequest.isCreditLine())
+                    || (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) && Objects.requireNonNull(loanRestructuring).isPresent() && loanRestructuring.get().getGenerateAccount() != null && loanRestructuring.get().getGenerateAccount())) {
                 String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
 
                 List<LoanAssetModel> assets = loanAssetRepository.findAllByRequestId(existingLoanRequest.getRequestId());
@@ -1384,7 +1399,7 @@ public class CorporateLoanService {
 
                 ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 //                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
 
                 RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
                 BeanUtils.copyProperties(request, requestDto);
@@ -1453,7 +1468,7 @@ public class CorporateLoanService {
         try {
             //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 //            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY );
+            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
 
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
 
@@ -1827,7 +1842,7 @@ public class CorporateLoanService {
     private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductResponseDto product) {
 
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
-        int daysInYear  = (int) computeDays.get("year");
+        int daysInYear = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
 
@@ -1946,6 +1961,7 @@ public class CorporateLoanService {
         loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setApplicationStage(LoanActivityState.PERFORMING);
         loanModel.setIsLoanRecord(true);
+        loanModel.setPrincipal(loanModel.getPrincipal());
         LoanModel createdLoan = loanRepository.save(loanModel);
         generateRepaymentSchedule(createdLoan.getLoanId());
 
@@ -1955,7 +1971,7 @@ public class CorporateLoanService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId) {
+    protected void  generateRepaymentSchedule(UUID loanId) {
         loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
     }
 

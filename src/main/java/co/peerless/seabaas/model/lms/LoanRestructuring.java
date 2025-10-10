@@ -159,5 +159,10 @@ public class LoanRestructuring implements Serializable {
 
     @Column(name = "lm_reviewer_comment")
     private String reviewerComment;
+
+
+    @Column(name = "lm_generate_account")
+    private Boolean generateAccount;
+
 }
 

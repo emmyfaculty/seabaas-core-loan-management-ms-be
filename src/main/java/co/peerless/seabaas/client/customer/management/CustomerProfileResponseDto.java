@@ -23,6 +23,7 @@ public class CustomerProfileResponseDto {
         private String status;
         private String approvalStatus;
         private String approver;
+        private String categoryOfCustomer;
         private String approverId;
         private String branch;
         private Boolean monitoring;
