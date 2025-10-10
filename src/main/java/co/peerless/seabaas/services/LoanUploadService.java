@@ -382,7 +382,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
         // principal repayment
         creditEntries.add(TransactionJournalDto.CreditEntries.builder()
-
+                .creditAccountNumber(loanModel.getLoanAccount())
                 .creditNarration("Principal Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
@@ -392,7 +392,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
         //interest repayment (Credit)
         debitEntries.add(TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(loanModel.getLoanAccount())
+                .debitAccountNumber(loanUploadModel.getLoanAccount())
                 .debitNarration("Interest Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
