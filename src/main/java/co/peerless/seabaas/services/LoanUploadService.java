@@ -226,7 +226,7 @@ public class LoanUploadService {
                     log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
                     commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
                     try {
-                        processApproval(loanRequestModel, errors1, product, uploadModel);
+                        processApproval(loanRequestModel, errors1, product, uploadModel, businessData);
                     } catch (Exception ex) {
                         errors.add("error processing loan approval: " + ex.getMessage());
                         log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
@@ -273,7 +273,8 @@ public class LoanUploadService {
     }
 
 
-    private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel) {
+    private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
+         LocalDateTime startTime = LocalDateTime.now();
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -297,8 +298,8 @@ public class LoanUploadService {
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
         loanModel = loanRepository.save(loanModel);
-        processLoanDisbursement(loanModel, uploadModel);
-        processPaymentRepayment(loanModel, uploadModel,product, loanRepaymentScheduleDtos);
+        processLoanDisbursement(loanModel, uploadModel, businessData);
+        processPaymentRepayment(loanModel, uploadModel,product, loanRepaymentScheduleDtos, businessData);
         log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
@@ -318,13 +319,13 @@ public class LoanUploadService {
 
 
 private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
-                                        ProductResponseDto product, List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos) {
+                                        ProductResponseDto product, List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos, EocDateChangeResponse.Value businessData) {
 
     try {
         for (LoanRepaymentScheduleModel loanRepaymentScheduleDto : loanRepaymentScheduleDtos) {
             if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
 
-                processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
+                processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product, businessData);
 //                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
             }
         }
@@ -339,12 +340,12 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
 
 
- private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel) {
+ private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData) {
         String narration =  "Principal Disbursement - " + loanModel.getAcctNo();
      TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
              loanUploadModel.getLoanAccount(),
              loanModel.getLoanAccount(),
-             narration, loanModel.getPrincipal(), loanModel.getCurrency());
+             narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
      loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
 
  }
@@ -352,7 +353,8 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
     private void processRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
                                   LoanRepaymentScheduleModel loanRepaymentScheduleModel,
-                                  ProductResponseDto product) {
+                                  ProductResponseDto product,
+                                  EocDateChangeResponse.Value businessData) {
 
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
@@ -422,7 +424,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 .currencyCode(loanModel.getCurrency())
                 .approvedDate(getUTCDateTimeStamp())
                 .initiatedDate(getUTCDateTimeStamp())
-                .valueDate(getUTCDateTimeStamp())
+                .valueDate(businessData.getDate())
                 .creditEntries(creditEntries)
                 .debitEntries(debitEntries)
                 .build();
@@ -477,7 +479,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
         TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
                 creditAccount.get(),
                 loanUploadModel.getLoanAccount(),
-                narration, loanRepaymentScheduleModel.getInterest(), loanModel.getCurrency());
+                narration, loanRepaymentScheduleModel.getInterest(), loanModel.getCurrency(), null);
         JournalResponseStatus journalStatusResponse =  loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
         if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
             loanRepaymentScheduleModel.setInterestPaid((loanRepaymentScheduleModel.getInterest()));
@@ -569,7 +571,9 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
 
 
-    private TransactionJournalDto buildCustomerJournalDto(LoanModel loanModel, String creditAccount, String debitAccount, String narration, BigDecimal amount, String currency) {
+    private TransactionJournalDto buildCustomerJournalDto(LoanModel loanModel, String creditAccount, String debitAccount,
+                                                          String narration, BigDecimal amount, String currency,
+                                                          EocDateChangeResponse.Value businessData) {
         TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                 .creditAccountNumber(creditAccount)
                 .creditNarration(narration)
@@ -600,7 +604,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
             .currencyCode(currency)
             .approvedDate(getUTCDateTimeStamp())
             .initiatedDate(getUTCDateTimeStamp())
-            .valueDate(getUTCDateTimeStamp())
+            .valueDate(businessData.getDate())
             .creditEntries(List.of(creditEntry))
             .debitEntries(List.of(debitEntry))
             .build();
