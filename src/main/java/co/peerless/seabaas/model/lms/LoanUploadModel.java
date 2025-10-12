@@ -133,8 +133,8 @@ public class LoanUploadModel {
     @Column(name = "lm_failure_reason")
     private String failureReason;
 
-    @Column(name = "lm_loan_account")
-    private String loanAccount;
+//    @Column(name = "lm_loan_account")
+//    private String loanAccount;
 
     @Column(name = "lm_updated_at")
     private Timestamp updatedDate;
