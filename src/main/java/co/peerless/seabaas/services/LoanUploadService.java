@@ -372,7 +372,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 AccountEventEnum.Disbursement);
         AtomicReference<String> debitAccount = new AtomicReference<>("");
         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Debit")) {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
                 debitAccount.set(ledger.getAccountNumber());
             }
         });
