@@ -369,31 +369,17 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                 product.getResponseData().getAccountingEntries(),
-                AccountEventEnum.InterestRepayment);
-        AtomicReference<String> interestCreditAccount = new AtomicReference<>("");
-        AtomicReference<String> interestDebitAccount = new AtomicReference<>("");
+                AccountEventEnum.Disbursement);
+        AtomicReference<String> debitAccount = new AtomicReference<>("");
         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                interestCreditAccount.set(ledger.getAccountNumber());
-            }
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                interestCreditAccount.set(ledger.getAccountNumber());
-            }
-        });
-
-        Optional<AccountingEntryDto> princiaplAccountingEntry = CommonUtil.findAccountingEntryByEventName(
-                product.getResponseData().getAccountingEntries(),
-                AccountEventEnum.PrincipalRepayment);
-        AtomicReference<String> principalCreditAccount = new AtomicReference<>("");
-        princiaplAccountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
             if (ledger.getType().equalsIgnoreCase("Debit")) {
-                principalCreditAccount.set(ledger.getAccountNumber());
+                debitAccount.set(ledger.getAccountNumber());
             }
         });
 
         //principal repayment (Credit)
         debitEntries.add(TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(principalCreditAccount.get())
+                .debitAccountNumber(debitAccount.get())
                 .debitNarration("Principal Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
@@ -411,16 +397,27 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 .build());
 
 
-        //interest repayment (Credit)
+
         debitEntries.add(TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(interestDebitAccount.get())
+                .debitAccountNumber(debitAccount.get())
                 .debitNarration("Interest Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
                 .debitAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getInterest()))
                 .build());
 
-        //interest repayment (Credit)
+
+
+
+        AtomicReference<String> interestCreditAccount = new AtomicReference<>("");
+        Optional<AccountingEntryDto> interestAccountingEntry = CommonUtil.findAccountingEntryByEventName(
+                product.getResponseData().getAccountingEntries(),
+                AccountEventEnum.InterestRepayment);
+        interestAccountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
+                interestCreditAccount.set(ledger.getAccountNumber());
+            }
+        });
         creditEntries.add(TransactionJournalDto.CreditEntries.builder()
                 .creditAccountNumber(interestCreditAccount.get())
                 .creditNarration("Interest Repayment - " + loanModel.getAcctNo())
