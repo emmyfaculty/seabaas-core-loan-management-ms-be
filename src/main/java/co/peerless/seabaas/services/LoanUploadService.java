@@ -163,7 +163,7 @@ public class LoanUploadService {
         this.journalPostingRepository = journalPostingRepository;
     }
 
-    public List<LoanUploadModel> processFileAsync(MultipartFile file, String loanAccount) {
+    public List<LoanUploadModel> processFileAsync(MultipartFile file) {
         validateRequest(file);
         File tempFile = createTempFile(file);
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
@@ -172,9 +172,6 @@ public class LoanUploadService {
         if (loanRequests.isEmpty()) {
             log.info("No valid loan upload requests found to save.");
             throw new BadRequestException("No valid loan upload requests found to process.");
-        }
-        for (LoanUploadModel loanUpload : loanRequests) {
-            loanUpload.setLoanAccount(loanAccount);
         }
         return repository.saveAll(loanRequests);
     }
@@ -298,7 +295,7 @@ public class LoanUploadService {
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
         loanModel = loanRepository.save(loanModel);
-        processLoanDisbursement(loanModel, uploadModel, businessData);
+        processLoanDisbursement(loanModel, uploadModel, businessData, product);
         processPaymentRepayment(loanModel, uploadModel,product, loanRepaymentScheduleDtos, businessData);
         log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
@@ -324,7 +321,6 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
     try {
         for (LoanRepaymentScheduleModel loanRepaymentScheduleDto : loanRepaymentScheduleDtos) {
             if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
-
                 processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product, businessData);
 //                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
             }
@@ -340,10 +336,21 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
 
 
- private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData) {
+ private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData,  ProductResponseDto product) {
+
+     Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+             product.getResponseData().getAccountingEntries(),
+             AccountEventEnum.Disbursement);
+     AtomicReference<String> creditAccount = new AtomicReference<>("");
+     accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+         if (ledger.getType().equalsIgnoreCase("Credit")) {
+             creditAccount.set(ledger.getAccountNumber());
+         }
+     });
+
         String narration =  "Principal Disbursement - " + loanModel.getAcctNo();
      TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
-             loanUploadModel.getLoanAccount(),
+             creditAccount.get(),
              loanModel.getLoanAccount(),
              narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
      loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
@@ -362,17 +369,17 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
 
         Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
                 product.getResponseData().getAccountingEntries(),
-                AccountEventEnum.InterestRepayment);
-        AtomicReference<String> creditAccount = new AtomicReference<>("");
+                AccountEventEnum.Disbursement);
+        AtomicReference<String> debitAccount = new AtomicReference<>("");
         accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                creditAccount.set(ledger.getAccountNumber());
+            if (ledger.getType().equalsIgnoreCase("Debit")) {
+                debitAccount.set(ledger.getAccountNumber());
             }
         });
 
         //principal repayment (Credit)
         debitEntries.add(TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(loanUploadModel.getLoanAccount())
+                .debitAccountNumber(debitAccount.get())
                 .debitNarration("Principal Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
@@ -390,18 +397,29 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 .build());
 
 
-        //interest repayment (Credit)
+
         debitEntries.add(TransactionJournalDto.DebitEntries.builder()
-                .debitAccountNumber(loanUploadModel.getLoanAccount())
+                .debitAccountNumber(debitAccount.get())
                 .debitNarration("Interest Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
                 .debitAmount(roundBigDecimalAmount(loanRepaymentScheduleModel.getInterest()))
                 .build());
 
-        //interest repayment (Credit)
+
+
+
+        AtomicReference<String> interestCreditAccount = new AtomicReference<>("");
+        Optional<AccountingEntryDto> interestAccountingEntry = CommonUtil.findAccountingEntryByEventName(
+                product.getResponseData().getAccountingEntries(),
+                AccountEventEnum.InterestRepayment);
+        interestAccountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
+                interestCreditAccount.set(ledger.getAccountNumber());
+            }
+        });
         creditEntries.add(TransactionJournalDto.CreditEntries.builder()
-                .creditAccountNumber(creditAccount.get())
+                .creditAccountNumber(interestCreditAccount.get())
                 .creditNarration("Interest Repayment - " + loanModel.getAcctNo())
                 .transactionCategory(2)
                 .transactionSubSource(32)
@@ -436,9 +454,7 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 log.error("Journal posting failed for loan account: {}", loanModel.getAcctNo());
                 throw new RuntimeException("Failed to post journal entry");
             }
-
             if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
-
                 loanRepaymentScheduleModel.setPrincipalPaid(loanRepaymentScheduleModel.getPrincipal());
                 loanRepaymentScheduleModel.setInterestPaid((loanRepaymentScheduleModel.getInterest()));
                 loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
@@ -461,46 +477,6 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
     }
 
 
-    private void  processInterestPayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
-                                         LoanRepaymentScheduleModel loanRepaymentScheduleModel,
-                                         ProductResponseDto product) {
-
-        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                product.getResponseData().getAccountingEntries(),
-                AccountEventEnum.InterestRepayment);
-        AtomicReference<String> creditAccount = new AtomicReference<>("");
-        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                 creditAccount.set(ledger.getAccountNumber());
-            }
-        });
-
-        String narration =  "Interest Disbursement - " + loanModel.getAcctNo();
-        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
-                creditAccount.get(),
-                loanUploadModel.getLoanAccount(),
-                narration, loanRepaymentScheduleModel.getInterest(), loanModel.getCurrency(), null);
-        JournalResponseStatus journalStatusResponse =  loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
-        if (journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
-            loanRepaymentScheduleModel.setInterestPaid((loanRepaymentScheduleModel.getInterest()));
-            loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
-
-            for (int i = 0; i < buildCustomerJournalDto.getCreditEntries().size(); i++) {
-                TransactionJournalDto.CreditEntries creditEntries = buildCustomerJournalDto.getCreditEntries().get(i);
-                TransactionJournalDto.DebitEntries debitEntries = buildCustomerJournalDto.getDebitEntries().get(i);
-                saveJournalPostRepay(
-                        loanModel,
-                        loanRepaymentScheduleModel,
-                        journalStatusResponse,
-                        buildCustomerJournalDto,
-                        creditEntries,
-                        debitEntries
-                );
-            }
-
-        }
-
-    }
 
     private void saveJournalPostRepay(LoanModel loanModel, LoanRepaymentScheduleModel loanRepaymentScheduleModel,
                                       JournalResponseStatus journalStatusResponse, TransactionJournalDto buildCustomerJournalDto,
