@@ -35,10 +35,9 @@ public class LoanUploadController {
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(@RequestParam("file") MultipartFile file,
-                                                                                 @RequestParam("internalAccount") String internalAccount) {
+    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
-            List<LoanUploadModel>  loanRequests =  service.processFileAsync(file, internalAccount);
+            List<LoanUploadModel>  loanRequests =  service.processFileAsync(file);
             service.processLoanRequests(loanRequests);
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
                     .count(loanRequests.size())
