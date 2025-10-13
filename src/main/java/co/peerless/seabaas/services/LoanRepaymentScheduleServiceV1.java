@@ -368,7 +368,7 @@ public class LoanRepaymentScheduleServiceV1 {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
-                        loanDetails.getCustomTenorDuration().name());
+                        loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
@@ -613,7 +613,7 @@ public class LoanRepaymentScheduleServiceV1 {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
-                        loanDetails.getCustomTenorDuration().name());
+                        loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
@@ -855,7 +855,7 @@ public class LoanRepaymentScheduleServiceV1 {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
-                        loanDetails.getCustomTenorDuration().name());
+                        loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
                         loanDetails.getTenorValue(),
@@ -1283,7 +1283,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
             maturityDate = calculateLoanEndDate(startDate,
                     loanDetails.getTenorValue(),
-                    loanDetails.getCustomTenorDuration().name());
+                    loanDetails.getTenorPeriod().name());
         } else {
             maturityDate = calculateLoanEndDate(startDate,
                     loanDetails.getTenorValue(),
