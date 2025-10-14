@@ -6,12 +6,9 @@ import co.peerless.seabaas.client.fiscalperiod.FiscalPeriodRequestDto;
 import co.peerless.seabaas.client.fiscalperiod.FiscalPeriodResponseDto;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.UserProfileDto;
-import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
-import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
-import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DayCountConvention;
@@ -24,11 +21,8 @@ import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.exceptions.BadRequestException;
-import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
-import co.peerless.seabaas.model.lms.LoanRequestModel;
-import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
@@ -39,7 +33,6 @@ import co.peerless.seabaas.util.SpringContext;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -59,7 +52,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_MONTH;
@@ -71,7 +63,7 @@ import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 
 
 @Service
-public class UploadRepaymentScheduleService {
+public class LoanUploadRepaymentScheduleService {
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -93,11 +85,11 @@ public class UploadRepaymentScheduleService {
     private LoggerUtil log;
 
     @Autowired
-    public UploadRepaymentScheduleService(LoanRepository loanRepository,
-                                          RetrieveProductCreditFactoryDetails productDetails,
-                                          LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-                                          AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
-                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient, CamsService camsService) {
+    public LoanUploadRepaymentScheduleService(LoanRepository loanRepository,
+                                              RetrieveProductCreditFactoryDetails productDetails,
+                                              LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
+                                              AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
+                                              LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient, CamsService camsService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -114,7 +106,7 @@ public class UploadRepaymentScheduleService {
 
 
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleUpload(LoanModel loanDetails,
-                                                                              LocalDate endDate,    BigDecimal oldInterest,
+                                                                              LocalDate endDate,    BigDecimal initialInterRate,
                                                                               int duration) {
 
 
@@ -144,13 +136,13 @@ public class UploadRepaymentScheduleService {
 
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product, endDate, oldInterest, duration);
+            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product, endDate, oldInterest, duration);
+            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
             schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product, endDate);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.EQUAL_PRINCIPAL)) {
-            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product, endDate, oldInterest, duration);
+            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                     "", "", LocalDateTime.now(),
