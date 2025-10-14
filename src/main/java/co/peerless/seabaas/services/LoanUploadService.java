@@ -17,15 +17,19 @@ import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.BatchPostStatus;
+import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanUploadStatus;
+import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.PostItem;
 import co.peerless.seabaas.enums.PostProcess;
 import co.peerless.seabaas.enums.RequestStatusEnum;
@@ -68,13 +72,16 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -85,6 +92,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import static co.peerless.seabaas.services.LoanService.ACTIVE;
 import static co.peerless.seabaas.services.LoanService.APPROVED;
 import static co.peerless.seabaas.services.LoanService.configuredObjectMapper;
+import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_MONTH;
+import static co.peerless.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
 import static co.peerless.seabaas.util.CommonUtil.extractBranchCode;
 import static co.peerless.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
 import static co.peerless.seabaas.util.CommonUtil.getCurrentUserProfile;
@@ -118,7 +127,7 @@ public class LoanUploadService {
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepository loanRepository;
     private final ModelMapper modelMapper;
-    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService;
+    private final LoanUploadRepaymentScheduleService uploadRepaymentScheduleService;
     private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
@@ -136,7 +145,7 @@ public class LoanUploadService {
                              LoanActivityRepository loanActivityRepository,
                              PropConfigs propConfigs,
                              AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, ModelMapper modelMapper,
-                             LoanRepaymentScheduleServiceV1 loanRepaymentScheduleService,
+                             LoanUploadRepaymentScheduleService uploadRepaymentScheduleService,
                              RetrieveProductCreditFactoryDetails productDetails,
                              LoanDisbursementService loanDisbursementService,
                              LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -153,10 +162,10 @@ public class LoanUploadService {
         this.loanActivityRepository = loanActivityRepository;
         this.propConfigs = propConfigs;
         this.modelMapper = modelMapper;
+        this.uploadRepaymentScheduleService = uploadRepaymentScheduleService;
         this.productDetails = productDetails;
         this.accountOpeningClient = accountOpeningClient;
         this.loanRepository = loanRepository;
-        this.loanRepaymentScheduleService = loanRepaymentScheduleService;
         this.loanDisbursementService = loanDisbursementService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.accountRetrieverClient = accountRetrieverClient;
@@ -248,7 +257,7 @@ public class LoanUploadService {
         int tenor = 0;
         LoanModel loanDto = modelMapper.map(loanRequestModel, LoanModel.class);
         if ("CUSTOM".equals(loanRequestModel.getRepaymentFrequency().name())) {
-            tenor = loanRepaymentScheduleService.calculateCustomRepaymentPeriods(
+            tenor = uploadRepaymentScheduleService.calculateCustomRepaymentPeriods(
                     loanRequestModel.getTenorPeriod(),
                     1,
                     loanRequestModel.getCustomTenorDuration(),
@@ -258,7 +267,7 @@ public class LoanUploadService {
                     interestComputeType
             );
         } else {
-            tenor = loanRepaymentScheduleService.calculateTotalRepaymentPeriods(
+            tenor = uploadRepaymentScheduleService.calculateTotalRepaymentPeriods(
                     loanDto,
                     loanRequestModel.getInterestValueScheduledDate().toLocalDateTime().toLocalDate(),
                     loanUploadModel.getEndDate(),
@@ -271,7 +280,7 @@ public class LoanUploadService {
 
 
     private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
-         LocalDateTime startTime = LocalDateTime.now();
+        LocalDateTime startTime = LocalDateTime.now();
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -290,7 +299,7 @@ public class LoanUploadService {
         if(uploadModel.getPaidRepaymentCount() != null && uploadModel.getPaidRepaymentCount() > 0){
             repaymentCount = uploadModel.getPaidRepaymentCount();
         }
-        List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos = generateRepaymentSchedule(updatedLoanRequest.getRequestId(), loanModel, repaymentCount, uploadModel.getEndDate());
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos = generateRepaymentSchedule(updatedLoanRequest.getRequestId(), loanModel, repaymentCount, uploadModel);
         Collection<LoanRepaymentScheduleModel> loanRepaymentScheduleCollection = new ArrayList<>(loanRepaymentScheduleDtos);
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
@@ -312,50 +321,50 @@ public class LoanUploadService {
         }
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
-}
-
-
-private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
-                                        ProductResponseDto product, List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos, EocDateChangeResponse.Value businessData) {
-
-    try {
-        for (LoanRepaymentScheduleModel loanRepaymentScheduleDto : loanRepaymentScheduleDtos) {
-            if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
-                processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product, businessData);
-//                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
-            }
-        }
-
-    } catch (Exception ex) {
-        throw new LoanRestructuringException(
-                String.format("Oops! We encountered processing disbursement - %s %s", loanModel.getLoanId(), ex.getMessage()),
-                HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
-}
+
+    private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
+                                         ProductResponseDto product, List<LoanRepaymentScheduleModel> loanRepaymentScheduleDtos, EocDateChangeResponse.Value businessData) {
+
+        try {
+            for (LoanRepaymentScheduleModel loanRepaymentScheduleDto : loanRepaymentScheduleDtos) {
+                if(loanRepaymentScheduleDto.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+                    processRepayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product, businessData);
+//                processInterestPayment(loanModel, loanUploadModel, loanRepaymentScheduleDto, product);
+                }
+            }
+
+        } catch (Exception ex) {
+            throw new LoanRestructuringException(
+                    String.format("Oops! We encountered processing disbursement - %s %s", loanModel.getLoanId(), ex.getMessage()),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+
+    }
 
 
 
- private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData,  ProductResponseDto product) {
+    private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData,  ProductResponseDto product) {
 
-     Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-             product.getResponseData().getAccountingEntries(),
-             AccountEventEnum.Disbursement);
-     AtomicReference<String> creditAccount = new AtomicReference<>("");
-     accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-         if (ledger.getType().equalsIgnoreCase("Credit")) {
-             creditAccount.set(ledger.getAccountNumber());
-         }
-     });
+        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                product.getResponseData().getAccountingEntries(),
+                AccountEventEnum.Disbursement);
+        AtomicReference<String> creditAccount = new AtomicReference<>("");
+        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+            if (ledger.getType().equalsIgnoreCase("Credit")) {
+                creditAccount.set(ledger.getAccountNumber());
+            }
+        });
 
         String narration =  "Principal Disbursement - " + loanModel.getAcctNo();
-     TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
-             creditAccount.get(),
-             loanModel.getLoanAccount(),
-             narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
-     loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
+        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
+                creditAccount.get(),
+                loanModel.getLoanAccount(),
+                narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
+        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
 
- }
+    }
 
 
     private void processRepayment(LoanModel loanModel, LoanUploadModel loanUploadModel,
@@ -558,50 +567,52 @@ private void processPaymentRepayment(LoanModel loanModel, LoanUploadModel loanUp
                 .creditAmount(roundBigDecimalAmount(amount))
                 .build();
 
-    TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
-            .debitAccountNumber(debitAccount)
-            .debitNarration(narration)
-            .transactionCategory(2)
-            .transactionSubSource(32)
-            .debitAmount(roundBigDecimalAmount(amount))
-            .build();
+        TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
+                .debitAccountNumber(debitAccount)
+                .debitNarration(narration)
+                .transactionCategory(2)
+                .transactionSubSource(32)
+                .debitAmount(roundBigDecimalAmount(amount))
+                .build();
 
-    return TransactionJournalDto.builder()
-            .requestId(UUID.randomUUID().toString())
-            .initiatedBy(SYSTEM_NAME)
-            .approvedBy(SYSTEM_NAME)
-            .transactionSource(11)
-            .transactionSubSource(32)
-            .transactionCategory(2)
-            .initiatedByBranchCode("HQ")
-            .approvedByBranchCode("HQ")
-            .thirdPartySource(SYSTEM_NAME)
-            .channelId("EOC_001")
-            .currencyCode(currency)
-            .approvedDate(getUTCDateTimeStamp())
-            .initiatedDate(getUTCDateTimeStamp())
-            .valueDate(businessData.getDate())
-            .creditEntries(List.of(creditEntry))
-            .debitEntries(List.of(debitEntry))
-            .build();
-}
-
-
-private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest) {
-    LoanModel loanModel = new LoanModel();
-    BeanUtils.copyProperties(loanRequest, loanModel);
-    loanModel.setStatus(LoanStatus.DISBURSED);
-    loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
-    loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-    loanModel.setIsLoanRecord(true);
-    loanModel = loanRepository.save(loanModel);
-    return loanModel;
-}
+        return TransactionJournalDto.builder()
+                .requestId(UUID.randomUUID().toString())
+                .initiatedBy(SYSTEM_NAME)
+                .approvedBy(SYSTEM_NAME)
+                .transactionSource(11)
+                .transactionSubSource(32)
+                .transactionCategory(2)
+                .initiatedByBranchCode("HQ")
+                .approvedByBranchCode("HQ")
+                .thirdPartySource(SYSTEM_NAME)
+                .channelId("EOC_001")
+                .currencyCode(currency)
+                .approvedDate(getUTCDateTimeStamp())
+                .initiatedDate(getUTCDateTimeStamp())
+                .valueDate(businessData.getDate())
+                .creditEntries(List.of(creditEntry))
+                .debitEntries(List.of(debitEntry))
+                .build();
+    }
 
 
-    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount, LocalDate endDate) {
+    private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanRequest) {
+        LoanModel loanModel = new LoanModel();
+        BeanUtils.copyProperties(loanRequest, loanModel);
+        loanModel.setStatus(LoanStatus.DISBURSED);
+        loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+        loanModel.setIsLoanRecord(true);
+        loanModel = loanRepository.save(loanModel);
+        return loanModel;
+    }
+
+
+    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UUID loanId, LoanModel loanModel, Integer repaymentCount, LoanUploadModel loanUploadModel) {
+        BigDecimal initialInterestRate = loanUploadModel.getInitialInterestRate() == null ? BigDecimal.ZERO : BigDecimal.valueOf(loanUploadModel.getInitialInterestRate());
+        Integer durration = loanUploadModel.getInitialInterestRateDuration() == null ? 0 : loanUploadModel.getInitialInterestRateDuration() - 1;
         List<LoanRepaymentScheduleDto> scheduleDtos =
-                loanRepaymentScheduleService.generateLoanRepaymentScheduleUpload(loanModel, endDate);
+                uploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(loanModel, loanUploadModel.getEndDate(), initialInterestRate, durration);
 
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
         BigDecimal totalPrincipal = BigDecimal.ZERO;
@@ -628,57 +639,20 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
                 count++;
             } else {
                 LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
-                model.setGracePeriod(dto.getGracePeriod());
-                model.setDueDate(dto.getDueDate());
-                model.setScheduleStartDate(dto.getScheduleStartDate());
-                model.setTotalAmount(dto.getTotalAmount());
-                model.setPrincipal(dto.getPrincipal());
-                model.setInterest(dto.getInterest());
-                model.setPaymentStatus(dto.getPaymentStatus());
-                model.setCreatedBy(dto.getCreatedBy());
-                model.setCreatedById(dto.getCreatedById());
-                model.setDateCreated(dto.getDateCreated());
-                model.setLastModifiedBy(dto.getLastModifiedBy());
-                model.setLastModifiedById(dto.getLastModifiedById());
-                model.setLastModifiedDate(dto.getLastModifiedDate());
-                model.setLoanId(dto.getLoanId());
-                model.setCurrency(dto.getCurrency());
-                model.setTenantId(dto.getTenantId());
-                model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
-                model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
-                model.setInterestAccrued(dto.getAccuredInterest());
-                model.setDeferredInterest(dto.getDeferredInterest());
-                model.setPeriodsInDay(dto.getPeriodsInDay());
+                setSchedule(model, dto);
                 loanRepaymentScheduleModels.add(model);
             }
         }
 
         if (repaymentCount != null && repaymentCount > 0) {
-            LoanRepaymentScheduleDto firstDto = scheduleDtos.get(0);
-            LoanRepaymentScheduleDto lastPaidDto = scheduleDtos.get(repaymentCount - 1);
             LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
-            paidModel.setGracePeriod(lastPaidDto.getGracePeriod());
-            paidModel.setScheduleStartDate(firstDto.getScheduleStartDate());
-            paidModel.setDueDate(lastPaidDto.getDueDate());
-            paidModel.setTotalAmount(totalAmount);
+            setLastPaidSchedule(scheduleDtos, repaymentCount, paidModel);
             paidModel.setPrincipal(totalPrincipal);
             paidModel.setInterest(totalInterest);
-            paidModel.setPaymentStatus(LoanRepaymentStatus.PAID);
-            paidModel.setDateFullyPaid(LocalDate.from(LocalDateTime.now()));
-            paidModel.setCreatedBy(firstDto.getCreatedBy());
-            paidModel.setCreatedById(firstDto.getCreatedById());
-            paidModel.setDateCreated(firstDto.getDateCreated());
-            paidModel.setLastModifiedBy(firstDto.getLastModifiedBy());
-            paidModel.setLastModifiedById(firstDto.getLastModifiedById());
-            paidModel.setLastModifiedDate(firstDto.getLastModifiedDate());
-            paidModel.setLoanId(firstDto.getLoanId());
-            paidModel.setCurrency(firstDto.getCurrency());
-            paidModel.setTenantId(firstDto.getTenantId());
-            paidModel.setOpeningPrincipalBalance(totalOpeningPrincipal);
-            paidModel.setOutstandingPrincipalBalance(lastPaidDto.getOutstandingPrincialBalance());
             paidModel.setInterestAccrued(totalAccruedInterest);
             paidModel.setDeferredInterest(totalDeferredInterest);
             paidModel.setPeriodsInDay(totalDaysInPeriod);
+            paidModel.setOpeningPrincipalBalance(totalOpeningPrincipal);
             loanRepaymentScheduleModels.add(0, paidModel);
         }
         loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
@@ -686,204 +660,252 @@ private LoanModel createLoanRecordWithoutDisbursement(LoanRequestModel loanReque
     }
 
 
-private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs, List<String> errors) {
-    mapper.registerModule(new JavaTimeModule());
-    String branchCode = "HQ";
-    if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
-        branchCode = extractBranchCode(user.getBranch_code().get(0));
-    }
-    String userFullName = String.format("%s %s", user.getFirstname(), user.getLastname());
-    existingLoanRequest.setLastModifiedBy(userFullName);
-    existingLoanRequest.setLastModifiedById(user.getId());
-    existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
-    existingLoanRequest.setApplicationStage(loanActivityState);
-
-    existingLoanRequest.setStatus(LoanStatus.APPROVED);
-    existingLoanRequest.setReviewedBy(userFullName);
-    existingLoanRequest.setReviewedById(user.getId());
-    existingLoanRequest.setReviewedDate(getCurrentTimestamp());
-    existingLoanRequest.setReviewerBranch(branchCode);
-    existingLoanRequest.setReviewerComment(comment);
-
-    String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
-
-    existingLoanRequest.setLoanAccount(loanAccountNumber);
-    AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
-    try {
-        log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-        AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-        log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
-    } catch (Exception exception) {
-        log.error("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
-        errors.add("Error opening internal loan account: " + exception.getLocalizedMessage());
+    private void setSchedule( LoanRepaymentScheduleModel model, LoanRepaymentScheduleDto dto ) {
+        model.setGracePeriod(dto.getGracePeriod());
+        model.setDueDate(dto.getDueDate());
+        model.setScheduleStartDate(dto.getScheduleStartDate());
+        model.setTotalAmount(dto.getTotalAmount());
+        model.setPrincipal(dto.getPrincipal());
+        model.setInterest(dto.getInterest());
+        model.setPaymentStatus(dto.getPaymentStatus());
+        model.setCreatedBy(dto.getCreatedBy());
+        model.setCreatedById(dto.getCreatedById());
+        model.setDateCreated(dto.getDateCreated());
+        model.setLastModifiedBy(dto.getLastModifiedBy());
+        model.setLastModifiedById(dto.getLastModifiedById());
+        model.setLastModifiedDate(dto.getLastModifiedDate());
+        model.setLoanId(dto.getLoanId());
+        model.setCurrency(dto.getCurrency());
+        model.setTenantId(dto.getTenantId());
+        model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
+        model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
+        model.setInterestAccrued(dto.getAccuredInterest());
+        model.setDeferredInterest(dto.getDeferredInterest());
+        model.setPeriodsInDay(dto.getPeriodsInDay());
     }
 
-    return existingLoanRequest;
-}
+    private  void setLastPaidSchedule(List<LoanRepaymentScheduleDto> scheduleDtos, Integer repaymentCount, LoanRepaymentScheduleModel paidModel) {
+        LoanRepaymentScheduleDto firstDto = scheduleDtos.get(0);
+        LoanRepaymentScheduleDto lastPaidDto = scheduleDtos.get(repaymentCount - 1);
+        paidModel.setGracePeriod(lastPaidDto.getGracePeriod());
+        paidModel.setScheduleStartDate(firstDto.getScheduleStartDate());
+        paidModel.setDueDate(lastPaidDto.getDueDate());
+        paidModel.setPaymentStatus(LoanRepaymentStatus.PAID);
+        paidModel.setDateFullyPaid(LocalDate.from(LocalDateTime.now()));
+        paidModel.setCreatedBy(firstDto.getCreatedBy());
+        paidModel.setCreatedById(firstDto.getCreatedById());
+        paidModel.setDateCreated(firstDto.getDateCreated());
+        paidModel.setLastModifiedBy(firstDto.getLastModifiedBy());
+        paidModel.setLastModifiedById(firstDto.getLastModifiedById());
+        paidModel.setLastModifiedDate(firstDto.getLastModifiedDate());
+        paidModel.setLoanId(firstDto.getLoanId());
+        paidModel.setCurrency(firstDto.getCurrency());
+        paidModel.setTenantId(firstDto.getTenantId());
 
-private void validateAccount() {
-}
+        paidModel.setOutstandingPrincipalBalance(lastPaidDto.getOutstandingPrincialBalance());
 
-
-private ProductResponseDto validateRequestAndFetchProductDetails(UUID productId, List<String> errors) {
-    ProductResponseDto product = null;
-    try {
-        product = retrieveProductDetails.retrieveProductDetails(productId);
-    } catch (Exception ex) {
-        errors.add("unable to retrieve product details for product id " + productId);
-        log.error("unable to retrieve product details" + ex.getMessage());
     }
-    return product;
-}
 
 
-private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
-    CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
-    try {
-        customerProfileDto = customerProfileRetrieverService
-                .retrieveCustomerProfile(customerId);
-    } catch (Exception ex) {
-        errors.add("unable to retrieve customer details for customer id " + customerId);
-        log.error("unable to retrieve customer details" + ex.getMessage());
-    }
-    if (customerProfileDto != null) {
-        if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)
-                && !customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-            log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete and Account Status is Inactive");
-            errors.add("LoanUploadService's KYC is Incomplete and Account Status is Inactive");
-        } else if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)) {
-            log.info("LoanUploadService | validateCustomerKYCProfile | Customer's Account Status is Inactive");
-            errors.add("Customer's Account Status is Inactive");
-        } else if (!customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
-            log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete");
-            errors.add("Customer's KYC is Incomplete");
+    private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs, List<String> errors) {
+        mapper.registerModule(new JavaTimeModule());
+        String branchCode = "HQ";
+        if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
+            branchCode = extractBranchCode(user.getBranch_code().get(0));
         }
-    }
-    return customerProfileDto;
-}
+        String userFullName = String.format("%s %s", user.getFirstname(), user.getLastname());
+        existingLoanRequest.setLastModifiedBy(userFullName);
+        existingLoanRequest.setLastModifiedById(user.getId());
+        existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
+        existingLoanRequest.setApplicationStage(loanActivityState);
 
+        existingLoanRequest.setStatus(LoanStatus.APPROVED);
+        existingLoanRequest.setReviewedBy(userFullName);
+        existingLoanRequest.setReviewedById(user.getId());
+        existingLoanRequest.setReviewedDate(getCurrentTimestamp());
+        existingLoanRequest.setReviewerBranch(branchCode);
+        existingLoanRequest.setReviewerComment(comment);
 
-private File createTempFile(MultipartFile file) {
-    try {
-        String TEMP_PATH = "loan_upload_";
-        File tempFile = Files.createTempFile(TEMP_PATH, ".xlsx").toFile();
-        file.transferTo(tempFile);
-        log.info("LoanUploadService | createTempFile | Temporary file created: {}", tempFile.getAbsolutePath());
-        return tempFile;
-    } catch (IOException e) {
-        log.error("LoanUploadService | createTempFile | Error creating temporary file: {}", e.getMessage(), e);
-        throw new RuntimeException("Failed to create temporary file", e);
-    }
+        String loanAccountNumber = generateUniqueLoanAccountNumber(existingLoanRequest, loanRequestRepository);
 
-}
-
-private List<LoanUploadModel> parseExcel(File tempFile) {
-    List<LoanUploadModel> loanRequests = new ArrayList<>();
-    try {
-        try (FileInputStream fis = new FileInputStream(tempFile);
-             Workbook workbook = new XSSFWorkbook(fis)) {
-            Sheet sheet = workbook.getSheetAt(0);
-            Map<String, Integer> headerMap = loanUploadMapper.createHeaderMap(sheet.getRow(0));
-            validateHeaderMap(headerMap);
-            processRows(sheet, loanRequests, headerMap);
-        }
-    } catch (IOException e) {
-        log.error("Error processing Excel file: {}", e.getMessage(), e);
-    } finally {
-        deleteTempFile(tempFile);
-    }
-    return loanRequests;
-}
-
-private void deleteTempFile(File tempFile) {
-    if (tempFile != null && tempFile.exists()) {
+        existingLoanRequest.setLoanAccount(loanAccountNumber);
+        AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
         try {
-            Files.deleteIfExists(tempFile.toPath());
-            log.info("Temporary file deleted: {}", tempFile.getAbsolutePath());
+            log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
+            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+            log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
+        } catch (Exception exception) {
+            log.error("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
+            errors.add("Error opening internal loan account: " + exception.getLocalizedMessage());
+        }
+
+        return existingLoanRequest;
+    }
+
+    private void validateAccount() {
+    }
+
+
+    private ProductResponseDto validateRequestAndFetchProductDetails(UUID productId, List<String> errors) {
+        ProductResponseDto product = null;
+        try {
+            product = retrieveProductDetails.retrieveProductDetails(productId);
+        } catch (Exception ex) {
+            errors.add("unable to retrieve product details for product id " + productId);
+            log.error("unable to retrieve product details" + ex.getMessage());
+        }
+        return product;
+    }
+
+
+    private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+        try {
+            customerProfileDto = customerProfileRetrieverService
+                    .retrieveCustomerProfile(customerId);
+        } catch (Exception ex) {
+            errors.add("unable to retrieve customer details for customer id " + customerId);
+            log.error("unable to retrieve customer details" + ex.getMessage());
+        }
+        if (customerProfileDto != null) {
+            if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)
+                    && !customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete and Account Status is Inactive");
+                errors.add("LoanUploadService's KYC is Incomplete and Account Status is Inactive");
+            } else if (!customerProfileDto.getStatus().equalsIgnoreCase(ACTIVE)) {
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's Account Status is Inactive");
+                errors.add("Customer's Account Status is Inactive");
+            } else if (!customerProfileDto.getApprovalStatus().equalsIgnoreCase(APPROVED)) {
+                log.info("LoanUploadService | validateCustomerKYCProfile | Customer's KYC is Incomplete");
+                errors.add("Customer's KYC is Incomplete");
+            }
+        }
+        return customerProfileDto;
+    }
+
+
+    private File createTempFile(MultipartFile file) {
+        try {
+            String TEMP_PATH = "loan_upload_";
+            File tempFile = Files.createTempFile(TEMP_PATH, ".xlsx").toFile();
+            file.transferTo(tempFile);
+            log.info("LoanUploadService | createTempFile | Temporary file created: {}", tempFile.getAbsolutePath());
+            return tempFile;
         } catch (IOException e) {
-            log.error("Failed to delete temporary file: {}", tempFile.getAbsolutePath(), e);
+            log.error("LoanUploadService | createTempFile | Error creating temporary file: {}", e.getMessage(), e);
+            throw new RuntimeException("Failed to create temporary file", e);
+        }
+
+    }
+
+    private List<LoanUploadModel> parseExcel(File tempFile) {
+        List<LoanUploadModel> loanRequests = new ArrayList<>();
+        try {
+            try (FileInputStream fis = new FileInputStream(tempFile);
+                 Workbook workbook = new XSSFWorkbook(fis)) {
+                Sheet sheet = workbook.getSheetAt(0);
+                Map<String, Integer> headerMap = loanUploadMapper.createHeaderMap(sheet.getRow(0));
+                validateHeaderMap(headerMap);
+                processRows(sheet, loanRequests, headerMap);
+            }
+        } catch (IOException e) {
+            log.error("Error processing Excel file: {}", e.getMessage(), e);
+        } finally {
+            deleteTempFile(tempFile);
+        }
+        return loanRequests;
+    }
+
+    private void deleteTempFile(File tempFile) {
+        if (tempFile != null && tempFile.exists()) {
+            try {
+                Files.deleteIfExists(tempFile.toPath());
+                log.info("Temporary file deleted: {}", tempFile.getAbsolutePath());
+            } catch (IOException e) {
+                log.error("Failed to delete temporary file: {}", tempFile.getAbsolutePath(), e);
+            }
         }
     }
-}
 
 
-private void validateRequest(MultipartFile file) {
-    if (file.isEmpty()) {
-        throw new IllegalArgumentException("File is empty, please populate your excel file");
-    }
-    String filename = Objects.requireNonNull(file.getOriginalFilename());
-    if (!filename.endsWith(".xlsx") && !filename.endsWith(".xls")) {
-        throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
-    }
-}
-
-private void validateHeaderMap(Map<String, Integer> headerMap) throws IOException {
-    String[] requiredHeaders = {
-            "customer_id", "acct_no", "product_purpose", "principal", "interest_rate",
-            "paid_repayment_count", "end_date",
-            "tenor_period", "is_moratorium_req", "moratorium_value",
-            "moratorium_period", "moratorium_duration", "disburse_method", "disburse_acct",
-            "disburse_date", "is_disburse_not_req", "repayment_source", "repayment_acct",
-            "equity_contribution", "repayment_frequency", "repayment_pattern",
-            "disbursement_account_source", "interest_accrual_option", "product_id",
-            "relationship_officer", "custom_tenor", "custom_tenor_duration",
-            "interest_value_effective_date", "interest_value_scheduled_date",
-            "bullet_type", "repayment_start_date", "booking_date"
-    };
-    for (String header : requiredHeaders) {
-        if (!headerMap.containsKey(header)) {
-            log.error("Missing required header: {}", header);
-            throw new IOException("Missing required header: " + header);
+    private void validateRequest(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("File is empty, please populate your excel file");
+        }
+        String filename = Objects.requireNonNull(file.getOriginalFilename());
+        if (!filename.endsWith(".xlsx") && !filename.endsWith(".xls")) {
+            throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
         }
     }
-}
 
-
-private void processRows(Sheet sheet, List<LoanUploadModel> loanRequests, Map<String, Integer> headerMap) {
-    for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-        Row row = sheet.getRow(i);
-        if (row == null || isEmptyRow(row, headerMap)) {
-            log.debug("Skipping empty or null row at index: {}", i);
-            continue;
-        }
-        LoanUploadModel loan = parseRow(row, headerMap);
-        if (isValidLoan(loan)) {
-            loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
-            loanRequests.add(loan);
-            log.debug("Added loan request for row {}: customerId={}, acctNo={}", i + 1, loan.getCustomerId(), loan.getAcctNo());
-        } else {
-            log.warn("Skipping invalid loan request at row {}: missing customerId or acctNo", i + 1);
-        }
-    }
-}
-
-
-private LoanUploadModel parseRow(Row row, Map<String, Integer> headerMap) {
-    LoanUploadModel loan = new LoanUploadModel();
-    loanUploadMapper.setCustomerDetails(loan, row, headerMap);
-    loanUploadMapper.setLoanRequestDetails(loan, row, headerMap);
-    loanUploadMapper.setMoratoriumDetails(loan, row, headerMap);
-    loanUploadMapper.setDisbursementDetails(loan, row, headerMap);
-    loanUploadMapper.setRepaymentDetails(loan, row, headerMap);
-    loanUploadMapper.setProductDetails(loan, row, headerMap);
-    loanUploadMapper.setDateDetails(loan, row, headerMap);
-    return loan;
-}
-
-
-private boolean isValidLoan(LoanUploadModel loan) {
-    return loan.getCustomerId() != null &&
-            loan.getAcctNo() != null && !loan.getAcctNo().trim().isEmpty();
-}
-
-private boolean isEmptyRow(Row row, Map<String, Integer> headerMap) {
-    for (String header : headerMap.keySet()) {
-        Cell cell = row.getCell(headerMap.get(header));
-        String value = LoanUploadUtil.getCellValue(cell);
-        if (value != null && !value.trim().isEmpty()) {
-            return false;
+    private void validateHeaderMap(Map<String, Integer> headerMap) throws IOException {
+        String[] requiredHeaders = {
+                "customer_id", "acct_no", "product_purpose", "principal", "interest_rate",
+                "paid_repayment_count", "end_date",
+                "tenor_period", "is_moratorium_req", "moratorium_value",
+                "moratorium_period", "moratorium_duration", "disburse_method", "disburse_acct",
+                "disburse_date", "is_disburse_not_req", "repayment_source", "repayment_acct",
+                "equity_contribution", "repayment_frequency", "repayment_pattern",
+                "disbursement_account_source", "interest_accrual_option", "product_id",
+                "relationship_officer", "custom_tenor", "custom_tenor_duration",
+                "interest_value_effective_date", "interest_value_scheduled_date",
+                "bullet_type", "repayment_start_date", "booking_date", "rate_change_effective_schedule_number",
+                "initial_interest_rate"
+        };
+        for (String header : requiredHeaders) {
+            if (!headerMap.containsKey(header)) {
+                log.error("Missing required header: {}", header);
+                throw new IOException("Missing required header: " + header);
+            }
         }
     }
-    return true;
-}
+
+
+    private void processRows(Sheet sheet, List<LoanUploadModel> loanRequests, Map<String, Integer> headerMap) {
+        for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            if (row == null || isEmptyRow(row, headerMap)) {
+                log.debug("Skipping empty or null row at index: {}", i);
+                continue;
+            }
+            LoanUploadModel loan = parseRow(row, headerMap);
+            if (isValidLoan(loan)) {
+                loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
+                loanRequests.add(loan);
+                log.debug("Added loan request for row {}: customerId={}, acctNo={}", i + 1, loan.getCustomerId(), loan.getAcctNo());
+            } else {
+                log.warn("Skipping invalid loan request at row {}: missing customerId or acctNo", i + 1);
+            }
+        }
+    }
+
+
+    private LoanUploadModel parseRow(Row row, Map<String, Integer> headerMap) {
+        LoanUploadModel loan = new LoanUploadModel();
+        loanUploadMapper.setCustomerDetails(loan, row, headerMap);
+        loanUploadMapper.setLoanRequestDetails(loan, row, headerMap);
+        loanUploadMapper.setMoratoriumDetails(loan, row, headerMap);
+        loanUploadMapper.setDisbursementDetails(loan, row, headerMap);
+        loanUploadMapper.setRepaymentDetails(loan, row, headerMap);
+        loanUploadMapper.setProductDetails(loan, row, headerMap);
+        loanUploadMapper.setDateDetails(loan, row, headerMap);
+        return loan;
+    }
+
+
+    private boolean isValidLoan(LoanUploadModel loan) {
+        return loan.getCustomerId() != null &&
+                loan.getAcctNo() != null && !loan.getAcctNo().trim().isEmpty();
+    }
+
+    private boolean isEmptyRow(Row row, Map<String, Integer> headerMap) {
+        for (String header : headerMap.keySet()) {
+            Cell cell = row.getCell(headerMap.get(header));
+            String value = LoanUploadUtil.getCellValue(cell);
+            if (value != null && !value.trim().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

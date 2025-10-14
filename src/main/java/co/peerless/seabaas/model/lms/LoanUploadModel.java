@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -132,6 +133,12 @@ public class LoanUploadModel {
 
     @Column(name = "lm_failure_reason")
     private String failureReason;
+
+    @Column(name = "lm_initial_interest_rate")
+    private Double initialInterestRate;
+
+    @Column(name = "lm_initial_interest_rate_duration")
+    private Integer initialInterestRateDuration;
 
 //    @Column(name = "lm_loan_account")
 //    private String loanAccount;
