@@ -648,6 +648,7 @@ public class LoanUploadService {
             LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
             setLastPaidSchedule(scheduleDtos, repaymentCount, paidModel);
             paidModel.setPrincipal(totalPrincipal);
+            paidModel.setTotalAmount(totalAmount);
             paidModel.setInterest(totalInterest);
             paidModel.setInterestAccrued(totalAccruedInterest);
             paidModel.setDeferredInterest(totalDeferredInterest);
