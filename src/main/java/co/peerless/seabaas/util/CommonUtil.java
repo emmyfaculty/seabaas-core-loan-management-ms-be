@@ -1840,6 +1840,7 @@ public class CommonUtil {
         return null;
     }
 
+
     public static long getRemainingTenorInDays(LoanModel loanModel,
             List<LoanRepaymentScheduleModel> repaymentScheduleModels) {
 

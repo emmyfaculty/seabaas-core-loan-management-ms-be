@@ -891,10 +891,10 @@ public class LoanController {
         return ResponseEntity.ok(loanService.reviewSinglePenalInterestRate(requestReviewDto));
     }
 
-    @PostMapping(value = "/repayment-details", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> loanRepaymentExternalCall(@Valid @RequestBody RepaymentRequestDto repaymentRequestDto) {
-        return ResponseEntity.ok(repaymentDetailsService.processLoanRepayment(repaymentRequestDto));
-    }
+//    @PostMapping(value = "/repayment-details", produces = MediaType.APPLICATION_JSON_VALUE)
+//    public ResponseEntity<ResponseBodyWrapperDto<String>> loanRepaymentExternalCall(@Valid @RequestBody RepaymentRequestDto repaymentRequestDto) {
+//        return ResponseEntity.ok(repaymentDetailsService.processLoanRepayment(repaymentRequestDto));
+//    }
 
 
 

@@ -13,4 +13,11 @@ public class ProfileDto {
     private String email;
     private String emailAddress;
     private String mailingAddress;
+    private String firstName;
+    private String mobileNumber;
+    private String branch;
+    private String surname;
+    private String otherNames;
+    private String companyNameBusiness;
+    private String bvn;
 }

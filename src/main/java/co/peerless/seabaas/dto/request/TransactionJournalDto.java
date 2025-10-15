@@ -46,7 +46,10 @@ public class TransactionJournalDto {
     public static class DebitEntries {
         private String debitAccountNumber;
         private String debitNarration;
+        private int transactionCategory;
+        private int transactionSubSource;
         private BigDecimal debitAmount;
+
 
     }
 
@@ -55,6 +58,8 @@ public class TransactionJournalDto {
     public static class CreditEntries {
         private String creditAccountNumber;
         private String creditNarration;
+        private int transactionCategory;
+        private int transactionSubSource;
         private BigDecimal creditAmount;
     }
 }
