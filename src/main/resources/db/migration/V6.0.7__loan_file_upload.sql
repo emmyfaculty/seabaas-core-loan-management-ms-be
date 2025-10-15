@@ -52,5 +52,12 @@ ADD COLUMN lm_paid_repayment_count INTEGER DEFAULT NULL;
 ALTER TABLE lm_loan_upload
 ADD COLUMN lm_loan_account VARCHAR(100) DEFAULT NULL;
 
+ALTER TABLE lm_loan_upload
+ADD COLUMN lm_initial_interest_rate NUMERIC(10, 4) DEFAULT NULL;
+
+
+ALTER TABLE lm_loan_upload
+ADD COLUMN lm_initial_interest_rate_duration INTEGER DEFAULT NULL;
+
 
 
