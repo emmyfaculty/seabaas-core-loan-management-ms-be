@@ -303,7 +303,7 @@ public class LoanDisbursementService {
                             // Ensures that fees & taxes that apply at loan disbursement stage, are only applied once - during the initial disbursement of funds into customer's account.
                             if (tranchRequest.getTranchId() == 1) {
                                 // calculate and apply upfront charge deductions on loanRequest
-                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeCreditEntries, chargeDebitEntries, taxCreditEntries, taxDebitEntries, chargeAndTaxModels);
+                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeCreditEntries, chargeDebitEntries, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, recipientAccountNumber);
                                 // calculate and apply upfront tax deductions on loanRequest
 //                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, chargeCreditEntries);
                             }
@@ -738,7 +738,8 @@ public class LoanDisbursementService {
                                                             List<TransactionJournalDto.DebitEntries> chargeDebitEntries,
                                                             List<TransactionJournalDto.CreditEntries> taxCreditEntries,
                                                             List<TransactionJournalDto.DebitEntries> taxDebitEntries,
-                                                            Collection<ChargeAndTaxModel> chargeAndTaxModels
+                                                            Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                            String recipientAccountNumber
     ) {
 
         List<ChargeResponseDto> listOfChargesAndTaxes;
@@ -774,7 +775,7 @@ public class LoanDisbursementService {
                                     TransactionJournalDto.DebitEntries chargeDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                             .debitAmount(roundBigDecimalAmount(totalPayableCharge))
                                             .debitNarration(String.format("%s - %s deduction for Loan Ref: %s ", disbursementType, charge.getName(), loanDetailDto.getLoanAccount()))
-                                            .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                            .debitAccountNumber(recipientAccountNumber)
                                             .build();
 
                                     chargeCreditEntries.add(chargeCreditEntry);
@@ -805,7 +806,8 @@ public class LoanDisbursementService {
                                                             TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                                                     .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                                     .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+//                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
+                                                                    .debitAccountNumber(revenueLedger)
                                                                     .build();
                                                             taxCreditEntries.add(taxCreditEntry);
                                                             taxDebitEntries.add(taxDebitEntry);
