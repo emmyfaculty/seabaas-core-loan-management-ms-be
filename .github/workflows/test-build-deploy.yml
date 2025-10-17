@@ -10,6 +10,7 @@ on:
       - release
       - main
       - arm-dev
+      - packaging
 
   push:
     branches:
