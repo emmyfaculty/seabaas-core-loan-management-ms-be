@@ -5,12 +5,15 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
+      - dev
       - develop
       - release
       - main
+      - arm-dev
 
   push:
     branches:
+      - dev
       - develop
       - release
       - main
@@ -23,36 +26,34 @@ on:
         required: true
         type: choice
         options:
-          - production
-          - prod
+          - qa
 
 jobs:
   code_quality:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/code_quality.yml@seabaas-gc
+    uses: sterling-retailcore-team/workflow-templates/.github/workflows/code_quality.yml@seabaas-core
     secrets: inherit
     with:
       CODE_COVERAGE: '' # specify codebase for code coverage. e.g CODE_COVERAGE: 'node' CODE_COVERAGE: 'dotnet' or CODE_COVERAGE: 'python', e.t.c
       # UNIT_TEST_SCRIPTS: |
 
   build:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/build.yml@seabaas-gc
+    uses: sterling-retailcore-team/workflow-templates/.github/workflows/build.yml@seabaas-core
     with:
       GITHUB_SHA: ${GITHUB_SHA::8}
       USE_BUILD_ARGS: false # toggle to use buildtime variables
       BUILD_ARGS: '' # specify build arguments if needed
-      HAS_CORE_SERVICE: true # specify if it's a microservice
-      HAS_MONOREPO: false # toggle if it's a monorepo
-      MFE: false # specify if it's a microfrontend
+      HAS_CORE_SERVICE: true # toggle to use buildtime variables for variants
+      HAS_MONOREPO: false # toggle to use buildtime variables for monorepo
+      MFE: false # specify if it's a monorepo
       MODULES: '[""]' # specify the modules to build
     secrets: inherit
 
   deploy:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/deploy.yml@seabaas-gc
+    uses: sterling-retailcore-team/workflow-templates/.github/workflows/deploy.yml@seabaas-core
     with:
       GITHUB_SHA: ${GITHUB_SHA::8}
       HAS_CORE_SERVICE: true # toggle to use buildtime variables for variants
       HAS_MONOREPO: false # toggle to use buildtime variables for monorepo
-      MFE: false # specify if it's a microfrontend
       MODULES: '[""]' # specify the modules to build
     secrets: inherit
     needs: build
