@@ -332,6 +332,18 @@ public class CommonUtil {
         return PageRequest.of(page, size, sort);
     }
 
+    public static Pageable overdraftPageable(int page, int size) {
+
+        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged(sort);
+        } else {
+            pageable = PageRequest.of(page, size, sort);
+        }
+        return pageable;
+    }
+
     public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
                                                    LoanRequestModel loanRequestModel) {
         String branch = "HQ";

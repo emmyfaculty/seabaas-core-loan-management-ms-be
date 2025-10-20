@@ -62,7 +62,7 @@ client:
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
         date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
 
-        cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
+        cams-endpoint: ${CAMS_ENDPOINT:https://endofcycle.dev.bepeerless.co}
         cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
 feign:
     client:
@@ -196,7 +196,7 @@ spring:
                 maximum-pool-size: 10
                 minimum-idle: 5
             password: ${CAMS_DB_PASSWORD:Branchdb65#er1}
-            url: jdbc:postgresql://${CAMS_DB_HOST:172.20.110.23}:${CAMS_DB_PORT:6432}/${CAMS_DB_NAME:CAMS-Active_COA_JPDB}
+            url: jdbc:postgresql://${CAMS_DB_HOST:172.20.110.23}:${CAMS_DB_PORT:6432}/${CAMS_DB_NAME:CAMS-Active_COA_JPDB1}
             username: ${CAMS_DB_USER:cams_user}
     jpa:
         hibernate:

@@ -210,7 +210,7 @@ public class OverdraftController {
             @RequestParam(name = "search") String accountNumber,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "50") int size) {
-        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.pageable(page, size), accountNumber,
+        return ResponseEntity.ok(overdraftService.getOverdraftContracts(CommonUtil.overdraftPageable(page, size), accountNumber,
                 approvedBy, createdBy));
     }
 
@@ -344,7 +344,7 @@ public class OverdraftController {
             @RequestParam(name = "size", defaultValue = "50") int size) {
 
         return ResponseEntity
-                .ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.pageable(page, size)));
+                .ok(overdraftService.getOverdraftContractsPerCustomer(customerUUID, CommonUtil.overdraftPageable(page, size)));
 
     }
 
