@@ -223,10 +223,7 @@ public class LoanUploadService {
                     List<String> errors1 = new ArrayList<>();
                     uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
                     uploadModel = repository.save(uploadModel);
-                    Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
-                    int daysInYear = (int) computeDays.get("year");
-                    String interestComputeType = (String) computeDays.get("computeType");
-                    Integer tenor = getTenor(loanRequestModel, uploadModel, interestComputeType, daysInYear);
+                    Integer tenor = getTenor(uploadModel);
                     loanRequestModel.setTenorValue(tenor);
                     loanRequestModel = loanRequestRepository.save(loanRequestModel);
                     log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
@@ -252,32 +249,10 @@ public class LoanUploadService {
         }
     }
 
-
-    private int getTenor(LoanRequestModel loanRequestModel, LoanUploadModel loanUploadModel, String interestComputeType, Integer daysInYear) {
-        int tenor = 0;
-        LoanModel loanDto = modelMapper.map(loanRequestModel, LoanModel.class);
-        if ("CUSTOM".equals(loanRequestModel.getRepaymentFrequency().name())) {
-            tenor = uploadRepaymentScheduleService.calculateCustomRepaymentPeriods(
-                    loanRequestModel.getTenorPeriod(),
-                    1,
-                    loanRequestModel.getCustomTenorDuration(),
-                    loanRequestModel.getBookingDate(),
-                    loanRequestModel.getRepaymentStartDate(),
-                    loanUploadModel.getEndDate(),
-                    interestComputeType
-            );
-        } else {
-            tenor = uploadRepaymentScheduleService.calculateTotalRepaymentPeriods(
-                    loanDto,
-                    loanRequestModel.getInterestValueScheduledDate().toLocalDateTime().toLocalDate(),
-                    loanUploadModel.getEndDate(),
-                    daysInYear,
-                    interestComputeType);
-        }
-
-        return tenor;
+    private int getTenor( LoanUploadModel loanUploadModel) {
+        int days = (int) ChronoUnit.DAYS.between(loanUploadModel.getRepaymentStartDate(), loanUploadModel.getEndDate());
+        return days;
     }
-
 
     private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         LocalDateTime startTime = LocalDateTime.now();
