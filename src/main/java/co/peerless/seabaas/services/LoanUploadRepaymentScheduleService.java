@@ -275,7 +275,7 @@ public class LoanUploadRepaymentScheduleService {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
@@ -510,7 +510,7 @@ public class LoanUploadRepaymentScheduleService {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
@@ -759,7 +759,7 @@ public class LoanUploadRepaymentScheduleService {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
