@@ -316,14 +316,21 @@ public class LoanRepaymentScheduleServiceV1 {
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
+        int tenor = loanDetails.getTenorValue() +
+                (loanDetails.getIsMoratoriumReq() != null &&
+                        loanDetails.getIsMoratoriumReq() &&
+                        MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
+                        ? loanDetails.getMoratoriumValue() : 0);
+
+
         if (endDate != null) {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             }
         }
@@ -561,14 +568,22 @@ public class LoanRepaymentScheduleServiceV1 {
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
+
+        int tenor = loanDetails.getTenorValue() +
+                (loanDetails.getIsMoratoriumReq() != null &&
+                        loanDetails.getIsMoratoriumReq() &&
+                        MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
+                        ? loanDetails.getMoratoriumValue() : 0);
+
+
         if (endDate == null) {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             }
         }
@@ -803,14 +818,19 @@ public class LoanRepaymentScheduleServiceV1 {
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
+        int tenor = loanDetails.getTenorValue() +
+                (loanDetails.getIsMoratoriumReq() != null &&
+                        loanDetails.getIsMoratoriumReq() &&
+                        MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
+                        ? loanDetails.getMoratoriumValue() : 0);
         if (endDate == null) {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             } else {
                 endDate = calculateLoanEndDate(startDate,
-                        loanDetails.getTenorValue(),
+                        tenor,
                         loanDetails.getTenorPeriod().name());
             }
         }
@@ -930,7 +950,7 @@ public class LoanRepaymentScheduleServiceV1 {
 //                .divide(BigDecimal.valueOf(freqPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
         BigDecimal emi;
-        if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+        if (hasMoratorium) {
             int remainingTenor = totalPeriods - moratoriumPeriods;
             emi = loanPrincipal
                     .divide(BigDecimal.valueOf(remainingTenor), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
