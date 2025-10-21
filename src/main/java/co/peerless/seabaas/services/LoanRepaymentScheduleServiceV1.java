@@ -218,54 +218,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
     }
 
-    public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleUpload(LoanModel loanDetails,
-                                                                              LocalDate endDate) {
-
-
-        validateLoanDetails(loanDetails);
-        EocDateChangeResponse.Value businessData = camsService.eocDate();
-        if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving business date");
-        }
-        LocalDate startDate = LocalDate.parse(businessData.getDate());
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-//        LocalDate startDate = LocalDate.now();
-        BigDecimal loanPrincipal = loanDetails.getPrincipal();
-
-        if (loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
-            startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
-        }
-        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
-        }
-        ProductResponseDto product = getProduct(loanDetails);
-
-
-        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
-                .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
-        }
-
-        List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
-        if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product, endDate);
-        } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product, endDate);
-        } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
-            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product, endDate);
-        } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.EQUAL_PRINCIPAL)) {
-            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product, endDate);
-        } else {
-            systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
-                    "", "", LocalDateTime.now(),
-                    "Generate repayment schedule", "", "", "",
-                    loanDetails.getLoanAccount(), loanDetails.getPrincipal().toString(),
-                    loanDetails.getProductName(), loanDetails.getCustomerNumber(), loanDetails.getAcctNo(),
-                    httpServletRequest);
-        }
-        return schedule;
-    }
-
 
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentSchedule(LoanModel loanDetails,
                                                                         Boolean isLoanRequest,
@@ -468,7 +420,7 @@ public class LoanRepaymentScheduleServiceV1 {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
@@ -705,7 +657,7 @@ public class LoanRepaymentScheduleServiceV1 {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
@@ -955,7 +907,7 @@ public class LoanRepaymentScheduleServiceV1 {
                             interval
                     );
                 }
-                if (days == 0) {
+                if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
                     continue;
                 }
