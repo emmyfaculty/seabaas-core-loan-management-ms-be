@@ -261,13 +261,13 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
         if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product, null);
+            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product, null);
+            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
-            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product, null);
+            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.EQUAL_PRINCIPAL)) {
-            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product, null);
+            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product);
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                     "", "", LocalDateTime.now(),
@@ -304,8 +304,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
-            ProductResponseDto product,
-            LocalDate endDate
+            ProductResponseDto product
     ) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
@@ -321,20 +320,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         loanDetails.getIsMoratoriumReq() &&
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
-
-
-        if (endDate == null) {
-            if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
-                endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
-            } else {
-                endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
-            }
-        }
-
+              LocalDate  endDate = calculateLoanEndDate(startDate, tenor, loanDetails.getTenorPeriod().name());
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -555,8 +541,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
-            ProductResponseDto product,
-            LocalDate endDate
+            ProductResponseDto product
     ) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
@@ -574,20 +559,9 @@ public class LoanRepaymentScheduleServiceV1 {
                         loanDetails.getIsMoratoriumReq() &&
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
-
-
-        if (endDate == null) {
-            if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
-                endDate = calculateLoanEndDate(startDate,
+               LocalDate endDate = calculateLoanEndDate(startDate,
                         tenor,
                         loanDetails.getTenorPeriod().name());
-            } else {
-                endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
-            }
-        }
-
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
@@ -803,8 +777,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
-            ProductResponseDto product,
-            LocalDate endDate
+            ProductResponseDto product
     ) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
@@ -823,17 +796,8 @@ public class LoanRepaymentScheduleServiceV1 {
                         loanDetails.getIsMoratoriumReq() &&
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
-        if (endDate == null) {
-            if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
-                endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
-            } else {
-                endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
-            }
-        }
+
+                LocalDate endDate = calculateLoanEndDate(startDate, tenor,  loanDetails.getTenorPeriod().name());
         int originalTotalPeriods = 0;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -1234,8 +1198,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
-            ProductResponseDto product,
-            LocalDate endDate
+            ProductResponseDto product
     ) {
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         int gracePeriod = getGracePeriodInDays(product);
@@ -1265,11 +1228,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
-        if (endDate == null) {
-            endDate = calculateLoanEndDate(startDate,
-                    loanDetails.getTenorValue(),
-                    loanDetails.getTenorPeriod().name());
-        }
+      LocalDate  endDate = calculateLoanEndDate(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
 
         while (!periodStart.isAfter(maturityDate)) {
             LocalDate periodEnd = calculateDueDate(
