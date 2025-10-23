@@ -323,7 +323,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         ? loanDetails.getMoratoriumValue() : 0);
 
 
-        if (endDate != null) {
+        if (endDate == null) {
             if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
                 endDate = calculateLoanEndDate(startDate,
                         tenor,
