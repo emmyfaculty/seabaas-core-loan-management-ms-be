@@ -1171,7 +1171,7 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = getDisbursedLoan(loanId, "modified");
+        LoanModel existingLoan = getLoanForModification(loanId, "modified");
 
         LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(existingLoan, false);
         LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(existingLoan);
@@ -2767,6 +2767,18 @@ public class LoanService {
             throw new BadRequestException("A modification request on this loan:  " + loanId + " is still pending a review.");
         }
     }
+
+
+    private LoanModel getLoanForModification(UUID loanId, String activity) {
+        LoanModel loanModel = loanRepository.findByLoanId(loanId)
+                .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
+        if (!loanModel.getStatus().equals(LoanStatus.DISBURSED)
+                && !loanModel.getStatus().equals(LoanStatus.EXPIRED)) {
+            throw new BadRequestException("Loan must be DISBURSED or EXPIRED to be " + activity);
+        }
+        return loanModel;
+    }
+
 
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
         LoanModel loanModel = loanRepository.findByLoanId(loanId)
