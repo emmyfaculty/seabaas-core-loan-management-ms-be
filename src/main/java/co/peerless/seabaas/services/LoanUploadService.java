@@ -28,6 +28,7 @@ import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanUploadStatus;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.PostItem;
@@ -78,6 +79,9 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -225,6 +229,7 @@ public class LoanUploadService {
                     uploadModel = repository.save(uploadModel);
                     Integer tenor = getTenor(uploadModel);
                     loanRequestModel.setTenorValue(tenor);
+                    loanRequestModel.setTenorPeriod(LoanTenorPeriod.DAYS);
                     loanRequestModel = loanRequestRepository.save(loanRequestModel);
                     log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
                     commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
@@ -249,8 +254,18 @@ public class LoanUploadService {
         }
     }
 
+    public LocalDate convertToWATDate( String bookingDate) {
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            LocalDateTime localDateTime = LocalDateTime.parse(bookingDate, formatter);
+            return localDateTime.toLocalDate();
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("Invalid date format. Please use yyyy-MM-dd HH:mm:ss } " + e.getMessage() + " "  + bookingDate);
+        }
+    }
+
     private int getTenor( LoanUploadModel loanUploadModel) {
-        int days = (int) ChronoUnit.DAYS.between(loanUploadModel.getRepaymentStartDate(), loanUploadModel.getEndDate());
+        int days = (int) ChronoUnit.DAYS.between(convertToWATDate(loanUploadModel.getBookingDate()), loanUploadModel.getEndDate());
         return days;
     }
 
