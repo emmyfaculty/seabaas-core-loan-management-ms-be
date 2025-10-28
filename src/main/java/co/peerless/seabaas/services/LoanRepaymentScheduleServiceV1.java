@@ -1555,17 +1555,24 @@ public class LoanRepaymentScheduleServiceV1 {
             oldLoanRequest.setBulletType(request.getBulletType());
             oldLoanRequest.setGraceValue(request.getGraceValue());
             oldLoanRequest.setProductId(request.getProductId());
-            if (request.getCustomStartDate() != null) {
-                oldLoanRequest.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
-            } else {
-                oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
-            }
+            checkRepaymentPatternChange(oldLoanRequest, request);
             oldLoanRequest.setCustomTenor(request.getCustomTenor());
             oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
+            oldLoanRequest.setIsSlab(false);
             return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
                     isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
         }
     }
+
+    private void checkRepaymentPatternChange(LoanModel oldLoanRequest, RepaymentScheduleRequestDto request) {
+        if (request.getCustomStartDate() != null) {
+            oldLoanRequest.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
+        } else {
+            oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+        }
+
+    }
+
 
 
     private LoanRepaymentScheduleDto createScheduleDto(LoanModel loanDetails, LocalDate dueDate, int gracePeriodAddition) {
