@@ -551,10 +551,14 @@ public class LoanUploadRepaymentScheduleService {
         BigDecimal emi = BigDecimal.ZERO;
         BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
         BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
-        emi = loanPrincipal
-                .multiply(ratePerPeriod)
-                .multiply(onePlusRatePowerN)
-                .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        if (ratePerPeriod.compareTo(BigDecimal.ZERO) == 0) {
+            emi = loanPrincipal.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        } else {
+            emi = loanPrincipal
+                    .multiply(ratePerPeriod)
+                    .multiply(onePlusRatePowerN)
+                    .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        }
 
         BigDecimal outstandingBalance = loanPrincipal;
         BigDecimal amortizationBalance = loanPrincipal;
