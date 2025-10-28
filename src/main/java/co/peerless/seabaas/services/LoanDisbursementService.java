@@ -23,6 +23,7 @@ import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.ChargeAndTaxResponse;
 import co.peerless.seabaas.dto.response.ChargeResponseBodyDto;
 import co.peerless.seabaas.dto.response.ChargeResponseDto;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
 import co.peerless.seabaas.dto.response.TransactionResponseBodyDto;
@@ -155,11 +156,21 @@ public class LoanDisbursementService {
     private final ModelMapper modelMapper;
     private final CommonUtil commonUtil;
     private final ConsumedPortfolioRepo consumedPortfolioRepo;
+    private final CamsService camsService;
+
 //    @Autowired
 //    private LoggerUtil log;
 
     public void disburseLoanToCustomer(LoanRequestModel loanRequest, Collection<LoanTranchModel> tranches, Map<String, String> loanMap,
                                        AuditMetaInfoDto auditMetaInfoDto) {
+
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        LocalDate businesDate = LocalDate.parse(businessData.getDate());
+
+
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
         log.info("loanRequest ========  {} loan id {}", loanRequest, loanRequest.getLoanId());
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
@@ -311,7 +322,7 @@ public class LoanDisbursementService {
 
                 if (!updatedTranchModels.isEmpty()) {
 
-                    String txnValueDate = getUTCDateTimeStamp();
+                    String txnValueDate = String.valueOf(businesDate);
 
 //                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate()) &&
 //                            loanRequest.getInterestValueScheduledDate() != null) {
