@@ -548,8 +548,13 @@ public class LoanRepaymentScheduleServiceV1 {
         int daysInYear = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = DayCountConvention.ACTUAL_30E.name().equals(interestComputeType);
-        BigDecimal ratePerAnnum = loanDetails.getInterestRate()
-                .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        BigDecimal ratePerAnnum =
+                loanDetails.getInterestRate().compareTo(BigDecimal.ZERO) <= 0
+                        ? BigDecimal.ZERO
+                        : loanDetails.getInterestRate()
+                        .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
@@ -673,13 +678,15 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal emi = BigDecimal.ZERO;
         BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
         BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
-        emi = loanPrincipal
-                .multiply(ratePerPeriod)
-                .multiply(onePlusRatePowerN)
-                .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
-//        BigDecimal emi = calculateEMI(loanPrincipal, ratePerAnnum, freqPerYear, repaymentPeriods, startDate, product, interestComputeType);
-
+        if (ratePerPeriod.compareTo(BigDecimal.ZERO) == 0) {
+            emi = loanPrincipal.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        } else {
+            emi = loanPrincipal
+                    .multiply(ratePerPeriod)
+                    .multiply(onePlusRatePowerN)
+                    .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        }
 
         BigDecimal outstandingBalance = loanPrincipal;
         BigDecimal amortizationBalance = loanPrincipal;
@@ -784,9 +791,6 @@ public class LoanRepaymentScheduleServiceV1 {
         int daysInYear = (int) computeDays.get("year");
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = DayCountConvention.ACTUAL_30E.name().equals(interestComputeType);
-        BigDecimal ratePerAnnum = loanDetails.getInterestRate()
-                .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
-
         int interval = "CUSTOM".equals(loanDetails.getRepaymentFrequency().name())
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
