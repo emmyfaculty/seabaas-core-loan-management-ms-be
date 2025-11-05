@@ -3195,7 +3195,7 @@ public class LoanService {
 
 
     private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
-        loan.setPenalInterest(String.valueOf(newInterestRate));
+        loan.setPenalInterest(newInterestRate);
         loanRepository.save(loan);
         log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
     }
