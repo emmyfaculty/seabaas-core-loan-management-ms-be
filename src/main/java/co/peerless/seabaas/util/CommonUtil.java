@@ -2207,24 +2207,23 @@ public class CommonUtil {
                 loan.setApplicationStage(LoanActivityState.CLOSED);
                 loanRepository.save(loan);
 
-                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
-
-                // set account to post no debit
-                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                accountUpdateRequestDto.setPnd(true);
-                accountUpdateRequestDto.setPnc(true);
-
-                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
-                        mapper.writeValueAsString(accountUpdateRequestDto));
-                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                        .updateAccount(accountUpdateRequestDto, accessToken);
+//                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+//
+//                // set account to post no debit
+//                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+//                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+//                accountUpdateRequestDto.setPnd(true);
+//                accountUpdateRequestDto.setPnc(true);
+//
+//                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+//                        mapper.writeValueAsString(accountUpdateRequestDto));
+//                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+//                        .updateAccount(accountUpdateRequestDto, accessToken);
 
                 // set account to complete closure
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
-
                 log.info("EodActivitiesService | Complete closure of loan account: {}",
                         mapper.writeValueAsString(accountClosureRequestDto));
                 ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountManagementClient.closeAccount(accountClosureRequestDto, accessToken);
