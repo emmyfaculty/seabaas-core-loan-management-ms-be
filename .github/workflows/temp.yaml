@@ -6,6 +6,7 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - develop
+      - release
   push:
     branches:
       - qa
