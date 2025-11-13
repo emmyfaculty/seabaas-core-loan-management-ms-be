@@ -375,7 +375,7 @@ public class LoanUploadRepaymentScheduleService {
                 dto.setInterest(roundBigDecimalAmount(interestThis));
                 dto.setPrincipal(roundBigDecimalAmount(principalThis));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(principalThis));
                 outstandingBalance = outstandingBalance.subtract(principalThis);
                 amortizationBalance = amortizationBalance.subtract(principalThis);
                 totalPrincipalPaid = totalPrincipalPaid.add(principalThis);
@@ -869,25 +869,26 @@ public class LoanUploadRepaymentScheduleService {
                                 .divide(new BigDecimal(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(dayFrac);
 
-                BigDecimal principalThis = emi;
+                BigDecimal totalPrincipal = emi;
 
-                if (principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
+                if (totalPrincipal.compareTo(amortizationBalance) > 0) {
+                    totalPrincipal = amortizationBalance;
                 }
-                if (i == totalPeriods - 1 || principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
+                if (i == totalPeriods - 1 || totalPrincipal.compareTo(amortizationBalance) > 0) {
+                    totalPrincipal = amortizationBalance;
                 }
 
-                BigDecimal totalPay = principalThis.add(interestThis);
+                BigDecimal totalPay = totalPrincipal.add(interestThis);
                 BigDecimal finalTotalPayment = totalPay.add(deferredPerPeriod);
 
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 dto.setInterest(roundBigDecimalAmount(interestThis));
-                dto.setPrincipal(roundBigDecimalAmount(principalThis));
+                dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-
-                outstandingBalance = outstandingBalance.subtract(principalThis);
-                amortizationBalance = amortizationBalance.subtract(principalThis);
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(totalPrincipal));
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(totalPrincipal));
+                outstandingBalance = outstandingBalance.subtract(totalPrincipal);
+                amortizationBalance = amortizationBalance.subtract(totalPrincipal);
                 dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
             }
             schedule.add(dto);
@@ -1094,27 +1095,25 @@ public class LoanUploadRepaymentScheduleService {
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
-        LocalDate maturityDate;
-        if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
-            maturityDate = calculateLoanEndDate(startDate,
-                    loanDetails.getTenorValue(),
-                    loanDetails.getTenorPeriod().name());
-        } else {
-            maturityDate = calculateLoanEndDate(startDate,
-                    loanDetails.getTenorValue(),
-                    loanDetails.getTenorPeriod().name());
+//        LocalDate maturityDate;
+        if (endDate == null) {
+            if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
+                endDate = calculateLoanEndDate(startDate,
+                        loanDetails.getTenorValue(),
+                        loanDetails.getTenorPeriod().name());
+            } else {
+                endDate = calculateLoanEndDate(startDate,
+                        loanDetails.getTenorValue(),
+                        loanDetails.getTenorPeriod().name());
+            }
         }
 
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
-        if (endDate == null) {
-            endDate = calculateLoanEndDate(startDate,
-                    loanDetails.getTenorValue(),
-                    loanDetails.getTenorPeriod().name());
-        }
 
-        while (!periodStart.isAfter(maturityDate)) {
+
+        while (!periodStart.isAfter(endDate)) {
             LocalDate periodEnd = calculateDueDate(
                     endDate,
                     periodStart,
@@ -1125,8 +1124,8 @@ public class LoanUploadRepaymentScheduleService {
                     isActual360
             );
 
-            if (periodEnd.isAfter(maturityDate)) {
-                periodEnd = maturityDate;
+            if (periodEnd.isAfter(endDate)) {
+                periodEnd = endDate;
             }
 
             if (periodEnd.isBefore(periodStart) || periodEnd.equals(periodStart)) {
@@ -1136,7 +1135,7 @@ public class LoanUploadRepaymentScheduleService {
             long daysBetween = ChronoUnit.DAYS.between(periodStart, periodEnd);
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
-            if (periodEnd.equals(maturityDate) || periodStart.isAfter(maturityDate)) {
+            if (periodEnd.equals(endDate) || periodStart.isAfter(endDate)) {
                 break;
             }
         }
@@ -1174,10 +1173,7 @@ public class LoanUploadRepaymentScheduleService {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
-
-            // use remaining principal for each period's interest
-            BigDecimal principalForInterest = outstandingPrincipal;
-
+            BigDecimal totalPrincipal = outstandingPrincipal;
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -1189,55 +1185,61 @@ public class LoanUploadRepaymentScheduleService {
                 dayFrac = BigDecimal.valueOf(days)
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
-            BigDecimal periodInterest = loanPrincipal.multiply(loanDetails.getInterestRate()
-                            .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                    .multiply(dayFrac);
-
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
                     BigDecimal principal = principalPerPeriod;
-                    BigDecimal interest = (i == lastIdx) ? periodInterest : BigDecimal.ZERO;
+                    BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
                     BigDecimal total = principal.add(roundBigDecimalAmount(interest));
 
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setInterest(roundBigDecimalAmount(interest));
                     dto.setTotalAmount(roundBigDecimalAmount(total));
-
+                    dto.setTotalOutstandingBalance(roundBigDecimalAmount(principal));
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
 
                 case INTEREST_REPAYMENT -> {
-                    BigDecimal principal = (i == lastIdx) ? principalForInterest : BigDecimal.ZERO;
-                    BigDecimal total = periodInterest.add(principal);
+                    BigDecimal principal = (i == lastIdx) ? totalPrincipal : BigDecimal.ZERO;
+                    BigDecimal total = totalInterest.add(principal);
 
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
-                    dto.setInterest(roundBigDecimalAmount(periodInterest));
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
+                    dto.setInterest(roundBigDecimalAmount(totalInterest));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setTotalAmount(roundBigDecimalAmount(total));
-
+                    dto.setTotalOutstandingBalance(roundBigDecimalAmount(principal));
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
 
                 case NO_REPAYMENT -> {
-                    if (i < lastIdx) {
-                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
-                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                        dto.setPrincipal(BigDecimal.ZERO);
-                        dto.setInterest(BigDecimal.ZERO);
-                        dto.setTotalAmount(BigDecimal.ZERO);
-                    } else {
-                        // final bullet: full principal + all accrued interest
-                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
-                        dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
+                    if (i == lastIdx) {
+                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
+                        dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
                         dto.setInterest(roundBigDecimalAmount(totalInterest));
-                        dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
-
+                        dto.setTotalAmount(roundBigDecimalAmount(totalPrincipal.add(totalInterest)));
                         outstandingPrincipal = BigDecimal.ZERO;
                         dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+                        dto.setTotalOutstandingBalance(roundBigDecimalAmount(totalPrincipal));
+                        schedule.add(dto);
                     }
+                    continue;
+//                    if (i < lastIdx) {
+//                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+//                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+//                        dto.setPrincipal(BigDecimal.ZERO);
+//                        dto.setInterest(BigDecimal.ZERO);
+//                        dto.setTotalAmount(BigDecimal.ZERO);
+//                    } else {
+//                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+//                        dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
+//                        dto.setInterest(roundBigDecimalAmount(totalInterest));
+//                        dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
+//
+//                        outstandingPrincipal = BigDecimal.ZERO;
+//                        dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+//                    }
                 }
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
@@ -1245,6 +1247,7 @@ public class LoanUploadRepaymentScheduleService {
 
             schedule.add(dto);
         }
+
 
         return schedule;
     }
