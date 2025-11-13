@@ -1228,6 +1228,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getTenorValue(),
                     loanDetails.getTenorPeriod().name());
         }
+        log.info("Loan end date calculated as: {}", endDate);
 
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
@@ -1259,11 +1260,16 @@ public class LoanRepaymentScheduleServiceV1 {
             }
         }
 
+        log.info("Loan end date calculated as: {}", dueDates);
         long totalLoanDays = computeTotalLoanDays(
                 startDate,
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name().toUpperCase()
         );
+
+
+        log.info("Loan end date calculated as: {}", totalLoanDays);
+
 
         long totalEffectiveDays;
         if (isFiscalPeriodEnabled) {
@@ -1305,6 +1311,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 dayFrac = BigDecimal.valueOf(days)
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
+            log.info("Schedules before {}",schedule);
+
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
                     BigDecimal principal = principalPerPeriod;
@@ -1332,8 +1340,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
-
                 case NO_REPAYMENT -> {
+
                     if (i == lastIdx) {
                         dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                         dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
@@ -1364,6 +1372,8 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
             }
+
+            log.info("Schedules after {}",schedule);
 
             schedule.add(dto);
         }
