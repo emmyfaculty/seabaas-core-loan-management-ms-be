@@ -1473,7 +1473,7 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
             loanRepaymentScheduleModel.setDeferredInterest(LoanRepaymentScheduleDto.getDeferredInterest());
             loanRepaymentScheduleModel.setPeriodsInDay(LoanRepaymentScheduleDto.getPeriodsInDay());
-
+            loanRepaymentScheduleModel.setTotalOutstandingBalance(LoanRepaymentScheduleDto.getTotalOutstandingBalance());
             if (loanDetails.getIsMoratoriumReq()) {
                 loanDetails.setMoratoriumExpiryDate(startDate);
                 this.loanRepository.save(loanDetails);
