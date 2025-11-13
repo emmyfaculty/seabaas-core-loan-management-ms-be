@@ -1233,6 +1233,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
+        log.info("Starting periodStart: {}  endDate {}", periodStart, endDate);
         while (!periodStart.isAfter(endDate)) {
             LocalDate periodEnd = calculateDueDate(
                     endDate,
@@ -1277,8 +1278,13 @@ public class LoanRepaymentScheduleServiceV1 {
                     fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalData != null;
             totalEffectiveDays = fiscalData.getTotal_days();
+            log.info("Total effective days calculated as: fiscalData fiscalData== {}", totalEffectiveDays);
+
         } else {
+            log.info("Total effective days calculated as: totalEffectiveDays totalEffectiveDays== {}", effectiveDays);
+
             totalEffectiveDays = effectiveDays.stream().mapToLong(Long::longValue).sum();
+            log.info("Total effective days calculated as: totalEffectiveDays totalEffectiveDays== {}", totalEffectiveDays);
         }
 
         BigDecimal totalInterest = loanPrincipal
