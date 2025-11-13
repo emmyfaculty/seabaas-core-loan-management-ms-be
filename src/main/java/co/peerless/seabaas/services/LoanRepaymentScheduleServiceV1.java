@@ -498,22 +498,22 @@ public class LoanRepaymentScheduleServiceV1 {
                 BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(dayFrac);
-                BigDecimal principalThis = fixedPrincipalPayment;
+                BigDecimal finalPrincipal = fixedPrincipalPayment;
                 if (i == totalPeriods - 1) {
-                    principalThis = loanPrincipal.subtract(totalPrincipalPaid);
+                    finalPrincipal = loanPrincipal.subtract(totalPrincipalPaid);
                 }
 
-                BigDecimal totalPay = principalThis.add(interestThis);
+                BigDecimal totalPay = finalPrincipal.add(interestThis);
                 BigDecimal finalTotalPayment = totalPay.add(deferredPerPeriod);
 
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 dto.setInterest(roundBigDecimalAmount(interestThis));
-                dto.setPrincipal(roundBigDecimalAmount(principalThis));
+                dto.setPrincipal(roundBigDecimalAmount(finalPrincipal));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-
-                outstandingBalance = outstandingBalance.subtract(principalThis);
-                amortizationBalance = amortizationBalance.subtract(principalThis);
-                totalPrincipalPaid = totalPrincipalPaid.add(principalThis);
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(finalPrincipal));
+                outstandingBalance = outstandingBalance.subtract(finalPrincipal);
+                amortizationBalance = amortizationBalance.subtract(finalPrincipal);
+                totalPrincipalPaid = totalPrincipalPaid.add(finalPrincipal);
 
                 dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
             }
@@ -754,24 +754,24 @@ public class LoanRepaymentScheduleServiceV1 {
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(dayFrac);
 
-                BigDecimal principalThis = emi.subtract(interestThis);
+                BigDecimal finalPrincipal = emi.subtract(interestThis);
 
-                if (principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
+                if (finalPrincipal.compareTo(amortizationBalance) > 0) {
+                    finalPrincipal = amortizationBalance;
                 }
-                if (i == totalPeriods - 1 || principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
+                if (i == totalPeriods - 1 || finalPrincipal.compareTo(amortizationBalance) > 0) {
+                    finalPrincipal = amortizationBalance;
                 }
 
-                BigDecimal totalPay = principalThis.add(interestThis);
+                BigDecimal totalPay = finalPrincipal.add(interestThis);
                 BigDecimal finalTotalPayment = totalPay.add(deferredPerPeriod);
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 dto.setInterest(roundBigDecimalAmount(interestThis));
-                dto.setPrincipal(roundBigDecimalAmount(principalThis));
+                dto.setPrincipal(roundBigDecimalAmount(finalPrincipal));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-
-                outstandingBalance = outstandingBalance.subtract(principalThis);
-                amortizationBalance = amortizationBalance.subtract(principalThis);
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(finalPrincipal));
+                outstandingBalance = outstandingBalance.subtract(finalPrincipal);
+                amortizationBalance = amortizationBalance.subtract(finalPrincipal);
                 dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
             }
             schedule.add(dto);
@@ -1010,7 +1010,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setInterest(roundBigDecimalAmount(interestThis));
                 dto.setPrincipal(roundBigDecimalAmount(principalThis));
                 dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-
+                dto.setTotalOutstandingBalance(roundBigDecimalAmount(principalThis));
                 outstandingBalance = outstandingBalance.subtract(principalThis);
                 amortizationBalance = amortizationBalance.subtract(principalThis);
                 dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
@@ -1293,7 +1293,7 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
-            BigDecimal principalForInterest = outstandingPrincipal;
+            BigDecimal totalPrincipal = outstandingPrincipal;
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -1311,37 +1311,37 @@ public class LoanRepaymentScheduleServiceV1 {
                     BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
                     BigDecimal total = principal.add(roundBigDecimalAmount(interest));
 
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setInterest(roundBigDecimalAmount(interest));
                     dto.setTotalAmount(roundBigDecimalAmount(total));
-
+                    dto.setTotalOutstandingBalance(roundBigDecimalAmount(principal));
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
 
                 case INTEREST_REPAYMENT -> {
-                    BigDecimal principal = (i == lastIdx) ? principalForInterest : BigDecimal.ZERO;
+                    BigDecimal principal = (i == lastIdx) ? totalPrincipal : BigDecimal.ZERO;
                     BigDecimal total = totalInterest.add(principal);
 
-                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                     dto.setInterest(roundBigDecimalAmount(totalInterest));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setTotalAmount(roundBigDecimalAmount(total));
-
+                    dto.setTotalOutstandingBalance(roundBigDecimalAmount(principal));
                     outstandingPrincipal = outstandingPrincipal.subtract(principal);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
 
                 case NO_REPAYMENT -> {
                     if (i == lastIdx) {
-                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
-                        dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
+                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
+                        dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
                         dto.setInterest(roundBigDecimalAmount(totalInterest));
-                        dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
+                        dto.setTotalAmount(roundBigDecimalAmount(totalPrincipal.add(totalInterest)));
                         outstandingPrincipal = BigDecimal.ZERO;
                         dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
-
+                        dto.setTotalOutstandingBalance(roundBigDecimalAmount(totalPrincipal));
                         schedule.add(dto);
                     }
                     continue;
