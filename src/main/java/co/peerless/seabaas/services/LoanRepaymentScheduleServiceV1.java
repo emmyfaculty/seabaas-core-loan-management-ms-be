@@ -1232,8 +1232,6 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
-//         LocalDate  endDate = calculateLoanEndDate(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
-
         while (!periodStart.isAfter(endDate)) {
             LocalDate periodEnd = calculateDueDate(
                     endDate,
@@ -1295,10 +1293,7 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
-
-            // use remaining principal for each period's interest
             BigDecimal principalForInterest = outstandingPrincipal;
-
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -1310,10 +1305,6 @@ public class LoanRepaymentScheduleServiceV1 {
                 dayFrac = BigDecimal.valueOf(days)
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
-//            BigDecimal periodInterest = loanPrincipal.multiply(loanDetails.getInterestRate()
-//                            .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-//                    .multiply(dayFrac);
-
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
                     BigDecimal principal = principalPerPeriod;
@@ -1343,22 +1334,32 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
 
                 case NO_REPAYMENT -> {
-                    if (i < lastIdx) {
-                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
-                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                        dto.setPrincipal(BigDecimal.ZERO);
-                        dto.setInterest(BigDecimal.ZERO);
-                        dto.setTotalAmount(BigDecimal.ZERO);
-                    } else {
-                        // final bullet: full principal + all accrued interest
+                    if (i == lastIdx) {
                         dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
                         dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
                         dto.setInterest(roundBigDecimalAmount(totalInterest));
                         dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
-
                         outstandingPrincipal = BigDecimal.ZERO;
                         dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+
+                        schedule.add(dto);
                     }
+                    continue;
+//                    if (i < lastIdx) {
+//                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+//                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+//                        dto.setPrincipal(BigDecimal.ZERO);
+//                        dto.setInterest(BigDecimal.ZERO);
+//                        dto.setTotalAmount(BigDecimal.ZERO);
+//                    } else {
+//                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+//                        dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
+//                        dto.setInterest(roundBigDecimalAmount(totalInterest));
+//                        dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
+//
+//                        outstandingPrincipal = BigDecimal.ZERO;
+//                        dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+//                    }
                 }
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
