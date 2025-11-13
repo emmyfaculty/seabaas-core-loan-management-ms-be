@@ -1287,6 +1287,10 @@ public class LoanRepaymentScheduleServiceV1 {
                 .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
 
+        log.info("Total interest calculated as: {} ratePerAnnum {} totalEffectiveDays {} daysInYear {}",
+                totalInterest, ratePerAnnum, totalEffectiveDays, daysInYear);
+
+
         int effPeriods = (int) effectiveDays.stream().filter(d -> d > 0).count();
         BigDecimal principalPerPeriod = effPeriods > 0
                 ? loanPrincipal.divide(BigDecimal.valueOf(effPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN)
@@ -1299,6 +1303,7 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
+            log.info("Processing schedule for due date: {} with days: {}", dueDate, days);
             BigDecimal totalPrincipal = outstandingPrincipal;
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
@@ -1315,6 +1320,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
+                    log.info("Processing PRINCIPAL_REPAYMENT for schedule index {}", totalPrincipal);
                     BigDecimal principal = principalPerPeriod;
                     BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
                     BigDecimal total = principal.add(roundBigDecimalAmount(interest));
@@ -1329,6 +1335,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
 
                 case INTEREST_REPAYMENT -> {
+                    log.info("Processing INTEREST_REPAYMENT for schedule index {}", totalPrincipal);
                     BigDecimal principal = (i == lastIdx) ? totalPrincipal : BigDecimal.ZERO;
                     BigDecimal total = totalInterest.add(principal);
 
@@ -1341,7 +1348,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
                 case NO_REPAYMENT -> {
-
+                    log.info("Processing NO_REPAYMENT for schedule index {}", totalPrincipal);
                     if (i == lastIdx) {
                         dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                         dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
