@@ -1228,8 +1228,6 @@ public class LoanRepaymentScheduleServiceV1 {
                     loanDetails.getTenorValue(),
                     loanDetails.getTenorPeriod().name());
         }
-        log.info("Loan end date calculated as: {}", endDate);
-
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
@@ -1260,31 +1258,19 @@ public class LoanRepaymentScheduleServiceV1 {
                 break;
             }
         }
-
-        log.info("Loan end date calculated as: {}", dueDates);
         long totalLoanDays = computeTotalLoanDays(
                 startDate,
                 loanDetails.getTenorValue(),
                 loanDetails.getTenorPeriod().name().toUpperCase()
         );
-
-
-        log.info("Loan end date calculated as: {}", totalLoanDays);
-
-
         long totalEffectiveDays;
         if (isFiscalPeriodEnabled) {
             FiscalPeriodResponseDto.FiscalPeriodResponseData fiscalData =
                     fiscalPeriodByDateCount(loanDetails, startDate, totalLoanDays);
             assert fiscalData != null;
             totalEffectiveDays = fiscalData.getTotal_days();
-            log.info("Total effective days calculated as: fiscalData fiscalData== {}", totalEffectiveDays);
-
         } else {
-            log.info("Total effective days calculated as: totalEffectiveDays totalEffectiveDays== {}", effectiveDays);
-
             totalEffectiveDays = effectiveDays.stream().mapToLong(Long::longValue).sum();
-            log.info("Total effective days calculated as: totalEffectiveDays totalEffectiveDays== {}", totalEffectiveDays);
         }
 
         BigDecimal totalInterest = loanPrincipal
@@ -1295,7 +1281,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
         log.info("Total interest calculated as: {} ratePerAnnum {} totalEffectiveDays {} daysInYear {}",
                 totalInterest, ratePerAnnum, totalEffectiveDays, daysInYear);
-
 
         int effPeriods = (int) effectiveDays.stream().filter(d -> d > 0).count();
         BigDecimal principalPerPeriod = effPeriods > 0
@@ -1309,7 +1294,6 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
-            log.info("Processing schedule for due date: {} with days: {}", dueDate, days);
             BigDecimal totalPrincipal = outstandingPrincipal;
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
@@ -1322,15 +1306,11 @@ public class LoanRepaymentScheduleServiceV1 {
                 dayFrac = BigDecimal.valueOf(days)
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
-            log.info("Schedules before {}",schedule);
-
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
-                    log.info("Processing PRINCIPAL_REPAYMENT for schedule index {}", totalPrincipal);
                     BigDecimal principal = principalPerPeriod;
                     BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
                     BigDecimal total = principal.add(roundBigDecimalAmount(interest));
-
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setInterest(roundBigDecimalAmount(interest));
@@ -1341,10 +1321,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
 
                 case INTEREST_REPAYMENT -> {
-                    log.info("Processing INTEREST_REPAYMENT for schedule index {}", totalPrincipal);
                     BigDecimal principal = (i == lastIdx) ? totalPrincipal : BigDecimal.ZERO;
                     BigDecimal total = totalInterest.add(principal);
-
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                     dto.setInterest(roundBigDecimalAmount(totalInterest));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
@@ -1354,7 +1332,6 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
                 }
                 case NO_REPAYMENT -> {
-                    log.info("Processing NO_REPAYMENT for schedule index {}", totalPrincipal);
                     if (i == lastIdx) {
                         dto.setOpeningPrincialBalance(roundBigDecimalAmount(totalPrincipal));
                         dto.setPrincipal(roundBigDecimalAmount(totalPrincipal));
@@ -1385,9 +1362,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
             }
-
-            log.info("Schedules after {}",schedule);
-
             schedule.add(dto);
         }
 
