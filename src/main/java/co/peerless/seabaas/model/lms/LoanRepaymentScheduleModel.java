@@ -169,5 +169,14 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Column(name = "lm_deferred_interest")
     private BigDecimal deferredInterest;
+
+    @Column(name = "lm_outstanding_penalty_balance")
+    private BigDecimal outstandingPenaltyBalance;
+
+    @Column(name = "lm_outstanding_interest_balance")
+    private BigDecimal outstandingInterestBalance;
+
+    @Column(name = "lm_total_outstanding_balance")
+    private BigDecimal totalOutstandingBalance;
 }
 
