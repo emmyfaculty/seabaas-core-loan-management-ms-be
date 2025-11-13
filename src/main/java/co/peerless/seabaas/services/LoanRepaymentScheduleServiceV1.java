@@ -320,7 +320,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         loanDetails.getIsMoratoriumReq() &&
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
-              LocalDate  endDate = calculateLoanEndDate(startDate, tenor, loanDetails.getTenorPeriod().name());
+        LocalDate  endDate = calculateLoanEndDate(startDate, tenor, loanDetails.getTenorPeriod().name());
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -564,9 +564,9 @@ public class LoanRepaymentScheduleServiceV1 {
                         loanDetails.getIsMoratoriumReq() &&
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
-               LocalDate endDate = calculateLoanEndDate(startDate,
-                        tenor,
-                        loanDetails.getTenorPeriod().name());
+        LocalDate endDate = calculateLoanEndDate(startDate,
+                tenor,
+                loanDetails.getTenorPeriod().name());
         int originalTotalPeriods;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             originalTotalPeriods = loanDetails.getRepaymentDateRange().size();
@@ -801,7 +801,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         MoratoriumDuration.NOT_INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())
                         ? loanDetails.getMoratoriumValue() : 0);
 
-                LocalDate endDate = calculateLoanEndDate(startDate, tenor,  loanDetails.getTenorPeriod().name());
+        LocalDate endDate = calculateLoanEndDate(startDate, tenor,  loanDetails.getTenorPeriod().name());
         int originalTotalPeriods = 0;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -1218,13 +1218,13 @@ public class LoanRepaymentScheduleServiceV1 {
                 ? loanDetails.getIsSlab() != null && loanDetails.getIsSlab() ? 0 : loanDetails.getCustomTenor()
                 : 1;
 
-        LocalDate maturityDate;
+        LocalDate endDate;
         if ("CUSTOM".equals(loanDetails.getRepaymentFrequency().name())) {
-            maturityDate = calculateLoanEndDate(startDate,
+            endDate = calculateLoanEndDate(startDate,
                     loanDetails.getTenorValue(),
                     loanDetails.getTenorPeriod().name());
         } else {
-            maturityDate = calculateLoanEndDate(startDate,
+            endDate = calculateLoanEndDate(startDate,
                     loanDetails.getTenorValue(),
                     loanDetails.getTenorPeriod().name());
         }
@@ -1232,9 +1232,7 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LocalDate> dueDates = new ArrayList<>();
         List<Long> effectiveDays = new ArrayList<>();
         LocalDate periodStart = startDate;
-      LocalDate  endDate = calculateLoanEndDate(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
-
-        while (!periodStart.isAfter(maturityDate)) {
+        while (!periodStart.isAfter(endDate)) {
             LocalDate periodEnd = calculateDueDate(
                     endDate,
                     periodStart,
@@ -1245,8 +1243,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     isActual360
             );
 
-            if (periodEnd.isAfter(maturityDate)) {
-                periodEnd = maturityDate;
+            if (periodEnd.isAfter(endDate)) {
+                periodEnd = endDate;
             }
 
             if (periodEnd.isBefore(periodStart) || periodEnd.equals(periodStart)) {
@@ -1256,7 +1254,7 @@ public class LoanRepaymentScheduleServiceV1 {
             long daysBetween = ChronoUnit.DAYS.between(periodStart, periodEnd);
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
-            if (periodEnd.equals(maturityDate) || periodStart.isAfter(maturityDate)) {
+            if (periodEnd.equals(endDate) || periodStart.isAfter(endDate)) {
                 break;
             }
         }
@@ -1282,6 +1280,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 .multiply(BigDecimal.valueOf(totalEffectiveDays))
                 .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
 
+
         int effPeriods = (int) effectiveDays.stream().filter(d -> d > 0).count();
         BigDecimal principalPerPeriod = effPeriods > 0
                 ? loanPrincipal.divide(BigDecimal.valueOf(effPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN)
@@ -1294,10 +1293,7 @@ public class LoanRepaymentScheduleServiceV1 {
         for (int i = 0; i < dueDates.size(); i++) {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
-
-            // use remaining principal for each period's interest
             BigDecimal principalForInterest = outstandingPrincipal;
-
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -1309,14 +1305,10 @@ public class LoanRepaymentScheduleServiceV1 {
                 dayFrac = BigDecimal.valueOf(days)
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
-            BigDecimal periodInterest = loanPrincipal.multiply(loanDetails.getInterestRate()
-                            .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                    .multiply(dayFrac);
-
             switch (bulletType) {
                 case PRINCIPAL_REPAYMENT -> {
                     BigDecimal principal = principalPerPeriod;
-                    BigDecimal interest = (i == lastIdx) ? periodInterest : BigDecimal.ZERO;
+                    BigDecimal interest = (i == lastIdx) ? totalInterest : BigDecimal.ZERO;
                     BigDecimal total = principal.add(roundBigDecimalAmount(interest));
 
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
@@ -1330,10 +1322,10 @@ public class LoanRepaymentScheduleServiceV1 {
 
                 case INTEREST_REPAYMENT -> {
                     BigDecimal principal = (i == lastIdx) ? principalForInterest : BigDecimal.ZERO;
-                    BigDecimal total = periodInterest.add(principal);
+                    BigDecimal total = totalInterest.add(principal);
 
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
-                    dto.setInterest(roundBigDecimalAmount(periodInterest));
+                    dto.setInterest(roundBigDecimalAmount(totalInterest));
                     dto.setPrincipal(roundBigDecimalAmount(principal));
                     dto.setTotalAmount(roundBigDecimalAmount(total));
 
@@ -1342,22 +1334,32 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
 
                 case NO_REPAYMENT -> {
-                    if (i < lastIdx) {
-                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
-                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
-                        dto.setPrincipal(BigDecimal.ZERO);
-                        dto.setInterest(BigDecimal.ZERO);
-                        dto.setTotalAmount(BigDecimal.ZERO);
-                    } else {
-                        // final bullet: full principal + all accrued interest
+                    if (i == lastIdx) {
                         dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
                         dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
                         dto.setInterest(roundBigDecimalAmount(totalInterest));
                         dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
-
                         outstandingPrincipal = BigDecimal.ZERO;
                         dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+
+                        schedule.add(dto);
                     }
+                    continue;
+//                    if (i < lastIdx) {
+//                        dto.setOpeningPrincialBalance(BigDecimal.ZERO);
+//                        dto.setOutstandingPrincialBalance(roundBigDecimalAmount(outstandingPrincipal));
+//                        dto.setPrincipal(BigDecimal.ZERO);
+//                        dto.setInterest(BigDecimal.ZERO);
+//                        dto.setTotalAmount(BigDecimal.ZERO);
+//                    } else {
+//                        dto.setOpeningPrincialBalance(roundBigDecimalAmount(principalForInterest));
+//                        dto.setPrincipal(roundBigDecimalAmount(principalForInterest));
+//                        dto.setInterest(roundBigDecimalAmount(totalInterest));
+//                        dto.setTotalAmount(roundBigDecimalAmount(principalForInterest.add(totalInterest)));
+//
+//                        outstandingPrincipal = BigDecimal.ZERO;
+//                        dto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+//                    }
                 }
 
                 default -> throw new IllegalArgumentException("Unsupported bullet type: " + bulletType);
