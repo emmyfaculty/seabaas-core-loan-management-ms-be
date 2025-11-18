@@ -1,13 +1,9 @@
-UPDATE lm_loan_repayment_schedule
-SET 
-    lm_total_outstanding_balance =
-          (COALESCE(lm_principal, 0) - COALESCE(lm_principal_paid, 0))
-        + (COALESCE(lm_interest_accrued, 0) - COALESCE(lm_interest_paid, 0))
-        + (COALESCE(lm_penalty, 0) - COALESCE(lm_penalty_paid, 0)),
+ALTER TABLE public.lm_loan
+  ALTER COLUMN lm_penal_interest DROP DEFAULT;
 
-    lm_outstanding_interest_balance =
-        COALESCE(lm_interest_accrued, 0) - COALESCE(lm_interest_paid, 0),
+ALTER TABLE public.lm_loan
+    ALTER COLUMN lm_penal_interest TYPE numeric(19,4)
+    USING NULLIF(TRIM(lm_penal_interest), '')::numeric(19,4);
 
-    lm_outstanding_penalty_balance =
-        COALESCE(lm_penalty, 0) - COALESCE(lm_penalty_paid, 0)
-WHERE lm_payment_status in('NOT_DUE', 'DUE', 'LATE', 'PARTIALLY_PAID') 
+ALTER TABLE public.lm_loan
+    ALTER COLUMN lm_penal_interest SET DEFAULT NULL;
