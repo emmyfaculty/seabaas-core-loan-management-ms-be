@@ -241,6 +241,7 @@ public class LoanUploadService {
                     try {
                         processApproval(loanRequestModel, errors1, product, uploadModel, businessData);
                     } catch (Exception ex) {
+                        ex.printStackTrace();
                         errors.add("error processing loan approval: " + ex.getMessage());
                         log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
                         uploadModel.setFailureReason(String.join("; ", errors));
