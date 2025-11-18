@@ -20,8 +20,8 @@ public class CustomerProfileRetrieverService {
         this.customerManagementClient = customerManagementClient;
     }
 
-    public CustomerProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String customerId) {
-        String accessToken = CommonUtil.getCurrentUserToken();
+    public CustomerProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String token, String customerId) {
+        String accessToken = !token.isEmpty() ? token : CommonUtil.getCurrentUserToken();
         accessToken = "Bearer " + accessToken;
         log.info("access token: {}", accessToken);
         try {

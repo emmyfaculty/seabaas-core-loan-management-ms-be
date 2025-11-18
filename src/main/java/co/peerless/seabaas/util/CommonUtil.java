@@ -1975,7 +1975,7 @@ public class CommonUtil {
             // Don't fail if customer profile not found just skip validation for now
             try {
                 customerProfileDto = customerProfileRetrieverService
-                        .retrieveCustomerProfile(request.getLoan().getCustomerId());
+                        .retrieveCustomerProfile("", request.getLoan().getCustomerId());
             } catch (Exception ex) {
                 log.warn("unable to retrieve customer details" + ex.getMessage());
             }

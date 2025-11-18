@@ -181,24 +181,6 @@ public class LoanUploadMapper {
     }
 
 
-    public AccountRetrieverResponseDto.AccountValue getAccountDetails(String accountNo,
-                                                                      AccountRetrieverClient accountRetrieverClient,
-                                                                      String token, List<String> errors ) {
-        try {
-            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                    .fetchAccountDetails(accountNo, CommonUtil.prependBearerToAccessToken(token));
-            if(accountDetails.getStatusCode().is2xxSuccessful()){
-                if(Objects.nonNull(accountDetails.getBody()) && accountDetails.getBody().getValue() != null){
-                    return accountDetails.getBody().getValue();
-                }
-            }
-        }catch (Exception exception){
-            exception.printStackTrace();
-            errors.add("Error retrieving account details for account number: " + accountNo + " - " + exception.getMessage());
-        }
-        return null;
-    }
-
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
                                  AccountRetrieverResponseDto.AccountValue accountValue,
                                  CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto,
@@ -307,7 +289,6 @@ public class LoanUploadMapper {
         loanRequestModel.setIsGraceReq(false);
     }
 
-
     public void setLoanUserDetails(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
         loanRequestModel.setSuperUser(userProfile.getIs_superuser());
         loanRequestModel.setTenantId(userProfile.getTenant_id());
@@ -320,7 +301,6 @@ public class LoanUploadMapper {
         loanRequestModel.setInitiatorBranch(userProfile.getBranch());
         loanRequestModel.setReviewerBranch(userProfile.getBranch());
         loanRequestModel.setReviewer(userProfile.getFirstname() + " " + userProfile.getFirstname());
-
     }
 
     private Cell getCell(Row row, Map<String, Integer> headerMap, String headerName) {

@@ -1108,7 +1108,7 @@ public class EODLoanRepaymentService {
                         BigDecimal balanceRequired = totalOwed.subtract(customerAvailableBalance);
                         final BigDecimal[] outstandingBalanceRequired = {balanceRequired.add(BigDecimal.ZERO)};
 
-                        CustomerProfileResponseDto.CustomerProfileDto customerProfile = customerProfileRetrieverService.retrieveCustomerProfile(loan.getCustomerId());
+                        CustomerProfileResponseDto.CustomerProfileDto customerProfile = customerProfileRetrieverService.retrieveCustomerProfile("", loan.getCustomerId());
 
                         List<CustomerProductDto> customerProducts = customerProfile.getCustomer_products();
 
