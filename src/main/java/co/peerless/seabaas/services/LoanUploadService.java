@@ -682,7 +682,7 @@ public class LoanUploadService {
         BigDecimal initialInterestRate = loanUploadModel.getInitialInterestRate() == null ? BigDecimal.ZERO : BigDecimal.valueOf(loanUploadModel.getInitialInterestRate());
         Integer durration = loanUploadModel.getInitialInterestRateDuration() == null ? 0 : loanUploadModel.getInitialInterestRateDuration() - 1;
         List<LoanRepaymentScheduleDto> scheduleDtos =
-                uploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(loanModel, loanUploadModel.getEndDate(), initialInterestRate, durration);
+                uploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(this.userProfile, loanModel, loanUploadModel.getEndDate(), initialInterestRate, durration);
 
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
         BigDecimal totalPrincipal = BigDecimal.ZERO;
