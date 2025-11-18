@@ -215,6 +215,7 @@ public class LoanUploadMapper {
         loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
         loanRequestModel.setRepaymentChannel("Direct Debit");
         loanRequestModel.setDisburseAmount(BigDecimal.ZERO);
+        loanRequestModel.setGraceValue(0);
         loanRequestModel.setPrincipalBeforeEquity(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setIsLoanRequest(true);
         loanRequestModel.setIsLoanRecord(false);

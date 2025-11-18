@@ -105,7 +105,7 @@ public class LoanUploadRepaymentScheduleService {
     }
 
 
-    public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleUpload(LoanModel loanDetails,
+    public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleUpload(UserProfileDto userProfile,LoanModel loanDetails,
                                                                               LocalDate endDate,    BigDecimal initialInterRate,
                                                                               int duration) {
 
@@ -136,13 +136,13 @@ public class LoanUploadRepaymentScheduleService {
 
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
         if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.FIXED)) {
-            schedule = processFixedPayment(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
+            schedule = processFixedPayment(userProfile, loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)) {
-            schedule = processReducingBalance(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
+            schedule = processReducingBalance(userProfile,loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.BULLET)) {
-            schedule = processBulletRePayment(loanDetails, startDate, loanPrincipal, product, endDate);
+            schedule = processBulletRePayment(userProfile,loanDetails, startDate, loanPrincipal, product, endDate);
         } else if (loanDetails.getRepaymentPattern().equals(LoanRepaymentPattern.EQUAL_PRINCIPAL)) {
-            schedule = processPrincipalRepayment(loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
+            schedule = processPrincipalRepayment(userProfile, loanDetails, startDate, loanPrincipal, product, endDate, initialInterRate, duration);
         } else {
             systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService,
                     "", "", LocalDateTime.now(),
@@ -155,6 +155,7 @@ public class LoanUploadRepaymentScheduleService {
     }
 
     public List<LoanRepaymentScheduleDto> processFixedPayment(
+            UserProfileDto userProfile ,
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
@@ -323,7 +324,7 @@ public class LoanUploadRepaymentScheduleService {
         int grace = getGracePeriodInDays(product);
 
         for (int i = 0; i < totalPeriods; i++) {
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
+            LoanRepaymentScheduleDto dto = createScheduleDto(userProfile, loanDetails, dueDates.get(i), grace);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
             int days = effectiveDays.get(i);
@@ -403,6 +404,7 @@ public class LoanUploadRepaymentScheduleService {
     }
 
     public List<LoanRepaymentScheduleDto> processReducingBalance(
+            UserProfileDto userProfile ,
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
@@ -584,7 +586,7 @@ public class LoanUploadRepaymentScheduleService {
         int grace = getGracePeriodInDays(product);
 
         for (int i = 0; i < totalPeriods; i++) {
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
+            LoanRepaymentScheduleDto dto = createScheduleDto(userProfile, loanDetails, dueDates.get(i), grace);
 
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -654,6 +656,7 @@ public class LoanUploadRepaymentScheduleService {
 
 
     public List<LoanRepaymentScheduleDto> processPrincipalRepayment(
+            UserProfileDto userProfile,
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
@@ -827,7 +830,7 @@ public class LoanUploadRepaymentScheduleService {
         int grace = getGracePeriodInDays(product);
 
         for (int i = 0; i < totalPeriods; i++) {
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
+            LoanRepaymentScheduleDto dto = createScheduleDto(userProfile, loanDetails, dueDates.get(i), grace);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
             int days = effectiveDays.get(i);
@@ -1075,6 +1078,7 @@ public class LoanUploadRepaymentScheduleService {
     }
 
     private List<LoanRepaymentScheduleDto> processBulletRePayment(
+            UserProfileDto userProfile,
             LoanModel loanDetails,
             LocalDate startDate,
             BigDecimal loanPrincipal,
@@ -1174,7 +1178,7 @@ public class LoanUploadRepaymentScheduleService {
             LocalDate dueDate = dueDates.get(i);
             long days = effectiveDays.get(i);
             BigDecimal totalPrincipal = outstandingPrincipal;
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDate, gracePeriod);
+            LoanRepaymentScheduleDto dto = createScheduleDto(userProfile,loanDetails, dueDate, gracePeriod);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
 
@@ -1364,8 +1368,7 @@ public class LoanUploadRepaymentScheduleService {
         this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
     }
 
-    public LoanRepaymentScheduleDto createScheduleDto(LoanModel loanDetails, LocalDate dueDate, int gracePeriodAddition) {
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+    public LoanRepaymentScheduleDto createScheduleDto(UserProfileDto userProfile, LoanModel loanDetails, LocalDate dueDate, int gracePeriodAddition) {
         LoanRepaymentScheduleDto dto = new LoanRepaymentScheduleDto();
         dto.setId(UUID.randomUUID());
         dto.setLoanId(loanDetails.getLoanId());
