@@ -199,6 +199,7 @@ public class LoanUploadService {
         DecodeDto decodeDto = new DecodeDto();
         decodeDto.setToken(this.accessToken);
         this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
+        log.info("Decoded system user profile: {}", this.userProfile);
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
