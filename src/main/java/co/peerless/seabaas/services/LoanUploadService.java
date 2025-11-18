@@ -199,6 +199,7 @@ public class LoanUploadService {
         DecodeDto decodeDto = new DecodeDto();
         decodeDto.setToken(this.accessToken);
         this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
+        log.info("Decoded system user profile: {}", this.userProfile);
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
@@ -241,6 +242,7 @@ public class LoanUploadService {
                     try {
                         processApproval(loanRequestModel, errors1, product, uploadModel, businessData);
                     } catch (Exception ex) {
+                        ex.printStackTrace();
                         errors.add("error processing loan approval: " + ex.getMessage());
                         log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
                         uploadModel.setFailureReason(String.join("; ", errors));
