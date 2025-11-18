@@ -199,7 +199,6 @@ public class LoanUploadService {
         DecodeDto decodeDto = new DecodeDto();
         decodeDto.setToken(this.accessToken);
         this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
-        log.info("Decoded system user profile: {}", this.userProfile);
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
@@ -326,7 +325,7 @@ public class LoanUploadService {
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                 userProfile, "PERFORMING", loanActivityRepository);
         try {
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
+            systemsAuditUtil.populateSuccessCallLoanUpload(this.userProfile, auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
                     startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
                     loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
