@@ -12,6 +12,8 @@ import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import co.peerless.seabaas.client.journal.TransactionJournalCreatorClient;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
+import co.peerless.seabaas.client.user.DecodeDto;
+import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.AccountingEntryDto;
@@ -99,7 +101,6 @@ import static co.peerless.seabaas.services.LoanService.APPROVED;
 import static co.peerless.seabaas.services.LoanService.configuredObjectMapper;
 import static co.peerless.seabaas.util.CommonUtil.extractBranchCode;
 import static co.peerless.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
-import static co.peerless.seabaas.util.CommonUtil.getCurrentUserProfile;
 import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
@@ -133,6 +134,7 @@ public class LoanUploadService {
     private final JournalRepaymentPostRepository journalPostingRepository;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
     private final TransactionJournalCreatorClient transactionJournalCreatorClient;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
 
     private String accessToken;
@@ -151,7 +153,7 @@ public class LoanUploadService {
                              LoanUploadRepaymentScheduleService uploadRepaymentScheduleService,
                              LoanDisbursementService loanDisbursementService,
                              LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                             AccountRetrieverClient accountRetrieverClient, JournalRepaymentPostRepository journalPostingRepository, SystemUserAuthenticationService systemUserAuthenticationService, TransactionJournalCreatorClient transactionJournalCreatorClient) {
+                             AccountRetrieverClient accountRetrieverClient, JournalRepaymentPostRepository journalPostingRepository, SystemUserAuthenticationService systemUserAuthenticationService, TransactionJournalCreatorClient transactionJournalCreatorClient, RetrieveUserDetailsService retrieveUserDetailsService) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -172,6 +174,7 @@ public class LoanUploadService {
         this.journalPostingRepository = journalPostingRepository;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.transactionJournalCreatorClient = transactionJournalCreatorClient;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     public List<LoanUploadModel> processFileAsync(MultipartFile file) {
@@ -193,7 +196,9 @@ public class LoanUploadService {
         log.info("Retrieved system user access token for loan processing");
 
         List<String> errors = new ArrayList<>();
-         this.userProfile = getCurrentUserProfile();
+        DecodeDto decodeDto = new DecodeDto();
+        decodeDto.setToken(this.accessToken);
+        this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
@@ -370,7 +375,7 @@ public class LoanUploadService {
                 creditAccount.get(),
                 loanModel.getLoanAccount(),
                 narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
-        loanDisbursementService.postJournalEntry(buildCustomerJournalDto);
+        postJournalEntry(buildCustomerJournalDto);
 
     }
 

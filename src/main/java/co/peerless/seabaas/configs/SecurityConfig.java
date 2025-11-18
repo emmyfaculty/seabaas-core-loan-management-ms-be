@@ -41,6 +41,7 @@ public class SecurityConfig {
                     auth.requestMatchers("/swagger-ui/**").permitAll();
                     auth.requestMatchers("/loan-management-api-docs/**").permitAll();
                     auth.requestMatchers("/api/v1/loans/repayment-details").permitAll();
+                    auth.requestMatchers("/api/v1/loans-upload/upload").permitAll();
                     auth.anyRequest().authenticated();
                 });
 
