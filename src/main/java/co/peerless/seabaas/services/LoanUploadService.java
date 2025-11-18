@@ -7,8 +7,10 @@ import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
+import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
+import co.peerless.seabaas.client.journal.TransactionJournalCreatorClient;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
@@ -17,26 +19,23 @@ import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
-import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.BatchPostStatus;
-import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.LoanActivityState;
-import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanUploadStatus;
-import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.PostItem;
 import co.peerless.seabaas.enums.PostProcess;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.WebHookStatus;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
+import co.peerless.seabaas.exceptions.UnProcessableEntityException;
 import co.peerless.seabaas.model.lms.JournalPostRepayModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
@@ -53,18 +52,21 @@ import co.peerless.seabaas.util.LoanUploadUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.SneakyThrows;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -85,7 +87,6 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,15 +97,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import static co.peerless.seabaas.services.LoanService.ACTIVE;
 import static co.peerless.seabaas.services.LoanService.APPROVED;
 import static co.peerless.seabaas.services.LoanService.configuredObjectMapper;
-import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_MONTH;
-import static co.peerless.seabaas.util.CommonUtil.DECIMAL_RESOLUTION;
 import static co.peerless.seabaas.util.CommonUtil.extractBranchCode;
 import static co.peerless.seabaas.util.CommonUtil.generateUniqueLoanAccountNumber;
 import static co.peerless.seabaas.util.CommonUtil.getCurrentUserProfile;
 import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
-import static co.peerless.seabaas.util.Constants.TRANSACTION_SOURCE;
-import static co.peerless.seabaas.util.Constants.TRANSACTION_SUBSOURCE;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
@@ -124,20 +121,22 @@ public class LoanUploadService {
     private final CommonUtil commonUtil;
     private final SystemsAuditUtil systemsAuditUtil;
     private final AuditLogPublisherService auditLogPublisherService;
-    LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = configuredObjectMapper();
     private final LoanActivityRepository loanActivityRepository;
     private final PropConfigs propConfigs;
     private final AccountOpeningClient accountOpeningClient;
     private final LoanRepository loanRepository;
-    private final ModelMapper modelMapper;
     private final LoanUploadRepaymentScheduleService uploadRepaymentScheduleService;
-    private final RetrieveProductCreditFactoryDetails productDetails;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final AccountRetrieverClient accountRetrieverClient;
     private final JournalRepaymentPostRepository journalPostingRepository;
+    private final SystemUserAuthenticationService systemUserAuthenticationService;
+    private final TransactionJournalCreatorClient transactionJournalCreatorClient;
 
+
+    private String accessToken;
+    private  UserProfileDto userProfile ;
 
     public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository,
                              LoanRequestRepository loanRequestRepository,
@@ -148,12 +147,11 @@ public class LoanUploadService {
                              AuditLogPublisherService auditLogPublisherService,
                              LoanActivityRepository loanActivityRepository,
                              PropConfigs propConfigs,
-                             AccountOpeningClient accountOpeningClient, LoanRepository loanRepository, ModelMapper modelMapper,
+                             AccountOpeningClient accountOpeningClient, LoanRepository loanRepository,
                              LoanUploadRepaymentScheduleService uploadRepaymentScheduleService,
-                             RetrieveProductCreditFactoryDetails productDetails,
                              LoanDisbursementService loanDisbursementService,
                              LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                             AccountRetrieverClient accountRetrieverClient, JournalRepaymentPostRepository journalPostingRepository) {
+                             AccountRetrieverClient accountRetrieverClient, JournalRepaymentPostRepository journalPostingRepository, SystemUserAuthenticationService systemUserAuthenticationService, TransactionJournalCreatorClient transactionJournalCreatorClient) {
         this.loanUploadMapper = loanUploadMapper;
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
@@ -165,15 +163,15 @@ public class LoanUploadService {
         this.auditLogPublisherService = auditLogPublisherService;
         this.loanActivityRepository = loanActivityRepository;
         this.propConfigs = propConfigs;
-        this.modelMapper = modelMapper;
         this.uploadRepaymentScheduleService = uploadRepaymentScheduleService;
-        this.productDetails = productDetails;
         this.accountOpeningClient = accountOpeningClient;
         this.loanRepository = loanRepository;
         this.loanDisbursementService = loanDisbursementService;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.accountRetrieverClient = accountRetrieverClient;
         this.journalPostingRepository = journalPostingRepository;
+        this.systemUserAuthenticationService = systemUserAuthenticationService;
+        this.transactionJournalCreatorClient = transactionJournalCreatorClient;
     }
 
     public List<LoanUploadModel> processFileAsync(MultipartFile file) {
@@ -191,9 +189,11 @@ public class LoanUploadService {
 
     @Async
     public void processLoanRequests(List<LoanUploadModel> loanRequests) {
-        String token = CommonUtil.getCurrentUserToken();
+        this.accessToken = systemUserAuthenticationService.getSystemUserToken();
+        log.info("Retrieved system user access token for loan processing");
+
         List<String> errors = new ArrayList<>();
-        UserProfileDto userProfile = getCurrentUserProfile();
+         this.userProfile = getCurrentUserProfile();
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
@@ -207,8 +207,8 @@ public class LoanUploadService {
                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
                 if (customerProfileResponseDto != null) {
                     loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
-                    AccountRetrieverResponseDto.AccountValue accountResponse = loanUploadMapper.getAccountDetails(uploadModel.getAcctNo(),
-                            accountRetrieverClient, token, errors);
+                    AccountRetrieverResponseDto.AccountValue accountResponse = getAccountDetails(uploadModel.getAcctNo(),
+                            accountRetrieverClient, errors);
                     if (accountResponse != null) {
                         loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
                     }
@@ -254,6 +254,26 @@ public class LoanUploadService {
         }
     }
 
+
+
+
+    public AccountRetrieverResponseDto.AccountValue getAccountDetails(String accountNo, AccountRetrieverClient accountRetrieverClient,
+                                                                      List<String> errors ) {
+        try {
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                    .fetchAccountDetails(accountNo, CommonUtil.prependBearerToAccessToken(this.accessToken));
+            if(accountDetails.getStatusCode().is2xxSuccessful()){
+                if(Objects.nonNull(accountDetails.getBody()) && accountDetails.getBody().getValue() != null){
+                    return accountDetails.getBody().getValue();
+                }
+            }
+        }catch (Exception exception){
+            exception.printStackTrace();
+            errors.add("Error retrieving account details for account number: " + accountNo + " - " + exception.getMessage());
+        }
+        return null;
+    }
+
     public LocalDate convertToWATDate( String bookingDate) {
         try {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -271,15 +291,13 @@ public class LoanUploadService {
 
     private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         LocalDateTime startTime = LocalDateTime.now();
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         auditMetaInfoDto.setCustomerName(loanRequestModel.getCustomerName());
         auditMetaInfoDto.setAccountNumber(loanRequestModel.getAcctNo());
         auditMetaInfoDto.setLoanAmount(loanRequestModel.getPrincipal().toString());
         auditMetaInfoDto.setLoanProductName(loanRequestModel.getProductName());
-        LoanRequestModel updatedLoanRequest = changeLoanObjectStatusToApproved(LoanActivityState.APPROVED, APPROVED, userProfile, loanRequestModel, token, propConfigs, errors);
+        LoanRequestModel updatedLoanRequest = changeLoanObjectStatusToApproved(LoanActivityState.APPROVED, APPROVED, this.userProfile, loanRequestModel, propConfigs, errors);
         LoanModel loanModel = createLoanRecordWithoutDisbursement(updatedLoanRequest);
         updatedLoanRequest.setLoanId(loanModel.getLoanId());
         updatedLoanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
@@ -448,7 +466,7 @@ public class LoanUploadService {
         try {
 
 
-            JournalResponseStatus journalStatusResponse = loanDisbursementService.postJournalEntry(journalDto);
+            JournalResponseStatus journalStatusResponse = postJournalEntry(journalDto);
             if (journalStatusResponse == null || !journalStatusResponse.is_posting_success()) {
                 log.error("Journal posting failed for loan account: {}", loanModel.getAcctNo());
                 throw new RuntimeException("Failed to post journal entry");
@@ -467,12 +485,67 @@ public class LoanUploadService {
     }
 
 
+    @SneakyThrows
+    public JournalResponseStatus postJournalEntry(TransactionJournalDto transactionJournalDto) {
+
+        JournalResponseStatus journalResponseStatus;
+        String errors = null;
+        String token =  "Bearer " + this.accessToken;
+        String requestId = transactionJournalDto.getRequestId();
+        ResponseEntity<String> response;
+        try {
+            log.info("postJournalEntry() invoked with payload: {}", mapper.writeValueAsString(transactionJournalDto));
+            log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAccountNumber());
+            log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
+            response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
+
+            JsonNode journalResponseNode = getJsonNode(response);
+
+            log.info("postJournalEntry() received response: {}", response.getBody());
+
+            String isSuccessLabel = journalResponseNode.has("IsSuccess") ? "IsSuccess" : "isSuccess";
+            errors = journalResponseNode.has("Errors") ? "Errors" : "errors";
+            String errorMessage = journalResponseNode.has("ErrorMessage") ? "ErrorMessage" : "errorMessage";
+            String value = journalResponseNode.has("Value") ? "Value" : "value";
+            String transactionId = journalResponseNode.has("TransactionId") ? "TransactionId" : "transactionId";
+            String journalTransactionId  = "";
+
+            if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
+                journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
+                log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
+            }
+            journalResponseStatus = JournalResponseStatus.builder()
+                    .transactionId(journalTransactionId)
+                    .is_posting_success(journalResponseNode.get(isSuccessLabel).asBoolean())
+                    .journal_response_body(journalResponseNode.toString())
+                    .error_message(errors)
+                    .build();
+
+        } catch (Exception exception) {
+            log.error("An error occurred while trying to post journal transaction: Exception details: {},  {}", (StringUtils.isEmpty(errors) ? exception.getLocalizedMessage() : errors), mapper.writeValueAsString(transactionJournalDto));
+            throw exception;
+        }
+        return journalResponseStatus;
+    }
+
+
     private void  logRepayment(LoanModel loanModel, LoanRepaymentScheduleModel loanRepaymentScheduleModel) {
         log.info("Processed repayment for Loan Account: {}, Schedule ID: {}, Principal Paid: {}, Interest Paid: {}",
                 loanModel.getAcctNo(),
                 loanRepaymentScheduleModel.getId(),
                 loanRepaymentScheduleModel.getPrincipalPaid(),
                 loanRepaymentScheduleModel.getInterestPaid());
+    }
+
+    private JsonNode getJsonNode(ResponseEntity<String> customerJournalDtoResponse) {
+        JsonNode journalResponseNode;
+        try {
+            journalResponseNode = mapper.readTree(customerJournalDtoResponse.getBody());
+        } catch (Exception exception) {
+            throw new UnProcessableEntityException("An error occurred while " +
+                    "reading journal response . Exception details: " + exception.getMessage());
+        }
+        return journalResponseNode;
     }
 
 
@@ -698,7 +771,7 @@ public class LoanUploadService {
     }
 
 
-    private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs, List<String> errors) {
+    private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, PropConfigs propConfigs, List<String> errors) {
         mapper.registerModule(new JavaTimeModule());
         String branchCode = "HQ";
         if (user.getBranch_code() != null && !user.getBranch_code().isEmpty()) {
@@ -709,7 +782,6 @@ public class LoanUploadService {
         existingLoanRequest.setLastModifiedById(user.getId());
         existingLoanRequest.setLastModifiedDate(getCurrentTimestamp());
         existingLoanRequest.setApplicationStage(loanActivityState);
-
         existingLoanRequest.setStatus(LoanStatus.APPROVED);
         existingLoanRequest.setReviewedBy(userFullName);
         existingLoanRequest.setReviewedById(user.getId());
@@ -723,7 +795,7 @@ public class LoanUploadService {
         AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
         try {
             log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Request: {}", mapper.writeValueAsString(accountOpeningRequestDto));
-            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, this.accessToken).getBody();
             log.info("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Response: {}", mapper.writeValueAsString(accountOpeningResponse));
         } catch (Exception exception) {
             log.error("LoanUploadService | changeLoanObjectStatusToApproved | InternalAccountOpening | Exception: {}", exception.getLocalizedMessage());
@@ -753,7 +825,7 @@ public class LoanUploadService {
         CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
             customerProfileDto = customerProfileRetrieverService
-                    .retrieveCustomerProfile(customerId);
+                    .retrieveCustomerProfile(this.accessToken, customerId);
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId);
             log.error("unable to retrieve customer details" + ex.getMessage());
