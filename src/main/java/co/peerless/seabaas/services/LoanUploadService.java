@@ -256,6 +256,7 @@ public class LoanUploadService {
                 uploadModel.setFailureReason("Unexpected error: " + exception.getMessage());
                 uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
                 repository.save(uploadModel);
+                continue;
             }
         }
     }
@@ -296,6 +297,7 @@ public class LoanUploadService {
     }
 
     private void processApproval(LoanRequestModel loanRequestModel, List<String> errors, ProductResponseDto product, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
+        try {
         LocalDateTime startTime = LocalDateTime.now();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
@@ -324,7 +326,7 @@ public class LoanUploadService {
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                 userProfile, "PERFORMING", loanActivityRepository);
-        try {
+
             systemsAuditUtil.populateSuccessCallLoanUpload(this.userProfile, auditLogPublisherService, mapper.writeValueAsString(auditMetaInfoDto), "",
                     startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
@@ -350,9 +352,10 @@ public class LoanUploadService {
             }
 
         } catch (Exception ex) {
-            throw new LoanRestructuringException(
-                    String.format("Oops! We encountered processing disbursement - %s %s", loanModel.getLoanId(), ex.getMessage()),
-                    HttpStatus.INTERNAL_SERVER_ERROR);
+//            throw new LoanRestructuringException(
+//                    String.format("Oops! We encountered processing disbursement - %s %s", loanModel.getLoanId(), ex.getMessage()),
+//                    HttpStatus.INTERNAL_SERVER_ERROR);
+            log.info("processPaymentRepayment - Error processing loan repayments for Loan ID = {}: {}", loanModel.getLoanId(), ex.getMessage());
         }
 
     }
@@ -361,22 +364,26 @@ public class LoanUploadService {
 
     private void processLoanDisbursement(LoanModel loanModel, LoanUploadModel loanUploadModel, EocDateChangeResponse.Value businessData,  ProductResponseDto product) {
 
-        Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
-                product.getResponseData().getAccountingEntries(),
-                AccountEventEnum.Disbursement);
-        AtomicReference<String> creditAccount = new AtomicReference<>("");
-        accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
-            if (ledger.getType().equalsIgnoreCase("Credit")) {
-                creditAccount.set(ledger.getAccountNumber());
-            }
-        });
+        try {
+            Optional<AccountingEntryDto> accountingEntry = CommonUtil.findAccountingEntryByEventName(
+                    product.getResponseData().getAccountingEntries(),
+                    AccountEventEnum.Disbursement);
+            AtomicReference<String> creditAccount = new AtomicReference<>("");
+            accountingEntry.get().getAccountingEntryLedgers().forEach(ledger -> {
+                if (ledger.getType().equalsIgnoreCase("Credit")) {
+                    creditAccount.set(ledger.getAccountNumber());
+                }
+            });
 
-        String narration =  "Principal Disbursement - " + loanModel.getAcctNo();
-        TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
-                creditAccount.get(),
-                loanModel.getLoanAccount(),
-                narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
-        postJournalEntry(buildCustomerJournalDto);
+            String narration = "Principal Disbursement - " + loanModel.getAcctNo();
+            TransactionJournalDto buildCustomerJournalDto = buildCustomerJournalDto(loanModel,
+                    creditAccount.get(),
+                    loanModel.getLoanAccount(),
+                    narration, loanModel.getPrincipal(), loanModel.getCurrency(), businessData);
+            postJournalEntry(buildCustomerJournalDto);
+        }catch (Exception exception) {
+            log.error("processLoanDisbursement - Error processing disbursement for loan account {}: {}", loanModel.getAcctNo(), exception.getMessage());
+        }
 
     }
 
