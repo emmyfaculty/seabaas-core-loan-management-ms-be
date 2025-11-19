@@ -4,7 +4,6 @@ import co.peerless.seabaas.client.account.management.AccountClosureRequestDto;
 import co.peerless.seabaas.client.account.management.AccountClosureResponseDto;
 import co.peerless.seabaas.client.account.management.AccountManagementClient;
 import co.peerless.seabaas.client.account.management.AccountUpdateRequestDto;
-import co.peerless.seabaas.client.account.management.AccountUpdateResponseDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -69,7 +68,6 @@ import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
-import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.OverdraftContractModel;
 import co.peerless.seabaas.model.lms.PerformanceConfigurationModel;
@@ -84,7 +82,6 @@ import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
-import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.repository.lms.PerfomanceConfigurationRepository;
@@ -139,6 +136,7 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.text.DecimalFormat;
+import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -2560,5 +2558,14 @@ public class CommonUtil {
 
         loanRequestModel.setPrincipal(newPrincipal);
         loanRequestModel.setPreviousPrincipal(newPrincipal);
+    }
+
+    public static String totalAmountFormat(BigDecimal amount) {
+        if (amount == null) return "0.00";
+        NumberFormat formatter = NumberFormat.getNumberInstance(Locale.US);
+        formatter.setMinimumFractionDigits(2);
+        formatter.setMaximumFractionDigits(2);
+
+        return formatter.format(amount);
     }
 }
