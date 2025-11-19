@@ -1854,7 +1854,7 @@ public class LoanService {
         String userFullname = String.format("%s %s", user.getFirstname(), user.getLastname());
         Optional<LoanRestructuring> loanRestructuring = null;
         if (existingLoanRequest.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-            loanRestructuring = loanRestructuringRepository.findByLoanId(existingLoanRequest.getLoanId());
+            loanRestructuring = loanRestructuringRepository.findByLoanRequestId(existingLoanRequest.getRequestId());
         }
 
         existingLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
