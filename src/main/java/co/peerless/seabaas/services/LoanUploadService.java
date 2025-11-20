@@ -196,7 +196,7 @@ public class LoanUploadService {
             this.accessToken = systemUserAuthenticationService.getSystemUserToken();
             log.info("Retrieved system user access token for loan processing");
 
-            List<String> errors = new ArrayList<>();
+
             DecodeDto decodeDto = new DecodeDto();
             decodeDto.setToken(this.accessToken);
             this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
@@ -206,6 +206,7 @@ public class LoanUploadService {
             }
             for (LoanUploadModel uploadModel : loanRequests) {
                 try {
+                    List<String> errors = new ArrayList<>();
                     log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
                     LoanRequestModel loanRequestModel = new LoanRequestModel();
                     loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
