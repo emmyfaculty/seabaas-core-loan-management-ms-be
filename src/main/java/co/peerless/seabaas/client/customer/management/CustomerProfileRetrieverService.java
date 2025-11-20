@@ -23,7 +23,6 @@ public class CustomerProfileRetrieverService {
     public CustomerProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String token, String customerId) {
         String accessToken = !token.isEmpty() ? token : CommonUtil.getCurrentUserToken();
         accessToken = "Bearer " + accessToken;
-        log.info("access token: {}", accessToken);
         try {
             ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(customerId, accessToken);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().getCustomerProfile() != null) {
