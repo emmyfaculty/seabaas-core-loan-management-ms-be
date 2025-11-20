@@ -32,6 +32,7 @@ public class CustomerProfileRetrieverService {
                 throw new CustomerKYCException("No customer profile found for customer with customerId [" + customerId + "]", HttpStatus.NOT_FOUND);
             }
         } catch (Exception exception) {
+            exception.printStackTrace();
             log.error("CustomerProfileRetrieverService | retrieveCustomerProfile | " +
                             "Exception occurred trying to retrieve the profile for customer [customerId=" + customerId + "] from customer-management | Exception details",
                     exception.getLocalizedMessage());
