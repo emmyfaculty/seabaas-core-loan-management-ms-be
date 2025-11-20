@@ -97,4 +97,3 @@ nb-configuration.xml
 /src/main/resources/application-arm-local.yml
 /src/main/resources/application-localcore.yml
 /src/main/java/co/peerless/seabaas/services/LoanUploadService1.java
-/src/main/resources/application-kolo.yml
