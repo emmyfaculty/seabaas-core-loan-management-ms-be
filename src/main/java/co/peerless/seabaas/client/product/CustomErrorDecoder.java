@@ -4,16 +4,19 @@ import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.exceptions.UnAuthorizedAccess;
 import feign.Response;
 import feign.codec.ErrorDecoder;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 
 import java.util.concurrent.TimeoutException;
 
+@Slf4j
 public class CustomErrorDecoder implements ErrorDecoder {
 
     @Override
     public Exception decode(String methodKey, Response response) {
         if (response.status() == HttpStatus.NOT_FOUND.value()) {
             // Handle the 404 response here
+            log.info("CustomErrorDecoder | decode | Resource not found for methodKey: {} body {}", methodKey, response.body());
             return new NotFoundException("Not found");
         }
         else if (response.status() == HttpStatus.UNAUTHORIZED.value()){
