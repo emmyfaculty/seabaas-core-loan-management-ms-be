@@ -23,7 +23,6 @@ public class CustomerProfileRetrieverService {
     public CustomerProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String token, String customerId) {
         String accessToken = !token.isEmpty() ? token : CommonUtil.getCurrentUserToken();
         accessToken = "Bearer " + accessToken;
-        log.info("access token: {}", accessToken);
         try {
             ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient.fetchCustomerProfile(customerId, accessToken);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().getCustomerProfile() != null) {
@@ -33,6 +32,7 @@ public class CustomerProfileRetrieverService {
                 throw new CustomerKYCException("No customer profile found for customer with customerId [" + customerId + "]", HttpStatus.NOT_FOUND);
             }
         } catch (Exception exception) {
+            exception.printStackTrace();
             log.error("CustomerProfileRetrieverService | retrieveCustomerProfile | " +
                             "Exception occurred trying to retrieve the profile for customer [customerId=" + customerId + "] from customer-management | Exception details",
                     exception.getLocalizedMessage());

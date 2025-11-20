@@ -192,72 +192,77 @@ public class LoanUploadService {
 
     @Async
     public void processLoanRequests(List<LoanUploadModel> loanRequests) {
-        this.accessToken = systemUserAuthenticationService.getSystemUserToken();
-        log.info("Retrieved system user access token for loan processing");
+        try {
+            this.accessToken = systemUserAuthenticationService.getSystemUserToken();
+            log.info("Retrieved system user access token for loan processing");
 
-        List<String> errors = new ArrayList<>();
-        DecodeDto decodeDto = new DecodeDto();
-        decodeDto.setToken(this.accessToken);
-        this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
-        EocDateChangeResponse.Value businessData = camsService.eocDate();
-        if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving business date");
-        }
-        for (LoanUploadModel uploadModel : loanRequests) {
-            try {
-                log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
-                LoanRequestModel loanRequestModel = new LoanRequestModel();
-                loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
-                loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
-                if (customerProfileResponseDto != null) {
-                    loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
-                    AccountRetrieverResponseDto.AccountValue accountResponse = getAccountDetails(uploadModel.getAcctNo(),
-                            accountRetrieverClient, errors);
-                    if (accountResponse != null) {
-                        loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
+            List<String> errors = new ArrayList<>();
+            DecodeDto decodeDto = new DecodeDto();
+            decodeDto.setToken(this.accessToken);
+            this.userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, this.accessToken);
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving business date");
+            }
+            for (LoanUploadModel uploadModel : loanRequests) {
+                try {
+                    log.info("Processing loan request: Customer {} ID = {}, Account No = {}", uploadModel.getId(), uploadModel.getCustomerId(), uploadModel.getAcctNo());
+                    LoanRequestModel loanRequestModel = new LoanRequestModel();
+                    loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
+                    loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
+                    CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
+                    if (customerProfileResponseDto != null) {
+                        loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
+                        AccountRetrieverResponseDto.AccountValue accountResponse = getAccountDetails(uploadModel.getAcctNo(),
+                                accountRetrieverClient, errors);
+                        if (accountResponse != null) {
+                            loanUploadMapper.seAccountDetails(loanRequestModel, uploadModel, accountResponse, customerProfileResponseDto, errors);
+                        }
                     }
-                }
-                ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
-                if (product != null) {
-                    loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
-                }
-                if (!errors.isEmpty()) {
-                    log.error("Errors found for Customer ID {}: {}", uploadModel.getCustomerId(), String.join("; ", errors));
-                    uploadModel.setFailureReason(String.join("; ", errors));
-                    uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
-                    uploadModel.setUpdatedDate(Timestamp.valueOf(LocalDateTime.now()));
-                    uploadModel = repository.save(uploadModel);
-                } else {
-                    List<String> errors1 = new ArrayList<>();
-                    uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
-                    uploadModel = repository.save(uploadModel);
-                    Integer tenor = getTenor(uploadModel);
-                    loanRequestModel.setTenorValue(tenor);
-                    loanRequestModel.setTenorPeriod(LoanTenorPeriod.DAYS);
-                    loanRequestModel = loanRequestRepository.save(loanRequestModel);
-                    log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
-                    commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-                    try {
-                        processApproval(loanRequestModel, errors1, product, uploadModel, businessData);
-                    } catch (Exception ex) {
-                        ex.printStackTrace();
-                        errors.add("error processing loan approval: " + ex.getMessage());
-                        log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
+                    ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
+                    if (product != null) {
+                        loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
+                    }
+                    if (!errors.isEmpty()) {
+                        log.error("Errors found for Customer ID {}: {}", uploadModel.getCustomerId(), String.join("; ", errors));
                         uploadModel.setFailureReason(String.join("; ", errors));
                         uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
-                        repository.save(uploadModel);
-                        continue;
+                        uploadModel.setUpdatedDate(Timestamp.valueOf(LocalDateTime.now()));
+                        uploadModel = repository.save(uploadModel);
+                    } else {
+                        List<String> errors1 = new ArrayList<>();
+                        uploadModel.setValidationStatus(LoanUploadStatus.SUCCESS.name());
+                        uploadModel = repository.save(uploadModel);
+                        Integer tenor = getTenor(uploadModel);
+                        loanRequestModel.setTenorValue(tenor);
+                        loanRequestModel.setTenorPeriod(LoanTenorPeriod.DAYS);
+                        loanRequestModel = loanRequestRepository.save(loanRequestModel);
+                        log.info("Saved loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                        commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", "Loan Upload booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
+                        try {
+                            processApproval(loanRequestModel, errors1, product, uploadModel, businessData);
+                        } catch (Exception ex) {
+                            ex.printStackTrace();
+                            errors.add("error processing loan approval: " + ex.getMessage());
+                            log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
+                            uploadModel.setFailureReason(String.join("; ", errors));
+                            uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                            repository.save(uploadModel);
+                            continue;
+                        }
+                        log.info("Loan request processed successfully for Customer ID {}: Loan ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
                     }
-                    log.info("Loan request processed successfully for Customer ID {}: Loan ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                } catch (Exception exception) {
+                    log.error("Unexpected error processing loan request for Customer ID {}: {}", uploadModel.getCustomerId(), exception.getMessage());
+                    uploadModel.setFailureReason("Unexpected error: " + exception.getMessage());
+                    uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
+                    repository.save(uploadModel);
+                    continue;
                 }
-            } catch (Exception exception) {
-                log.error("Unexpected error processing loan request for Customer ID {}: {}", uploadModel.getCustomerId(), exception.getMessage());
-                uploadModel.setFailureReason("Unexpected error: " + exception.getMessage());
-                uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
-                repository.save(uploadModel);
-                continue;
             }
+        }catch (Exception exception) {
+            exception.printStackTrace();
+            log.info("processLoanRequests - Error processing loan requests: {}", exception.getMessage());
         }
     }
 
