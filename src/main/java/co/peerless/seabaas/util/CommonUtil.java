@@ -26,13 +26,7 @@ import co.peerless.seabaas.dto.request.OverdraftContractDto;
 import co.peerless.seabaas.dto.request.Personalization;
 import co.peerless.seabaas.dto.request.PricingConfiguration;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
-import co.peerless.seabaas.dto.response.ChargeResponseBodyDto;
-import co.peerless.seabaas.dto.response.DisbursementTrancheResponseDto;
-import co.peerless.seabaas.dto.response.LoanContractResponseBodyDto;
-import co.peerless.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
-import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
-import co.peerless.seabaas.dto.response.LoanResponseDto;
-import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
+import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -86,6 +80,7 @@ import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.repository.lms.PerfomanceConfigurationRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
+import co.peerless.seabaas.services.CamsService;
 import co.peerless.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -2567,5 +2562,13 @@ public class CommonUtil {
         formatter.setMaximumFractionDigits(2);
 
         return formatter.format(amount);
+    }
+
+    public static LocalDate businessDate(CamsService camsService){
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        return LocalDate.parse(businessData.getDate());
     }
 }

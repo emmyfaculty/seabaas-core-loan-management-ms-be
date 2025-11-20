@@ -142,6 +142,7 @@ public class LoanRestructuringService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CommonUtil commonUtil;
     private final EmailNotificationService emailNotificationService;
+    private final CamsService camsService;
 //    @Autowired
 //    private LoggerUtil log;
 
@@ -887,7 +888,7 @@ public class LoanRestructuringService {
                 .currencyCode(newLoanRequest.getCurrency())
                 .approvedDate(getUTCDateTimeStamp())
                 .initiatedDate(getUTCDateTimeStamp())
-                .valueDate(getUTCDateTimeStamp())
+                .valueDate(CommonUtil.businessDate(camsService).toString())
                 .creditEntries(creditEntries)
                 .debitEntries(List.of(debitEntry))
                 .build();
@@ -941,7 +942,7 @@ public class LoanRestructuringService {
                     .initiatedDate(getUTCDateTimeStamp())
                     .currencyCode(newLoanRequest.getCurrency())
                     .approvedDate(getUTCDateTimeStamp())
-                    .valueDate(getUTCDateTimeStamp())
+                    .valueDate(CommonUtil.businessDate(camsService).toString())
                     .loanContractId(oldLoan.getLoanAccount())
                     .isFuture(false)
                     .isCrossCurrency(false)
