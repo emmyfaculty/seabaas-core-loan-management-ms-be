@@ -107,6 +107,7 @@ public class LoanLiquidationService {
     private static final String FULL_LOAN_LIQUIDATION = "Full loan liquidation";
     @Autowired
     private LoggerUtil log;
+    private final CamsService camsService;
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
@@ -1116,7 +1117,7 @@ public class LoanLiquidationService {
                 .currencyCode(loan.getCurrency())
                 .approvedDate(getUTCDateTimeStamp())
                 .initiatedDate(getUTCDateTimeStamp())
-                .valueDate(getUTCDateTimeStamp())
+                .valueDate(CommonUtil.businessDate(camsService).toString())
                 .creditEntries(creditEntries)
                 .debitEntries(List.of(debitEntry))
                 .build();
