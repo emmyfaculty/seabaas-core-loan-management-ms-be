@@ -882,7 +882,7 @@ public class LoanUploadService {
             customerProfileDto = customerProfileRetrieverService
                     .retrieveCustomerProfile(this.accessToken, customerId);
         } catch (Exception ex) {
-            errors.add("unable to retrieve customer details for customer id " + customerId + "+ ex.getMessage()") ;
+            errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage()) ;
             log.error("unable to retrieve customer details" + ex.getMessage());
         }
         if (customerProfileDto != null) {
