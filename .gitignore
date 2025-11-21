@@ -98,3 +98,4 @@ nb-configuration.xml
 /src/main/resources/application-localcore.yml
 /src/main/java/co/peerless/seabaas/services/LoanUploadService1.java
 /src/main/resources/application-develop.yml
+/src/main/resources/application-dev-local.yml

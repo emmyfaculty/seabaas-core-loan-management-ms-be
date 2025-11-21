@@ -48,11 +48,7 @@ import co.peerless.seabaas.enums.OverdraftContractStatus;
 import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
-import co.peerless.seabaas.exceptions.AccountOperationException;
-import co.peerless.seabaas.exceptions.BadRequestException;
-import co.peerless.seabaas.exceptions.CustomerKYCException;
-import co.peerless.seabaas.exceptions.InsufficientFundsException;
-import co.peerless.seabaas.exceptions.ObligorLimitException;
+import co.peerless.seabaas.exceptions.*;
 import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import co.peerless.seabaas.model.lms.ConsumedPortfolioModel;
 import co.peerless.seabaas.model.lms.CustomerObligorLimitModel;
@@ -1964,13 +1960,15 @@ public class CommonUtil {
             }
 
             CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
-
-            // Don't fail if customer profile not found just skip validation for now
+            //Validate an throw for validation error.
             try {
                 customerProfileDto = customerProfileRetrieverService
                         .retrieveCustomerProfile("", request.getLoan().getCustomerId());
             } catch (Exception ex) {
                 log.warn("unable to retrieve customer details" + ex.getMessage());
+                throw new InternalErrorException(
+                        "Unable to retrieve customer details: " + ex.getMessage()
+                );
             }
 
             if (customerProfileDto != null) {
