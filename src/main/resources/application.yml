@@ -5,6 +5,9 @@ spring:
         uris: ${ELASTIC_SEARCH_URL:http://172.20.150.166:9200}
         username: ${ELASTIC_SEARCH_USERNAME:bulkjour}
         password: ${ELASTIC_SEARCH_PASSWORD:bulkjour}
+    batch:
+        job:
+            enabled: {SpRING_BATCH_JOB_ENABLED:true}
 elasticsearch:
     index: loan-management-logs-${LOAN_MANAGEMENT_ENV:dev}
 logging:

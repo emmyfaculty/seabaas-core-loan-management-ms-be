@@ -221,7 +221,9 @@ public class LoanUploadService {
                         }
                     }
                     ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
-                    if (product != null) {
+                    BigDecimal interest = BigDecimal.valueOf(uploadModel.getInterestRate());
+                    if (product != null && product.getResponseData() != null) {
+                        validateInterestRate(interest, product, uploadModel.getProductId(), errors);
                         loanUploadMapper.setLoanProductDetails(loanRequestModel, product);
                     }
                     if (!errors.isEmpty()) {
@@ -246,7 +248,7 @@ public class LoanUploadService {
                             ex.printStackTrace();
                             errors.add("error processing loan approval: " + ex.getMessage());
                             log.error("Error processing approval for Customer ID {}: {}", uploadModel.getCustomerId(), ex.getMessage());
-                            uploadModel.setFailureReason(String.join("; ", errors));
+                            uploadModel.setFailureReason(String.join("; ", errors) + " " +  ex.getMessage());
                             uploadModel.setValidationStatus(LoanUploadStatus.FAILED.name());
                             repository.save(uploadModel);
                             continue;
@@ -287,18 +289,31 @@ public class LoanUploadService {
         return null;
     }
 
+//    public LocalDate convertToWATDate( String bookingDate) {
+//        try {
+//            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+//            LocalDateTime localDateTime = LocalDateTime.parse(bookingDate, formatter);
+//            return localDateTime.toLocalDate();
+//        } catch (DateTimeParseException e) {
+//            throw new BadRequestException("Invalid date format. Please use yyyy-MM-dd HH:mm:ss } " + e.getMessage() + " "  + bookingDate);
+//        }
+//    }
+
+
     public LocalDate convertToWATDate( String bookingDate) {
         try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-            LocalDateTime localDateTime = LocalDateTime.parse(bookingDate, formatter);
-            return localDateTime.toLocalDate();
+            return LocalDate.parse(bookingDate.split(" ")[0]);
         } catch (DateTimeParseException e) {
             throw new BadRequestException("Invalid date format. Please use yyyy-MM-dd HH:mm:ss } " + e.getMessage() + " "  + bookingDate);
         }
     }
 
+
+
+
+
     private int getTenor( LoanUploadModel loanUploadModel) {
-        int days = (int) ChronoUnit.DAYS.between(convertToWATDate(loanUploadModel.getBookingDate()), loanUploadModel.getEndDate());
+        int days = (int) ChronoUnit.DAYS.between(convertToWATDate(loanUploadModel.getInterestValueScheduledDate()), loanUploadModel.getEndDate());
         return days;
     }
 
@@ -839,6 +854,27 @@ public class LoanUploadService {
         return product;
     }
 
+    private void validateInterestRate(BigDecimal interest, ProductResponseDto product, UUID productId, List<String> errors) {
+        if (product == null || product.getResponseData() == null) {
+            return;
+        }
+        
+        BigDecimal minInterestRate = product.getResponseData().getMinInterestRate();
+        BigDecimal maxInterestRate = product.getResponseData().getMaxInterestRate();
+        
+        if (minInterestRate != null && maxInterestRate != null) {
+            if (interest.compareTo(minInterestRate) < 0 || interest.compareTo(maxInterestRate) > 0) {
+                errors.add(String.format("Interest rate %.2f%% is outside the allowed range [%.2f%%, %.2f%%] for product %s",
+                        interest, minInterestRate, maxInterestRate, productId));
+            }
+        } else if (minInterestRate != null && interest.compareTo(minInterestRate) < 0) {
+            errors.add(String.format("Interest rate %.2f%% is below the minimum allowed rate %.2f%% for product %s",
+                    interest, minInterestRate, productId));
+        } else if (maxInterestRate != null && interest.compareTo(maxInterestRate) > 0) {
+            errors.add(String.format("Interest rate %.2f%% exceeds the maximum allowed rate %.2f%% for product %s",
+                    interest, maxInterestRate, productId));
+        }
+    }
 
     private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
         CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
@@ -846,7 +882,7 @@ public class LoanUploadService {
             customerProfileDto = customerProfileRetrieverService
                     .retrieveCustomerProfile(this.accessToken, customerId);
         } catch (Exception ex) {
-            errors.add("unable to retrieve customer details for customer id " + customerId);
+            errors.add("unable to retrieve customer details for customer id " + customerId + "+ ex.getMessage()") ;
             log.error("unable to retrieve customer details" + ex.getMessage());
         }
         if (customerProfileDto != null) {
