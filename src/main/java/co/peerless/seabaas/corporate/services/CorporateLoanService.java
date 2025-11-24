@@ -404,6 +404,8 @@ public class CorporateLoanService {
                 log.error("CorporateLoanService | createLoanRequest | Loan amount is outside the range of the product minimum and the product maximum");
                 throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
             }
+        } catch (BadRequestException exception) {
+            throw exception;
         } catch (Exception exception) {
             log.error("CorporateLoanService | createLoanRequest | error ", exception.getLocalizedMessage());
             throw new InternalErrorException("error: " + exception.getLocalizedMessage());

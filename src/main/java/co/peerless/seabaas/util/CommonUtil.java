@@ -1966,7 +1966,7 @@ public class CommonUtil {
                         .retrieveCustomerProfile("", request.getLoan().getCustomerId());
             } catch (Exception ex) {
                 log.warn("unable to retrieve customer details" + ex.getMessage());
-                throw new InternalErrorException(
+                throw new BadRequestException(
                         "Unable to retrieve customer details: " + ex.getMessage()
                 );
             }
