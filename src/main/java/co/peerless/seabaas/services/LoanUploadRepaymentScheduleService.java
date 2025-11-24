@@ -1521,12 +1521,18 @@ public class LoanUploadRepaymentScheduleService {
     private void validateLoanDetails(LoanModel loan) {
         if (loan.getRepaymentPattern() == null || loan.getRepaymentFrequency() == null
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
-            throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+            log.error("Invalid loan details - repaymentPattern: {}, repaymentFrequency: {}, tenorValue: {}, tenorPeriod: {}",
+                    loan.getRepaymentPattern(), loan.getRepaymentFrequency(), loan.getTenorValue(), loan.getTenorPeriod());
+            throw new BadRequestException(String.format("Invalid loan repayment pattern, frequency, tenor or tenor value - repaymentPattern: %s, repaymentFrequency: %s, tenorValue: %d, tenorPeriod: %s",
+                    loan.getRepaymentPattern(), loan.getRepaymentFrequency(), loan.getTenorValue(), loan.getTenorPeriod()));
         }
         if ((loan.getInterestValueScheduledDate() != null && String.valueOf(loan.getInterestValueScheduledDate()).isEmpty())
                 && (loan.getDisburseDate() != null || String.valueOf(loan.getDisburseDate()).isEmpty())
                 && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
-            throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
+            log.error("Interest value scheduled date cannot be before disbursement date - interestValueScheduledDate: {}, disburseDate: {}",
+                    loan.getInterestValueScheduledDate(), loan.getDisburseDate());
+            throw new BadRequestException(String.format("Interest value scheduled date cannot be before disbursement date - interestValueScheduledDate: %s, disburseDate: %s",
+                    loan.getInterestValueScheduledDate(), loan.getDisburseDate()));
         }
     }
 
