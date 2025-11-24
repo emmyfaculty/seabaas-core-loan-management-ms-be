@@ -324,7 +324,7 @@ public class CorporateLoanService {
 
 
                     if(request.getLoan().getAcctNo() != null){
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo());
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
                         loanRequestModel.setCustomerBranch(branchCode);
                     }
 

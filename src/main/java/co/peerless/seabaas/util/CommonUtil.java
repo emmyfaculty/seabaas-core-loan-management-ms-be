@@ -1160,7 +1160,7 @@ public class CommonUtil {
         return accountOpeningRequestDto;
     }
 
-    public String getCustomerBranchCode(String accountNo) {
+    public String getCustomerBranchCode(String accountNo, String customerId) {
         try {
             String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1175,6 +1175,15 @@ public class CommonUtil {
                 log.error(msg);
                 throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
             }
+                UUID accountCustomerId = accountDetails.getBody().getValue().getCustomerId();
+                if (accountCustomerId != null && !customerId.equals(accountCustomerId.toString())) {
+                    String msg = String.format(
+                            "Account [%s] does not belong to customer [%s] during account booking",
+                            accountNo, customerId);
+                    log.error(msg);
+                    throw new BadRequestException(msg);
+                }
+
             return accountDetails.getBody().getValue().getBranchCode();
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
@@ -1186,7 +1195,11 @@ public class CommonUtil {
             throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
                     HttpStatus.SERVICE_UNAVAILABLE);
         } catch (Exception e) {
-            return null;
+            String msg = String.format(
+                    "Unexpected error when fetching account details for account [%s]: %s",
+                    accountNo, e.getMessage());
+            log.error(msg, e);
+            throw new AccountOperationException(msg, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
