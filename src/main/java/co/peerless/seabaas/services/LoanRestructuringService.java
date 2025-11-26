@@ -167,11 +167,7 @@ public class LoanRestructuringService {
                         HttpStatus.BAD_REQUEST);
             }
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(request.getLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
-                    .orElseThrow(() -> new LoanRestructuringException("Loan is neither disbursed nor expired and cannot be liquidated.",
-                            HttpStatus.BAD_REQUEST));
-
-
+            LoanModel oldLoan  = getDisbursedLoan(request.getLoanId());
 
             if(request.getNewPrincipal().compareTo(request.getOutstandingBalance()) < 0){
                 throw new BadRequestException("New principal must be equal or greater than the outstanding balance");
@@ -277,8 +273,7 @@ public class LoanRestructuringService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
-        LoanModel existingLoan = loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED)).orElseThrow(
-                () -> new NotFoundException("Loan with ID " + loanId + " is neither disbursed nor expired and cannot be processed."));
+        LoanModel existingLoan  = getDisbursedLoan(loanId);
 
         Optional<AdditionalFacilityDetailsModel> additionalFacilityDetailsModel =  additionalFacilityDetailsRepo.findByLoanIdOpt(loanId);
         RestructuringLoanResponseDto restructuringLoanResponseDto = buildRestructureLoanResponse(existingLoan, token);
@@ -323,9 +318,7 @@ public class LoanRestructuringService {
                     .orElseThrow(
                             () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
 
-            LoanModel oldLoan = loanRepository.findByLoanIdAndStatusIn(loanRestructuring.getOldLoanId(), Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
-                    .orElseThrow(() -> new LoanRestructuringException(
-                            "Loan cannot be restructured. Kindly check loan status.", HttpStatus.BAD_REQUEST));
+            LoanModel oldLoan  = getDisbursedLoan(loanRestructuring.getOldLoanId());
 
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
 
@@ -557,9 +550,18 @@ public class LoanRestructuringService {
     }
 
     private LoanModel getDisbursedLoan(UUID loanId) {
-        return loanRepository.findByLoanIdAndStatus(loanId, LoanStatus.DISBURSED)
-                .orElseThrow(() -> new LoanLiquidationException(
-                        "Loan has not been disbursed and as such cannot be liquidated", HttpStatus.BAD_REQUEST));
+        LoanModel loan = loanRepository.findByLoanId(loanId)
+                .orElseThrow(() -> new LoanRestructuringException(
+                        "Loan with loan id: " + loanId + " does not exist",
+                        HttpStatus.BAD_REQUEST));
+        
+        if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+            throw new LoanRestructuringException(
+                    "Loan is neither disbursed nor expired and cannot be liquidated. Current loan status: " + loan.getStatus(),
+                    HttpStatus.BAD_REQUEST);
+        }
+        
+        return loan;
     }
 
     private void validateOutstandingBalance(BigDecimal receivedOutstandingBal, BigDecimal systemCalcOutstandingBal) {
@@ -741,7 +743,7 @@ public class LoanRestructuringService {
             totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
             totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
         }
-        BigDecimal principalOwed = loanRestructuring.getTotalOutstandingBalance();
+        BigDecimal principalOwed = loanRestructuring.getTotalPrincipalOwed();
         String extraErrorMessage;
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());
 
@@ -851,7 +853,7 @@ public class LoanRestructuringService {
             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
                     .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-                    .creditAmount(roundBigDecimalAmount(principalOwed))
+                    .creditAmount(roundBigDecimalAmount(principalOwed.subtract(totalDebitAmount)))
                     .build();
             creditEntries.add(creditEntry);
 

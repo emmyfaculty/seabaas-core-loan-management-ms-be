@@ -727,10 +727,18 @@ public class LoanLiquidationService {
 //    }
 
     private LoanModel getDisbursedLoan(UUID loanId) {
-        return loanRepository.findByLoanIdAndStatusIn(loanId, Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED))
+        LoanModel loan = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new LoanLiquidationException(
-                        "Loan is neither disbursed nor expired and cannot be liquidated.",
+                        "Loan with loan id: " + loanId + " does not exist",
                         HttpStatus.BAD_REQUEST));
+        
+        if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+            throw new LoanLiquidationException(
+                    "Loan is neither disbursed nor expired and cannot be liquidated. Current loan status: " + loan.getStatus(),
+                    HttpStatus.BAD_REQUEST);
+        }
+        
+        return loan;
     }
 
     private LoanLiquidationModel getLoanLiquidationModel(UUID loanRequestId) {
