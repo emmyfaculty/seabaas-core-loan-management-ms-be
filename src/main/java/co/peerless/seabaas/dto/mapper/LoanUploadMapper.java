@@ -2,6 +2,7 @@ package co.peerless.seabaas.dto.mapper;
 
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
@@ -149,19 +150,60 @@ public class LoanUploadMapper {
     }
 
 
-    public void setLoanCustomerDetails(LoanRequestModel loanRequestModel, CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
+    public void setLoanCustomerDetails(LoanRequestModel loanRequestModel, CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         loanRequestModel.setCustomerId(customerProfileResponseDto.getCustomerId());
-        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
-        loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
-        loanRequestModel.setCustomerNumber(profileDtos.getMobileNumber());
+        
+        if (customerProfileResponseDto.getCustomer_profiles() == null || customerProfileResponseDto.getCustomer_profiles().isEmpty()) {
+            throw new IllegalArgumentException("Customer profile data is missing or empty");
+        }
+        
+        CustomerEnquiriesProfileResponseDto.CustomerProfileDetailDto profileDetail = customerProfileResponseDto.getCustomer_profiles().get(0);
+        
+        // Set customer name - use company name for corporate, or firstName + surname for individual
+        String customerName = profileDetail.getCompanyNameBusiness();
+        if (customerName == null || customerName.isEmpty()) {
+            // For individual customers, combine firstName and surname
+            StringBuilder nameBuilder = new StringBuilder();
+            if (profileDetail.getFirstName() != null) {
+                nameBuilder.append(profileDetail.getFirstName());
+            }
+            if (profileDetail.getSurname() != null) {
+                if (nameBuilder.length() > 0) {
+                    nameBuilder.append(" ");
+                }
+                nameBuilder.append(profileDetail.getSurname());
+            }
+            customerName = nameBuilder.length() > 0 ? nameBuilder.toString() : null;
+        }
+        loanRequestModel.setCustomerName(customerName);
+        
+        // Use customerNumber if available, otherwise use mobileNumber
+        String customerNumber = profileDetail.getCustomerNumber();
+        if (customerNumber == null || customerNumber.isEmpty()) {
+            customerNumber = profileDetail.getMobileNumber();
+        }
+        loanRequestModel.setCustomerNumber(customerNumber);
+        
         loanRequestModel.setCustomerBranch(customerProfileResponseDto.getBranch());
         loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
         loanRequestModel.setSkipCustomerKYCValidation(false);
-        loanRequestModel.setEmails(profileDtos.getEmail());
-        loanRequestModel.setBvn("");
-        if (profileDtos.getBvn() != null) {
-            loanRequestModel.setBvn(profileDtos.getBvn());
+        
+        // Use emailAddress from profileDetail, or check customerProfileData if available
+        String email = profileDetail.getEmailAddress();
+        if ((email == null || email.isEmpty()) && profileDetail.getCustomerProfileData() != null) {
+            email = profileDetail.getCustomerProfileData().getEmail();
+            if (email == null || email.isEmpty()) {
+                email = profileDetail.getCustomerProfileData().getEmailAddress();
+            }
         }
+        loanRequestModel.setEmails(email);
+        
+        // Set BVN - check profileDetail first, then customerProfileData
+        String bvn = profileDetail.getBvn();
+        if ((bvn == null || bvn.isEmpty()) && profileDetail.getCustomerProfileData() != null) {
+            bvn = profileDetail.getCustomerProfileData().getBvn();
+        }
+        loanRequestModel.setBvn(bvn != null ? bvn : "");
     }
 
     public void setLoanProductDetails(LoanRequestModel loanRequestModel, ProductResponseDto product) {
@@ -183,22 +225,45 @@ public class LoanUploadMapper {
 
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
                                  AccountRetrieverResponseDto.AccountValue accountValue,
-                                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto,
+                                 CustomerEnquiriesProfileResponseDto.CustomerProfileDto  customerProfileResponseDto,
                                     List<String> errors
     ) {
         loanRequestModel.setAcctNo(uploadModel.getAcctNo());
         try {
-            ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
+            if (customerProfileResponseDto.getCustomer_profiles() == null || customerProfileResponseDto.getCustomer_profiles().isEmpty()) {
+                errors.add("Customer profile data is missing or empty for account number: " + loanRequestModel.getAcctNo());
+                return;
+            }
+
+            // Validate that customerId from accountValue matches the customerId from customer profile
+            String customerId = customerProfileResponseDto.getCustomerId();
+            if (customerId != null && accountValue.getCustomerId() != null) {
+                if (!accountValue.getCustomerId().toString().equals(customerId)) {
+                    errors.add("Account number " + loanRequestModel.getAcctNo() + " does not belong to customer " + customerId);
+                }
+            }
+            
+            CustomerEnquiriesProfileResponseDto.CustomerProfileDetailDto profileDetail = customerProfileResponseDto.getCustomer_profiles().get(0);
             loanRequestModel.setCurrency(accountValue.getCurrencyCode());
             loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
-            if (accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
-                loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
+            
+            // Set customer name based on account group
+            if (accountValue.getAccountGroup() != null && accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
+                String companyName = profileDetail.getCompanyNameBusiness();
+                loanRequestModel.setCustomerName(companyName != null ? companyName : "");
             } else {
-                if (profileDtos.getFirstName() != null && profileDtos.getSurname() != null) {
-                    loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
-                } else {
-                    loanRequestModel.setCustomerName("");
+                // For individual customers, combine firstName and surname
+                StringBuilder nameBuilder = new StringBuilder();
+                if (profileDetail.getFirstName() != null) {
+                    nameBuilder.append(profileDetail.getFirstName());
                 }
+                if (profileDetail.getSurname() != null) {
+                    if (nameBuilder.length() > 0) {
+                        nameBuilder.append(" ");
+                    }
+                    nameBuilder.append(profileDetail.getSurname());
+                }
+                loanRequestModel.setCustomerName(nameBuilder.length() > 0 ? nameBuilder.toString() : "");
             }
         } catch (Exception ex) {
             errors.add("Error setting account details for account number: " + loanRequestModel.getAcctNo() + " - " + ex.getMessage());

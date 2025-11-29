@@ -65,6 +65,9 @@ client:
 
         cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
         cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
+
+        customer-enquiries-endpoint: ${CUSTOMER_ENQUIRIES_API_URL:https://api-develop.core.bepeerless.co/customer-enquiries-api}
+        get-customer-by-id: ${GET_CUSTOMER_BY_ID:/v1/channel/getCustomerByCustomerId}
 feign:
     client:
         config:
