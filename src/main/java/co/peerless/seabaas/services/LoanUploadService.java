@@ -8,8 +8,8 @@ import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
-import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
-import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
+import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
+import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileRetrieverService;
 import co.peerless.seabaas.client.journal.TransactionJournalCreatorClient;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
@@ -117,7 +117,7 @@ public class LoanUploadService {
     private final LoanUploadRepository repository;
     private final LoanRequestRepository loanRequestRepository;
     private final CamsService camsService;
-    private final CustomerProfileRetrieverService customerProfileRetrieverService;
+    private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
     private final RetrieveProductCreditFactoryDetails retrieveProductDetails;
     private final CommonUtil commonUtil;
     private final SystemsAuditUtil systemsAuditUtil;
@@ -143,7 +143,7 @@ public class LoanUploadService {
     public LoanUploadService(LoanUploadMapper loanUploadMapper, LoanUploadRepository repository,
                              LoanRequestRepository loanRequestRepository,
                              CamsService camsService,
-                             CustomerProfileRetrieverService customerProfileRetrieverService,
+                             CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
                              RetrieveProductCreditFactoryDetails retrieveProductDetails,
                              CommonUtil commonUtil, SystemsAuditUtil systemsAuditUtil,
                              AuditLogPublisherService auditLogPublisherService,
@@ -158,7 +158,7 @@ public class LoanUploadService {
         this.repository = repository;
         this.loanRequestRepository = loanRequestRepository;
         this.camsService = camsService;
-        this.customerProfileRetrieverService = customerProfileRetrieverService;
+        this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
         this.retrieveProductDetails = retrieveProductDetails;
         this.commonUtil = commonUtil;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -211,7 +211,7 @@ public class LoanUploadService {
                     LoanRequestModel loanRequestModel = new LoanRequestModel();
                     loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
                     loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-                    CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
+                    CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
                     if (customerProfileResponseDto != null) {
                         loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
                         AccountRetrieverResponseDto.AccountValue accountResponse = getAccountDetails(uploadModel.getAcctNo(),
@@ -876,11 +876,11 @@ public class LoanUploadService {
         }
     }
 
-    private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
-        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
+        CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
-            customerProfileDto = customerProfileRetrieverService
-                    .retrieveCustomerProfile(this.accessToken, customerId);
+            customerProfileDto = customerEnquiriesProfileRetrieverService
+                    .retrieveCustomerProfile(customerId);
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage()) ;
             log.error("unable to retrieve customer details" + ex.getMessage());
