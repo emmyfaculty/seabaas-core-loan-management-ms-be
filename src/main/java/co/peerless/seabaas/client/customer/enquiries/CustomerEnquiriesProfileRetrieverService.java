@@ -31,7 +31,9 @@ public class CustomerEnquiriesProfileRetrieverService {
 
     public CustomerEnquiriesProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String customerId) {
         try {
+            log.info("CustomerEnquiriesProfileRetrieverService | retrieveCustomerProfile | Calling fetchCustomerById endpoint for customerId [{}]", customerId);
             ResponseEntity<CustomerEnquiriesProfileResponseDto> response = customerEnquiriesClient.fetchCustomerById(customerId, apiKey);
+            log.info("CustomerEnquiriesProfileRetrieverService | retrieveCustomerProfile | fetchCustomerById endpoint called successfully for customerId [{}]", customerId);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().getData() != null) {
                 return response.getBody().getData();
             } else {

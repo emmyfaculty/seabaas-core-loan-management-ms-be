@@ -13,6 +13,8 @@ elasticsearch:
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
+        feign.Logger: DEBUG
+        co.peerless.seabaas.client: DEBUG
 isFiscalPeriodEnabled: ${ENABLE_FISCAL_PERIOD:false}
 customerEnquiryAPIKey: ${CUSTOMER_ENQUIRY_API_KEY:48372dc3-75a6-40c4-8c2f-2c6cc7aa7e63}
 server:
