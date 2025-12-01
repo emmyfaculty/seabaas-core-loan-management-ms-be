@@ -15,7 +15,7 @@ client:
 
         opening-and-closing-balance-uri: ${OPENING_CLOSING_BALANCE_URI:/Accounts/GetOpeningClosingBalances}
         transaction-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
-        transaction-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
+        transaction-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
         fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
