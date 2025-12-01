@@ -341,8 +341,11 @@ public class LoanUploadService {
         LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleCollection, updatedLoanRequest.getLoanId());
         loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
         loanModel = loanRepository.save(loanModel);
-        processLoanDisbursement(loanModel, uploadModel, businessData, product);
-        processPaymentRepayment(loanModel, uploadModel,product, loanRepaymentScheduleDtos, businessData);
+
+        if(propConfigs.isPostMigratedLoans()) {
+            processLoanDisbursement(loanModel, uploadModel, businessData, product);
+            processPaymentRepayment(loanModel, uploadModel, product, loanRepaymentScheduleDtos, businessData);
+        }
         log.info("successfully processed loan account payments for Loan ID = {}", updatedLoanRequest.getLoanId());
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "APPROVED",
                 "Loan migration " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
@@ -352,9 +355,13 @@ public class LoanUploadService {
                     startTime, "New  loan migration booking Booking", "", auditMetaInfoDto.getDebitAccountLedgers(),
                     auditMetaInfoDto.getCreditAccountLedgers(), loanRequestModel.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
                     loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
-        } catch (JsonProcessingException e) {
+        }  catch (BadRequestException e) {
+            throw  e;
+        }
+        catch (JsonProcessingException e) {
             e.printStackTrace();
             log.error("Error while populating audit log: {}", e.getMessage());
+            throw new BadRequestException("Error processing loan approval: " + e.getMessage());
         }
         commonUtil.logLoanActivities(loanRequestModel.getRequestId(), "INITIATED", " loan migration booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
 
@@ -710,50 +717,83 @@ public class LoanUploadService {
         Integer durration = loanUploadModel.getInitialInterestRateDuration() == null ? 0 : loanUploadModel.getInitialInterestRateDuration() - 1;
         List<LoanRepaymentScheduleDto> scheduleDtos =
                 uploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(this.userProfile, loanModel, loanUploadModel.getEndDate(), initialInterestRate, durration);
-
+        
+        // Validate that repaymentCount doesn't exceed total schedules
+        if (repaymentCount != null && repaymentCount > 0 && repaymentCount > scheduleDtos.size()) {
+            String errorMessage = String.format(
+                    "Repayment count (%d) cannot exceed total number of schedules (%d) for loan %s",
+                    repaymentCount, scheduleDtos.size(), loanId);
+            log.error("generateRepaymentSchedule - {}", errorMessage);
+            throw new BadRequestException(errorMessage);
+        }
+        
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
-        BigDecimal totalPrincipal = BigDecimal.ZERO;
-        BigDecimal totalInterest = BigDecimal.ZERO;
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        BigDecimal totalAccruedInterest = BigDecimal.ZERO;
-        BigDecimal totalDeferredInterest = BigDecimal.ZERO;
-        BigDecimal totalOutstandingPrincipal = BigDecimal.ZERO;
-        BigDecimal totalOpeningPrincipal = BigDecimal.ZERO;
-        Integer totalDaysInPeriod = 0;
+        if(propConfigs.isMergeMigratedLoans()) {
+            BigDecimal totalPrincipal = BigDecimal.ZERO;
+            BigDecimal totalInterest = BigDecimal.ZERO;
+            BigDecimal totalAmount = BigDecimal.ZERO;
+            BigDecimal totalAccruedInterest = BigDecimal.ZERO;
+            BigDecimal totalDeferredInterest = BigDecimal.ZERO;
+            BigDecimal totalOutstandingPrincipal = BigDecimal.ZERO;
+            BigDecimal totalOpeningPrincipal = BigDecimal.ZERO;
+            Integer totalDaysInPeriod = 0;
 
-        int count = 0;
+            int count = 0;
 
-        for (LoanRepaymentScheduleDto dto : scheduleDtos) {
-            if (repaymentCount != null && repaymentCount > 0 && count < repaymentCount) {
-                totalPrincipal = totalPrincipal.add(Optional.ofNullable(dto.getPrincipal()).orElse(BigDecimal.ZERO));
-                totalInterest = totalInterest.add(Optional.ofNullable(dto.getInterest()).orElse(BigDecimal.ZERO));
-                totalAmount = totalAmount.add(Optional.ofNullable(dto.getTotalAmount()).orElse(BigDecimal.ZERO));
-                totalAccruedInterest = totalAccruedInterest.add(Optional.ofNullable(dto.getAccuredInterest()).orElse(BigDecimal.ZERO));
-                totalDeferredInterest = totalDeferredInterest.add(Optional.ofNullable(dto.getDeferredInterest()).orElse(BigDecimal.ZERO));
-                totalOutstandingPrincipal = totalOutstandingPrincipal.add(Optional.ofNullable(dto.getOutstandingPrincialBalance()).orElse(BigDecimal.ZERO));
-                totalOpeningPrincipal = totalOpeningPrincipal.add(Optional.ofNullable(dto.getOpeningPrincialBalance()).orElse(BigDecimal.ZERO));
-                totalDaysInPeriod += Optional.of(dto.getPeriodsInDay()).orElse(0);
-                count++;
-            } else {
+            for (LoanRepaymentScheduleDto dto : scheduleDtos) {
+                if (repaymentCount != null && repaymentCount > 0 && count < repaymentCount) {
+                    totalPrincipal = totalPrincipal.add(Optional.ofNullable(dto.getPrincipal()).orElse(BigDecimal.ZERO));
+                    totalInterest = totalInterest.add(Optional.ofNullable(dto.getInterest()).orElse(BigDecimal.ZERO));
+                    totalAmount = totalAmount.add(Optional.ofNullable(dto.getTotalAmount()).orElse(BigDecimal.ZERO));
+                    totalAccruedInterest = totalAccruedInterest.add(Optional.ofNullable(dto.getAccuredInterest()).orElse(BigDecimal.ZERO));
+                    totalDeferredInterest = totalDeferredInterest.add(Optional.ofNullable(dto.getDeferredInterest()).orElse(BigDecimal.ZERO));
+                    totalOutstandingPrincipal = totalOutstandingPrincipal.add(Optional.ofNullable(dto.getOutstandingPrincialBalance()).orElse(BigDecimal.ZERO));
+                    totalOpeningPrincipal = totalOpeningPrincipal.add(Optional.ofNullable(dto.getOpeningPrincialBalance()).orElse(BigDecimal.ZERO));
+                    totalDaysInPeriod += Optional.of(dto.getPeriodsInDay()).orElse(0);
+                    count++;
+                } else {
+                    LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
+                    setSchedule(model, dto);
+                    loanRepaymentScheduleModels.add(model);
+                }
+            }
+
+            if (repaymentCount != null && repaymentCount > 0) {
+                LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
+                setLastPaidSchedule(scheduleDtos, repaymentCount, paidModel);
+                paidModel.setPrincipal(totalPrincipal);
+                paidModel.setTotalAmount(totalAmount);
+                paidModel.setInterest(totalInterest);
+                paidModel.setInterestAccrued(totalAccruedInterest);
+                paidModel.setDeferredInterest(totalDeferredInterest);
+                paidModel.setPeriodsInDay(totalDaysInPeriod);
+                paidModel.setOpeningPrincipalBalance(totalOpeningPrincipal);
+                loanRepaymentScheduleModels.add(0, paidModel);
+            }
+
+            loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+        } else {
+            int index = 0;
+            for (LoanRepaymentScheduleDto dto : scheduleDtos) {
                 LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
                 setSchedule(model, dto);
-                loanRepaymentScheduleModels.add(model);
-            }
-        }
 
-        if (repaymentCount != null && repaymentCount > 0) {
-            LoanRepaymentScheduleModel paidModel = new LoanRepaymentScheduleModel();
-            setLastPaidSchedule(scheduleDtos, repaymentCount, paidModel);
-            paidModel.setPrincipal(totalPrincipal);
-            paidModel.setTotalAmount(totalAmount);
-            paidModel.setInterest(totalInterest);
-            paidModel.setInterestAccrued(totalAccruedInterest);
-            paidModel.setDeferredInterest(totalDeferredInterest);
-            paidModel.setPeriodsInDay(totalDaysInPeriod);
-            paidModel.setOpeningPrincipalBalance(totalOpeningPrincipal);
-            loanRepaymentScheduleModels.add(0, paidModel);
+                if (repaymentCount != null && repaymentCount > 0 && index < repaymentCount) {
+                    model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    // Mark fully paid date – use schedule due date if available, otherwise today's date
+                    if (dto.getDueDate() != null) {
+                        model.setDateFullyPaid(dto.getDueDate());
+                    } else {
+                        model.setDateFullyPaid(LocalDate.from(LocalDateTime.now()));
+                    }
+                }
+
+                loanRepaymentScheduleModels.add(model);
+                index++;
+            }
+
+            loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
         }
-        loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
         return loanRepaymentScheduleModels;
     }
 
