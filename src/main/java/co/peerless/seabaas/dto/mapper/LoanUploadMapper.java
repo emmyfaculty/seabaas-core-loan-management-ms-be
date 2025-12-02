@@ -217,10 +217,13 @@ public class LoanUploadMapper {
         loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
         if (product.getResponseData().isHasPenalty()) {
             loanRequestModel.setPenalInterest(BigDecimal.valueOf(product.getResponseData().getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
-
-
     }
+
+
+
 
 
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
@@ -270,6 +273,7 @@ public class LoanUploadMapper {
         }
 
     }
+
 
     public void setLoanRequestDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         loanRequestModel.setTranchedDisbursementEnabled(false);
