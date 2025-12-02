@@ -28,7 +28,7 @@ public class AccountRetrieverResponseDto {
     public static class AccountValue {
 
         private int accountId;
-        private UUID accountUUID;
+        private String accountUUID;
         private String accountName;
         private String accountType;
         private int accountCategory;
@@ -45,8 +45,8 @@ public class AccountRetrieverResponseDto {
         private String freezeCode;
         private String approvedBy;
         private String productId;
-        private UUID customerId;
-        private UUID parentLedgerId;
+        private String customerId;
+        private String parentLedgerId;
         private String parentLedgerCode;
         private Boolean isJointAccount;
         private String accountGroup;
