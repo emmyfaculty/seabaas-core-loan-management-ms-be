@@ -159,7 +159,9 @@ public class LoanOutstandingBalanceCalculator {
         }
 
 
-        totalPrincipalOwed = totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : totalPrincipalOwed;
+        totalPrincipalOwed = totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0
+                ? totalPrincipalOwed.abs()
+                : totalPrincipalOwed;
 
         totalOutstandingAmountOwed = totalInterestAccrued.add(totalPrincipalOwed).add(totalOutstandingPenalty);
 
