@@ -1175,7 +1175,7 @@ public class CommonUtil {
                 log.error(msg);
                 throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
             }
-                UUID accountCustomerId = accountDetails.getBody().getValue().getCustomerId();
+                UUID accountCustomerId = UUID.fromString(accountDetails.getBody().getValue().getCustomerId());
                 if (accountCustomerId != null && !customerId.equals(accountCustomerId.toString())) {
                     String msg = String.format(
                             "Account [%s] does not belong to customer [%s] during account booking",

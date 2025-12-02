@@ -182,7 +182,7 @@ public class OverdraftService {
                 throw new NotFoundException("Account not found");
             }
 
-            accountUUID = accountdetails.getBody().getValue().getAccountUUID();
+            accountUUID = UUID.fromString(accountdetails.getBody().getValue().getAccountUUID());
 
             // check if overdraft contract already exists
             if (!overdraftContractRepository.findByAccountUUIDAndStatusIn(accountUUID,
