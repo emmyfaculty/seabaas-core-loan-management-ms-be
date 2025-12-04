@@ -2580,6 +2580,7 @@ public class CommonUtil {
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
         }
+        log.info("Business Date: {}", businessData.getDate());
         return LocalDate.parse(businessData.getDate());
     }
 }
