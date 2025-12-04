@@ -455,7 +455,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
         int grace = getGracePeriodInDays(product);
 
-        for (int i = 0; i < totalPeriods; i++) {
+        for (int i = 0; i < effectiveDays.size(); i++) {
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
             dto.setScheduleStartDate(scheduleStartDate);
@@ -711,7 +711,7 @@ public class LoanRepaymentScheduleServiceV1 {
         int grace = getGracePeriodInDays(product);
 
         // Build schedule
-        for (int i = 0; i < totalPeriods; i++) {
+        for (int i = 0; i < effectiveDays.size(); i++) {
             LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
 
             LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
@@ -949,73 +949,77 @@ public class LoanRepaymentScheduleServiceV1 {
 
         int grace = getGracePeriodInDays(product);
 
-        for (int i = 0; i < totalPeriods; i++) {
-            LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
-            LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
-            dto.setScheduleStartDate(scheduleStartDate);
-            int days = effectiveDays.get(i);
-            if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
-                days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
-            }
-            dto.setPeriodsInDay(days);
+        try {
+            for (int i = 0; i < effectiveDays.size(); i++) {
+                LoanRepaymentScheduleDto dto = createScheduleDto(loanDetails, dueDates.get(i), grace);
+                LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
+                dto.setScheduleStartDate(scheduleStartDate);
+                int days = effectiveDays.get(i);
+                if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+                    days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
+                }
+                dto.setPeriodsInDay(days);
 
 //            BigDecimal dayFrac = BigDecimal.valueOf(days)
 //                    .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
-            BigDecimal dayFrac = BigDecimal.ZERO;
-            if (DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
-                dayFrac = getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
-            } else {
-                dayFrac = BigDecimal.valueOf(days)
-                        .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-            }
-
-            if (skip.get(i)) {
-                dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
-                BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
-                                .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                        .multiply(dayFrac);
-                if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
-                    dto.setInterest(roundBigDecimalAmount(interestThis));
+                BigDecimal dayFrac = BigDecimal.ZERO;
+                if (DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)) {
+                    dayFrac = getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i));
                 } else {
-                    dto.setInterest(BigDecimal.ZERO);
-                }
-                dto.setPrincipal(BigDecimal.ZERO);
-                dto.setTotalAmount(BigDecimal.ZERO); // No payment during moratorium
-                dto.setDeferredInterest(BigDecimal.ZERO);
-
-                outstandingBalance = outstandingBalance.add(interestThis);
-                dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
-            } else {
-                dto.setDeferredInterest(roundBigDecimalAmount(deferredPerPeriod));
-
-                BigDecimal interestThis = amortizationBalance.multiply(loanDetails.getInterestRate()
-                                .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
-                        .multiply(dayFrac);
-
-                BigDecimal principalThis = emi;
-
-                if (principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
-                }
-                if (i == totalPeriods - 1 || principalThis.compareTo(amortizationBalance) > 0) {
-                    principalThis = amortizationBalance;
+                    dayFrac = BigDecimal.valueOf(days)
+                            .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                 }
 
-                BigDecimal totalPay = principalThis.add(interestThis);
+                if (skip.get(i)) {
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                    BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
+                                    .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                            .multiply(dayFrac);
+                    if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
+                        dto.setInterest(roundBigDecimalAmount(interestThis));
+                    } else {
+                        dto.setInterest(BigDecimal.ZERO);
+                    }
+                    dto.setPrincipal(BigDecimal.ZERO);
+                    dto.setTotalAmount(BigDecimal.ZERO); // No payment during moratorium
+                    dto.setDeferredInterest(BigDecimal.ZERO);
 
-                BigDecimal finalTotalPayment = totalPay.add(deferredPerPeriod);
+                    outstandingBalance = outstandingBalance.add(interestThis);
+                    dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                } else {
+                    dto.setDeferredInterest(roundBigDecimalAmount(deferredPerPeriod));
 
-                dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
-                dto.setInterest(roundBigDecimalAmount(interestThis));
-                dto.setPrincipal(roundBigDecimalAmount(principalThis));
-                dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
-                dto.setTotalOutstandingBalance(roundBigDecimalAmount(principalThis));
-                outstandingBalance = outstandingBalance.subtract(principalThis);
-                amortizationBalance = amortizationBalance.subtract(principalThis);
-                dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
+                    BigDecimal interestThis = amortizationBalance.multiply(loanDetails.getInterestRate()
+                                    .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
+                            .multiply(dayFrac);
+
+                    BigDecimal principalThis = emi;
+
+                    if (principalThis.compareTo(amortizationBalance) > 0) {
+                        principalThis = amortizationBalance;
+                    }
+                    if (i == totalPeriods - 1 || principalThis.compareTo(amortizationBalance) > 0) {
+                        principalThis = amortizationBalance;
+                    }
+
+                    BigDecimal totalPay = principalThis.add(interestThis);
+
+                    BigDecimal finalTotalPayment = totalPay.add(deferredPerPeriod);
+
+                    dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                    dto.setInterest(roundBigDecimalAmount(interestThis));
+                    dto.setPrincipal(roundBigDecimalAmount(principalThis));
+                    dto.setTotalAmount(roundBigDecimalAmount(finalTotalPayment));
+                    dto.setTotalOutstandingBalance(roundBigDecimalAmount(principalThis));
+                    outstandingBalance = outstandingBalance.subtract(principalThis);
+                    amortizationBalance = amortizationBalance.subtract(principalThis);
+                    dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
+                }
+                schedule.add(dto);
             }
-            schedule.add(dto);
+        }catch (Exception e) {
+            e.printStackTrace();
         }
         return schedule;
     }
