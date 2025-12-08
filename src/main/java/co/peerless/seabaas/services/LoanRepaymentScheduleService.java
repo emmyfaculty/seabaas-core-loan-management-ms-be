@@ -2232,6 +2232,9 @@ public class LoanRepaymentScheduleService {
         newSchedule.setOutstandingInterestBalance(schedule.getOutstandingInterestBalance());
         newSchedule.setOutstandingPenaltyBalance(schedule.getOutstandingPenaltyBalance());
         newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+        newSchedule.setScheduleStartDate(schedule.getScheduleStartDate());
+        newSchedule.setDeferredInterest(schedule.getDeferredInterest());
+        newSchedule.setPeriodsInDay(schedule.getPeriodsInDay());
 
         newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
         newSchedule.setPaymentStatus(schedule.getPaymentStatus());
