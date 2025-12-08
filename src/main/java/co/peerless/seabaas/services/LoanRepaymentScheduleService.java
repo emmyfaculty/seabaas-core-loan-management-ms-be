@@ -2227,7 +2227,6 @@ public class LoanRepaymentScheduleService {
         newSchedule.setTotalAmount(totalAmount);
         newSchedule.setPrincipal(schedule.getPrincipal());
         newSchedule.setInterest(interest);
-        newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
 
         newSchedule.setTotalOutstandingBalance(schedule.getTotalOutstandingBalance());
         newSchedule.setOutstandingInterestBalance(schedule.getOutstandingInterestBalance());

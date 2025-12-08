@@ -1296,8 +1296,9 @@ public class LoanService {
             totalRepaymentAmountForOldLoan = loanRecordToBeModified.getPrincipal()
                     .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
 
-            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
-            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanRecordToBeModified);
+//            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
@@ -1450,8 +1451,9 @@ public class LoanService {
                                          LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
 
         boolean principalChanged         = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorPeriodChanged       = isTenorPeriodChanged(loanRequestModel);
-        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorPeriodChanged       = isTenorPeriodChanged(loanRequestModel, existingLoan);
+//        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, existingLoan);
         boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
         boolean repaymentPatternChanged   = isRepaymentPatternChanged(loanRequestModel, existingLoan);
 
@@ -2613,9 +2615,10 @@ public class LoanService {
     private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
-        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
 
-        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+//        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
 
         boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
                 existingLoan.getInterestRate() != null &&
@@ -2640,6 +2643,14 @@ public class LoanService {
         int remainingTenorInDays = daysBetweenRequestDateAndNow + loanOutstandingBalanceDto.getRemainingTenorCountInDays();
 
         return !Objects.equals(loanRequestModel.getTenorValue(), remainingTenorInDays);
+    }
+
+    private boolean isTenorPeriodChanged(LoanRequestModel request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorPeriod(), loanRecord.getTenorPeriod());
+    }
+
+    private boolean isTenorValueChanged(LoanRequestModel request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorValue(), loanRecord.getTenorValue());
     }
 
     private boolean isRepaymentFrequencyChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
