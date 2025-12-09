@@ -86,7 +86,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     Optional<List<LoanRepaymentScheduleModel>> findAllUnpaidScheduleByLoanIdAndIsDeleted(UUID loanId);
 
     @Query("SELECT s FROM LoanRepaymentScheduleModel s " +
-            "WHERE s.paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED', 'DUE') " +
+            "WHERE s.paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED', 'DUE', 'PARTIALLY_PAID') " +
             "AND s.loanId = :loanId " +
             "AND s.isDeleted = false " +
             "AND s.dueDate >= :recalculationStartDate " +
