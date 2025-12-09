@@ -1901,7 +1901,7 @@ public class LoanRepaymentScheduleService {
                 log.info("inside updateSingleInterestRate method | Loan found for account: {}, Current Interest Rate: {}%",
                         loan.getLoanAccount(), request.getInterestRate());
 
-                processRepaymentSchedule(loan);
+//                processRepaymentSchedule(loan);
                 log.info("Finished processRepaymentSchedule for loan account: {}", loan.getLoanAccount());
 
                 updateAndStoreLoanRequest(requestReviewDto.getRequestId(), LoanStatus.APPROVED,
@@ -2026,7 +2026,28 @@ public class LoanRepaymentScheduleService {
         log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
     }
 
-    private void processRepaymentSchedule(LoanModel loan) {
+    @Transactional
+    public void recalculateInterestForExistingSchedule(LoanModel loan, BigDecimal previousInterestRate) {
+        // Ensure we are using the loan’s current (new) interest rate
+        if (loan.getInterestRate() == null) {
+            throw new BadRequestException("Loan interest rate is null; cannot recalculate interest.");
+        }
+
+        if (previousInterestRate == null) {
+            throw new BadRequestException("Previous interest rate is null; cannot recalculate interest.");
+        }
+
+        if (previousInterestRate.compareTo(loan.getInterestRate()) == 0) {
+            log.info("Interest rate unchanged for loan {}. Skipping interest-only recalculation.",
+                    loan.getLoanAccount());
+            return;
+        }
+
+        processRepaymentSchedule(loan, previousInterestRate, loan.getInterestRate());  // reuse your existing logic
+    }
+
+    private void processRepaymentSchedule(LoanModel loan,  BigDecimal previousInterestRate,
+                                          BigDecimal newInterestRate) {
         LocalDate recalculationStartDate = LocalDate.now();
         int page = 0;
         int pageSize = 100; // Set batch size
@@ -2048,16 +2069,82 @@ public class LoanRepaymentScheduleService {
                 break;
             }
 
-            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
+//            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
+
+            updateSchedulesInterestOnly(
+                    schedulesToUpdate,
+                    previousInterestRate,
+                    newInterestRate,
+                    loan
+            );
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
     }
 
+    private void updateSchedulesInterestOnly(List<LoanRepaymentScheduleModel> schedules,
+                                             BigDecimal previousInterestRatePct,
+                                             BigDecimal newInterestRatePct,
+                                             LoanModel loan) {
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
+
+        BigDecimal previousRate = previousInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        BigDecimal newRate = newInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+        BigDecimal scalingFactor = newRate.divide(
+                previousRate, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+        log.info("Recalculating interest for loan {} using scaling factor {} (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), scalingFactor, previousInterestRatePct, newInterestRatePct);
+
+        for (LoanRepaymentScheduleModel schedule : schedules) {
+
+            // Soft-delete old schedule row
+            schedule.setDeleted(true);
+            log.info("Marked Schedule ID: {} as deleted before interest-only recalculation", schedule.getId());
+
+            BigDecimal oldInterest = defaultZero(schedule.getInterest());
+            BigDecimal principal = defaultZero(schedule.getPrincipal());
+
+            // Scale interest by the rate ratio
+            BigDecimal newInterest = oldInterest
+                    .multiply(scalingFactor)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            // New total = principal + new interest
+            BigDecimal newTotalAmount = principal.add(newInterest)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            // Build the replacement schedule row
+            LoanRepaymentScheduleModel newSchedule =
+                    createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
+
+            log.info("New schedule for ID {} -> Principal: {}, Old Interest: {}, New Interest: {}, New Total: {}",
+                    schedule.getId(), principal, oldInterest, newInterest, newTotalAmount);
+
+            newSchedules.add(newSchedule);
+        }
+
+        loanRepaymentScheduleRepository.saveAll(schedules);      // persist deleted flags
+        loanRepaymentScheduleRepository.saveAll(newSchedules);   // persist new rows
+
+        log.info("Successfully saved {} new schedules (interest-only) for loan {}.",
+                newSchedules.size(), loan.getLoanAccount());
+    }
+
+    private BigDecimal defaultZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+
     private void updateSchedules(List<LoanRepaymentScheduleModel> schedules, BigDecimal interestRate, LoanModel loan) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
-        if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)){
+        if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE) ||
+                loan.getRepaymentPattern().equals(LoanRepaymentPattern.EQUAL_PRINCIPAL)){
             EffectiveLoanDetailsDto effectiveRate = getEffectiveLoanDetails(loan, true, false);
 
 //            BigDecimal effectiveRate = interestRate.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
@@ -2140,7 +2227,15 @@ public class LoanRepaymentScheduleService {
         newSchedule.setTotalAmount(totalAmount);
         newSchedule.setPrincipal(schedule.getPrincipal());
         newSchedule.setInterest(interest);
+
+        newSchedule.setTotalOutstandingBalance(schedule.getTotalOutstandingBalance());
+        newSchedule.setOutstandingInterestBalance(schedule.getOutstandingInterestBalance());
+        newSchedule.setOutstandingPenaltyBalance(schedule.getOutstandingPenaltyBalance());
         newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+        newSchedule.setScheduleStartDate(schedule.getScheduleStartDate());
+        newSchedule.setDeferredInterest(schedule.getDeferredInterest());
+        newSchedule.setPeriodsInDay(schedule.getPeriodsInDay());
+
         newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
         newSchedule.setPaymentStatus(schedule.getPaymentStatus());
         newSchedule.setCreatedBy(schedule.getCreatedBy());
@@ -2225,7 +2320,7 @@ public class LoanRepaymentScheduleService {
         updateLoanInterestRate(loan, loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
 
-        processRepaymentSchedule(loan);
+//        processRepaymentSchedule(loan);
 //        logInterestRateHistory(loan, oldInterestRate);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }

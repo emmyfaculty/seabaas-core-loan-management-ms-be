@@ -212,6 +212,7 @@ public class LoanService {
     private final UniqueIdentifierRepository uniqueIdentifierRepository;
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
+    private final LoanRepaymentScheduleService legacyRepaymentSchedule;
 
 
     @Autowired
@@ -229,7 +230,8 @@ public class LoanService {
                        AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo,
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
-                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository) {
+                       ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository,
+                      LoanRepaymentScheduleService legacyRepaymentSchedule) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -262,6 +264,7 @@ public class LoanService {
         this.uniqueIdentifierRepository = uniqueIdentifierRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
+        this.legacyRepaymentSchedule = legacyRepaymentSchedule;
     }
 
     @SneakyThrows
@@ -1293,41 +1296,22 @@ public class LoanService {
             totalRepaymentAmountForOldLoan = loanRecordToBeModified.getPrincipal()
                     .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
 
-            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
-            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanRecordToBeModified);
+//            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
-//            if (atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto)) {
-//                //Get a copy of LoanModel for generating repayment schedule
-//                LoanModel loanCopy = new LoanModel();
-//                modelMapper.map(loanRequestModel, loanCopy);
-//                loanCopy.setEquityContributionRequired(false);
-//                loanCopy.setEquityContribution(null);
-//
-//                boolean usePartialLiquidationFeature = false;
-//
-//                if (!isTenorPeriodChanged && !isTenorValueChanged) {
-//
-//                    if (loanRequestModel.getRepaymentStartDate() == null) {
-//                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
-//                        usePartialLiquidationFeature = true;
-//                    } else {
-//                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
-//                    }
-//                }
-//
-//                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
-//                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
-//
-//            }
+            boolean interestOnlyChange = isInterestOnlyChange(
+                    loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
             //Cache original loan term values
             LoanTermsDto originalLoanTermValues = new LoanTermsDto();
             originalLoanTermValues.setTenorValue(loanRecordToBeModified.getTenorValue());
             originalLoanTermValues.setTenorPeriod(loanRecordToBeModified.getTenorPeriod());
             originalLoanTermValues.setPrincipal(loanRecordToBeModified.getPrincipal());
+            originalLoanTermValues.setInterestRate(loanRecordToBeModified.getInterestRate());
 
 
             if (loanRequestModel.getDisburseAmount() != null) {
@@ -1352,7 +1336,17 @@ public class LoanService {
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
 
-            if (shouldGenerateNewSchedule) {
+
+
+            if(interestOnlyChange){
+                BigDecimal previousInterestRate = originalLoanTermValues.getInterestRate();
+                log.info("Interest-only loan modification detected for loan ID: {}. " +
+                                "Recalculating schedule interest only. Old rate: {} New rate: {}",
+                        updatedLoanModel.getLoanId(),
+                        previousInterestRate,
+                        updatedLoanModel.getInterestRate());
+                legacyRepaymentSchedule.recalculateInterestForExistingSchedule(updatedLoanModel, previousInterestRate);
+            } else if (shouldGenerateNewSchedule) {
                 log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
                         updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
                 //Get a copy of LoanModel for generating repayment schedule
@@ -1451,6 +1445,31 @@ public class LoanService {
         }
 
     }
+
+    private boolean isInterestOnlyChange(LoanRequestModel loanRequestModel,
+                                         LoanModel existingLoan,
+                                         LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+
+        boolean principalChanged         = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorPeriodChanged       = isTenorPeriodChanged(loanRequestModel, existingLoan);
+//        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, existingLoan);
+        boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
+        boolean repaymentPatternChanged   = isRepaymentPatternChanged(loanRequestModel, existingLoan);
+
+        boolean interestRateChanged =
+                loanRequestModel.getInterestRate() != null
+                        && existingLoan.getInterestRate() != null
+                        && loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
+
+        return interestRateChanged
+                && !principalChanged
+                && !tenorPeriodChanged
+                && !tenorValueChanged
+                && !repaymentFrequencyChanged
+                && !repaymentPatternChanged;
+    }
+
 
 
     @SneakyThrows
@@ -2596,9 +2615,10 @@ public class LoanService {
     private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
-        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
 
-        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+//        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
 
         boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
                 existingLoan.getInterestRate() != null &&
@@ -2623,6 +2643,14 @@ public class LoanService {
         int remainingTenorInDays = daysBetweenRequestDateAndNow + loanOutstandingBalanceDto.getRemainingTenorCountInDays();
 
         return !Objects.equals(loanRequestModel.getTenorValue(), remainingTenorInDays);
+    }
+
+    private boolean isTenorPeriodChanged(LoanRequestModel request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorPeriod(), loanRecord.getTenorPeriod());
+    }
+
+    private boolean isTenorValueChanged(LoanRequestModel request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorValue(), loanRecord.getTenorValue());
     }
 
     private boolean isRepaymentFrequencyChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
