@@ -444,7 +444,8 @@ public class LoanService {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
-                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                       if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            CommonUtil.validateChargeTaxes(request.getCharges(), request.getLoan().getProductId());
                             chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     loanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
@@ -461,7 +462,7 @@ public class LoanService {
                         }
                     } catch (Exception e) {
                         log.info("LoanService | createLoan | Exception: ", e);
-                        throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                        throw new BadRequestException(e.getLocalizedMessage());
                     }
 
                     // Generate & persist in-app notification event and send email notifications to reviewers/approvers

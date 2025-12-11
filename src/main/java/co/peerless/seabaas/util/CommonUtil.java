@@ -21,11 +21,7 @@ import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.*;
-import co.peerless.seabaas.dto.request.ImpactedLedgerDto;
-import co.peerless.seabaas.dto.request.OverdraftContractDto;
-import co.peerless.seabaas.dto.request.Personalization;
-import co.peerless.seabaas.dto.request.PricingConfiguration;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
+import co.peerless.seabaas.dto.request.*;
 import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
@@ -2583,4 +2579,45 @@ public class CommonUtil {
         log.info("Business Date: {}", businessData.getDate());
         return LocalDate.parse(businessData.getDate());
     }
+
+    public static void validateChargeTaxes(List<ChargeRequestDto> chargeRequestList, UUID productId) {
+        if (chargeRequestList == null || chargeRequestList.isEmpty()) {
+            return;
+        }
+
+        for (ChargeRequestDto charge : chargeRequestList) {
+            List<ChargeApplicableTaxWrapperDto> wrapperList = charge.getChargeApplicableTaxArray();
+            // If no tax wrapper provided, skip this charge
+            if (wrapperList == null || wrapperList.isEmpty()) {
+                continue;
+            }
+
+            for (ChargeApplicableTaxWrapperDto wrapper : wrapperList) {
+                List<ChargeApplicableTaxDto> taxes = wrapper.getChargeApplicableTaxes();
+
+                // If a wrapper is present, it MUST contain at least 1 tax
+                if (taxes == null || taxes.isEmpty()) {
+                    throw new BadRequestException(
+                            "Invalid tax configuration for charge '" + charge.getName()
+                                    + "'. 'charge_applicable_taxes' cannot be empty when 'charge_applicable_tax' is supplied." +
+                            "for product Id: " + productId);
+                }
+
+                for (ChargeApplicableTaxDto taxDto : taxes) {
+                    if (taxDto == null
+                            || taxDto.getTaxId() == null
+                            || taxDto.getTaxName() == null
+                            || taxDto.getTaxName().trim().isEmpty()) {
+
+                        throw new BadRequestException(
+                                "Invalid tax configuration for charge '" + charge.getName()
+                                        + "'. Each entry in 'charge_applicable_taxes' must contain non-null 'tax_id' and 'tax_name'." +
+                                        "for product Id: " + productId);
+                    }
+                }
+            }
+        }
+    }
+
+
 }
