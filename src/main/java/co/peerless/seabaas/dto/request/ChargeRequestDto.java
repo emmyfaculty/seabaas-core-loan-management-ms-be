@@ -40,7 +40,7 @@ public class ChargeRequestDto {
     private List<ChargeValue> chargeValue;
 
     @JsonProperty("charge_applicable_tax")
-    private List<ChargeApplicableTaxDto> chargeApplicableTaxArray;
+    private List<ChargeApplicableTaxWrapperDto> chargeApplicableTaxArray;
 
     @NotNull(message = "Impacted Ledgers cannot be null")
     @JsonProperty("charge_impacted_ledgers")

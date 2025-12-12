@@ -444,7 +444,8 @@ public class LoanService {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
-                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                       if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            CommonUtil.validateChargeTaxes(request.getCharges(), product.getResponseData().getCode());
                             chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     loanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
@@ -459,9 +460,13 @@ public class LoanService {
                             AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId());
                             loanResponseBody.setAdditionalFacilityDetails(facilityDetailsModel);
                         }
-                    } catch (Exception e) {
+                    } catch (BadRequestException e) {
                         log.info("LoanService | createLoan | Exception: ", e);
-                        throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                        throw e;
+                    } catch(Exception e){
+                        log.info("LoanService | createLoan | Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                        e.printStackTrace();
+                        throw new InternalErrorException(e.getLocalizedMessage());
                     }
 
                     // Generate & persist in-app notification event and send email notifications to reviewers/approvers

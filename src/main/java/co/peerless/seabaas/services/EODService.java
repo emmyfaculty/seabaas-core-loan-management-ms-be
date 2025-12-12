@@ -98,7 +98,7 @@ public class EODService {
         private final OverdraftContractRepository overdraftContractRepository;
         private final EODInterestAccrualService eodInterestAccrualService;
         private final EODLoanRepaymentService eodLoanRepaymentService;
-        private final EODOverdraftService eodOverdraftService;
+//        private final EODOverdraftService eodOverdraftService;
         private final EODKafkaProducer kafkaProducer;
         private final EODAccrualRecordRepository eodAccrualRecordRepository;
         private final CommonUtil commonUtil;

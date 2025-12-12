@@ -374,6 +374,7 @@ public class CorporateLoanService {
                         formulateAndPersistTranches(request, loanRequest);
 
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                            CommonUtil.validateChargeTaxes(request.getCharges(), product.getResponseData().getCode());
                             chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     loanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
@@ -388,8 +389,13 @@ public class CorporateLoanService {
                             AdditionalFacilityDetailsModel facilityDetailsModel = commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequest.getRequestId());
                             loanResponse.setAdditionalFacilityDetails(facilityDetailsModel);
                         }
-                    } catch (Exception e) {
-                        throw new InternalErrorException("Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                    } catch (BadRequestException e) {
+                        log.info("CorporateLoanService | createLoan | Exception: ", e);
+                        throw e;
+                    } catch(Exception e){
+                        log.info("CorporateLoanService | createLoan | Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                        e.printStackTrace();
+                        throw new InternalErrorException(e.getLocalizedMessage());
                     }
                     // Generate & persist in-app notification event and send email notifications to reviewers/approvers
                     inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,

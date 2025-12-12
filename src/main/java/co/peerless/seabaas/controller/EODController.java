@@ -19,9 +19,9 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.services.EODInterestAccrualService;
 import co.peerless.seabaas.services.EODLoanRepaymentService;
-import co.peerless.seabaas.services.EODOverdraftService;
+//import co.peerless.seabaas.services.EODOverdraftService;
 import co.peerless.seabaas.services.EODService;
-import co.peerless.seabaas.services.OverdraftService;
+//import co.peerless.seabaas.services.OverdraftService;
 import co.peerless.seabaas.services.model.RepaymentProcessingResult;
 import co.peerless.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -72,9 +72,9 @@ public class EODController {
     private final EODAccrualRecordRepository eodAccrualRecordRepository;
     private final EODRepaymentRecordRepository eodRepaymentRecordRepository;
     private final OverdraftContractRepository overdraftContractRepository;
-    private final EODOverdraftService eodOverdraftService;
+//    private final EODOverdraftService eodOverdraftService;
 
-    private final OverdraftService overdraftService;
+//    private final OverdraftService overdraftService;
     private final CamsOverdraftBalanceRepository camsOverdraftBalanceRepository;
 
     private final CommonUtil commonUtil;
@@ -92,7 +92,9 @@ public class EODController {
                          EODAccrualRecordRepository eodAccrualRecordRepository,
                          EODRepaymentRecordRepository eodRepaymentRecordRepository,
                          AsyncTaskExecutor eodAsyncExecutor, OverdraftContractRepository overdraftContractRepository,
-                         EODOverdraftService eodOverdraftService, OverdraftService overdraftService, CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
+//                         EODOverdraftService eodOverdraftService,
+//                         OverdraftService overdraftService,
+                         CamsOverdraftBalanceRepository camsOverdraftBalanceRepository, CommonUtil commonUtil) {
         this.eodService = eodService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.loanRepository = loanRepository;
@@ -101,10 +103,10 @@ public class EODController {
         this.eodInterestAccrualService = eodInterestAccrualService;
         this.eodAccrualRecordRepository = eodAccrualRecordRepository;
         this.eodRepaymentRecordRepository = eodRepaymentRecordRepository;
-        this.eodOverdraftService = eodOverdraftService;
+//        this.eodOverdraftService = eodOverdraftService;
         this.eodAsyncExecutor = eodAsyncExecutor;
         this.overdraftContractRepository = overdraftContractRepository;
-        this.overdraftService = overdraftService;
+//        this.overdraftService = overdraftService;
         this.camsOverdraftBalanceRepository = camsOverdraftBalanceRepository;
         this.commonUtil = commonUtil;
 
