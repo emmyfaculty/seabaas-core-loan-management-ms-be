@@ -2580,7 +2580,8 @@ public class CommonUtil {
         return LocalDate.parse(businessData.getDate());
     }
 
-    public static void validateChargeTaxes(List<ChargeRequestDto> chargeRequestList, UUID productId) {
+    public static void validateChargeTaxes(List<ChargeRequestDto> chargeRequestList,
+                                           String productCode) {
         if (chargeRequestList == null || chargeRequestList.isEmpty()) {
             return;
         }
@@ -2600,7 +2601,7 @@ public class CommonUtil {
                     throw new BadRequestException(
                             "Invalid tax configuration for charge '" + charge.getName()
                                     + "'. 'charge_applicable_taxes' cannot be empty when 'charge_applicable_tax' is supplied." +
-                            "for product Id: " + productId);
+                            "for product code: " + productCode);
                 }
 
                 for (ChargeApplicableTaxDto taxDto : taxes) {
@@ -2612,7 +2613,7 @@ public class CommonUtil {
                         throw new BadRequestException(
                                 "Invalid tax configuration for charge '" + charge.getName()
                                         + "'. Each entry in 'charge_applicable_taxes' must contain non-null 'tax_id' and 'tax_name'." +
-                                        "for product Id: " + productId);
+                                        "for product code: " + productCode);
                     }
                 }
             }
