@@ -975,7 +975,8 @@ public class LoanService {
                 requestReviewDto.setRequestId(loanRequestResponse.getRequestId());
                 requestReviewDto.setApproverComment("Approved by Super User");
                 requestReviewDto.setIsOverdraw(true);
-                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto));
+//                CompletableFuture.supplyAsync(() -> reviewLoanModificationRequest(requestReviewDto));
+                reviewLoanModificationRequest(requestReviewDto);
             }
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 

@@ -7,7 +7,7 @@ spring:
         password: ${ELASTIC_SEARCH_PASSWORD:bulkjour}
     batch:
         job:
-            enabled: {SpRING_BATCH_JOB_ENABLED:true}
+            enabled: {SPRING_BATCH_JOB_ENABLED:true}
 elasticsearch:
     index: loan-management-logs-${LOAN_MANAGEMENT_ENV:dev}
 logging:
