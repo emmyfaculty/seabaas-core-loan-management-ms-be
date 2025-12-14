@@ -2620,5 +2620,8 @@ public class CommonUtil {
         }
     }
 
+    public static BigDecimal safeDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
 
 }

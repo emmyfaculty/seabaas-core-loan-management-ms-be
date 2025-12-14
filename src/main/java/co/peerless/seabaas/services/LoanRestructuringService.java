@@ -316,7 +316,7 @@ public class LoanRestructuringService {
                     .findByRequestIdAndStatus(request.getRequestId(), LoanStatus.PENDING_APPROVAL)
                     .stream().findFirst()
                     .orElseThrow(
-                            () -> new LoanRestructuringException("Loan cannot be restructured", HttpStatus.BAD_REQUEST));
+                            () -> new LoanRestructuringException("Loan cannot be restructured, No pending approval found", HttpStatus.BAD_REQUEST));
 
             LoanModel oldLoan  = getDisbursedLoan(loanRestructuring.getOldLoanId());
 
@@ -739,10 +739,10 @@ public class LoanRestructuringService {
 
         BigDecimal totalPenalty = BigDecimal.ZERO;
         BigDecimal totalInterestAccrued =  BigDecimal.ZERO;
-        if(!loanRestructuring.getGenerateAccount()) {
-            totalPenalty = loanRestructuring.getTotalPenaltyAccrued();
-            totalInterestAccrued = loanRestructuring.getTotalInterestAccrued();
-        }
+//        if(!loanRestructuring.getGenerateAccount()) {
+            totalPenalty = CommonUtil.safeDecimal(loanRestructuring.getTotalPenaltyAccrued());
+            totalInterestAccrued = CommonUtil.safeDecimal(loanRestructuring.getTotalInterestAccrued());
+//        }
         BigDecimal principalOwed = loanRestructuring.getTotalPrincipalOwed();
         String extraErrorMessage;
         ProductResponseDto productResponseDto = productDetails.retrieveProductDetails(oldLoan.getProductId());

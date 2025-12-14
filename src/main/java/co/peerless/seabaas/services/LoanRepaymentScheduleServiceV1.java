@@ -239,7 +239,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if (loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
             startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
         }
-        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
+        if (loanDetails.getInterestValueEffectiveDate() != null) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }
         ProductResponseDto product = getProduct(loanDetails);
@@ -250,11 +250,6 @@ public class LoanRepaymentScheduleServiceV1 {
 
         if (loanDetails.isTranchedDisbursementEnabled()) {
             loanPrincipal = totalDisbursedAmount;
-        }
-
-        if (loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate()
-                .equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
-            startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }
 
         List<LoanRepaymentScheduleDto> schedule = new ArrayList<>();
