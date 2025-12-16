@@ -853,8 +853,8 @@ public class LoanDisbursementService {
                             List<ChargeApplicableTaxDto> taxes = new ArrayList<>();
                             List<ImpactedLedgerDto> impactedLedgers = new ArrayList<>();
 
-                            if (chargeResponseBodyDto.getData().getCharge_value() != null) {
-                                chargeResponseBodyDto.getData().getCharge_value()
+                            if (chargeResponseBodyDto.getData().getChargeValue() != null) {
+                                chargeResponseBodyDto.getData().getChargeValue()
                                         .forEach(chargeValue -> {
                                             ChargeValue chargeValueDto = new ChargeValue();
                                             chargeValueDto.setCharge_amount(chargeValue.getCharge_amount());
@@ -871,23 +871,23 @@ public class LoanDisbursementService {
                                         });
                             }
 
-                            if (chargeResponseBodyDto.getData().getCharge_applicable_taxes() != null) {
-                                chargeResponseBodyDto.getData().getCharge_applicable_taxes()
+                            if (chargeResponseBodyDto.getData().getChargeApplicableTax() != null) {
+                                chargeResponseBodyDto.getData().getChargeApplicableTax()
                                         .forEach(applicableTax -> {
                                             ChargeApplicableTaxDto applicableTaxDto = new ChargeApplicableTaxDto();
-                                            applicableTaxDto.setTaxId(UUID.fromString(applicableTax.getTax_id()));
-                                            applicableTaxDto.setTaxName(applicableTax.getTax_name());
+                                            applicableTaxDto.setTaxId(UUID.fromString(applicableTax.getChargeApplicableTaxes().get(0).getTaxId()));
+                                            applicableTaxDto.setTaxName(applicableTax.getChargeApplicableTaxes().get(0).getTaxName());
                                             taxes.add(applicableTaxDto);
                                         });
                             }
 
-                            if (chargeResponseBodyDto.getData().getCharge_impacted_ledgers() != null) {
-                                chargeResponseBodyDto.getData().getCharge_impacted_ledgers()
+                            if (chargeResponseBodyDto.getData().getChargeImpactedLedgers() != null) {
+                                chargeResponseBodyDto.getData().getChargeImpactedLedgers()
                                         .forEach(impactedLedger -> {
                                             ImpactedLedgerDto impactedLedgerDto = new ImpactedLedgerDto();
-                                            impactedLedgerDto.setLedgerId(UUID.fromString(impactedLedger.getLedger_id()));
-                                            impactedLedgerDto.setLedgerName(impactedLedger.getLedger_name());
-                                            impactedLedgerDto.setLedgerCode(impactedLedger.getLedger_code());
+                                            impactedLedgerDto.setLedgerId(UUID.fromString(impactedLedger.getLedgerId()));
+                                            impactedLedgerDto.setLedgerName(impactedLedger.getLedgerName());
+                                            impactedLedgerDto.setLedgerCode(impactedLedger.getLedgerCode());
                                             impactedLedgers.add(impactedLedgerDto);
                                         });
                             }
@@ -895,7 +895,7 @@ public class LoanDisbursementService {
                             ChargeResponseDto chargeResponseDto = ChargeResponseDto.builder()
                                     .name(chargeResponseBodyDto.getData().getName())
                                     .currency(chargeResponseBodyDto.getData().getCurrency())
-                                    .currencyId(chargeResponseBodyDto.getData().getCurrency_id())
+                                    .currencyId(chargeResponseBodyDto.getData().getCurrencyId())
                                     .charge_value(chargeValues)
                                     .impactedLedgers(impactedLedgers)
                                     .chargeApplicableTaxArray(taxes)
@@ -1040,7 +1040,7 @@ public class LoanDisbursementService {
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .map((charge) -> {
                             ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
-                            return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getCharge_value(), amount);
+                            return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getChargeValue(), amount);
                         })
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
             }
@@ -1061,9 +1061,9 @@ public class LoanDisbursementService {
                     if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
                         ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
 
-                        totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getCharge_applicable_taxes().stream()
+                        totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getChargeApplicableTax().stream()
                                 .map((applicableTax) -> {
-                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTax_id(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getChargeApplicableTaxes().get(0).getTaxId(), CommonUtil.prependBearerToAccessToken(accessToken));
                                     return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                                 }).reduce(BigDecimal.ZERO, BigDecimal::add);
                     }

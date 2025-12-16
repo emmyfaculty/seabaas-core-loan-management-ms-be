@@ -22,28 +22,85 @@ public class ChargeResponseBodyDto {
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ResponseData {
-        private String charge_id;
-        private String name;
-        private UUID currency_id;
-        private String currency;
-        @JsonProperty("charge_value")
-        private Collection<ChargeValue> charge_value;
-        @JsonProperty("charge_impacted_ledgers")
-        private List<ChargeImpactedLedger> charge_impacted_ledgers;
-        @JsonProperty("charge_applicable_tax")
-        private List<ApplicableTaxCharge> charge_applicable_taxes;
 
+        @JsonProperty("charge_id")
+        private String chargeId;
+
+        private String name;
+
+        @JsonProperty("currency_id")
+        private UUID currencyId;
+
+        private String currency;
+
+        @JsonProperty("charge_value")
+        private Collection<ChargeValue> chargeValue;
+
+        @JsonProperty("charge_impacted_ledgers")
+        private List<ChargeImpactedLedger> chargeImpactedLedgers;
+
+        @JsonProperty("charge_applicable_tax")
+        private List<ChargeApplicableTaxWrapper> chargeApplicableTax;
 
         @Setter
         @Getter
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class ChargeImpactedLedger {
 
-            private String charge_impacted_ledger_id;
-            private String gl_class;
-            private String ledger_id;
-            private String ledger_name;
-            private String ledger_code;
+            @JsonProperty("charge_impacted_ledger_id")
+            private String chargeImpactedLedgerId;
+
+            @JsonProperty("ledger_id")
+            private String ledgerId;
+
+            @JsonProperty("ledger_name")
+            private String ledgerName;
+
+            @JsonProperty("ledger_code")
+            private String ledgerCode;
+
+            @JsonProperty("gl_class")
+            private String glClass;
+
+            @JsonProperty("balance_impact")
+            private String balanceImpact;
+
+            @JsonProperty("allocation")
+            private Integer allocation;
+
+            @JsonProperty("created_by")
+            private String createdBy;
+
+            @JsonProperty("created_by_id")
+            private String createdById;
+
+            @JsonProperty("created_at")
+            private String createdAt;
+
+            @JsonProperty("last_modified_by")
+            private String lastModifiedBy;
+
+            @JsonProperty("last_modified_by_id")
+            private String lastModifiedById;
+
+            @JsonProperty("updated_at")
+            private String updatedAt;
+
+            @JsonProperty("charge_id")
+            private String chargeId;
+        }
+
+
+        @Setter
+        @Getter
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        public static class ChargeApplicableTaxWrapper {
+
+            @JsonProperty("charge_applicable_tax_id")
+            private String chargeApplicableTaxId;
+
+            @JsonProperty("charge_applicable_taxes")
+            private List<ApplicableTaxCharge> chargeApplicableTaxes;
         }
 
         @Setter
@@ -51,11 +108,22 @@ public class ChargeResponseBodyDto {
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class ApplicableTaxCharge {
 
-            private String charge_applicable_tax_id;
-            private String tax_id;
-            private String tax_name;
-            private String ledger_name;
-            private String ledger_code;
+            @JsonProperty("tax_id")
+            private String taxId;
+
+            @JsonProperty("tax_name")
+            private String taxName;
+
+            @JsonProperty("ledger_name")
+            private String ledgerName;
+
+            @JsonProperty("ledger_code")
+            private String ledgerCode;
+
+            @JsonProperty("currency_id")
+            private String currencyId;
+
+            private String currency;
         }
     }
 }

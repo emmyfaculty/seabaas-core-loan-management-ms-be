@@ -19,43 +19,14 @@ import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
-import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
-import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
-import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
-import co.peerless.seabaas.dto.request.LoanModificationRequest;
-import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import co.peerless.seabaas.dto.request.RequestReviewDto;
-import co.peerless.seabaas.dto.request.UpdateLoanRelationshipOfficerRequestDto;
-import co.peerless.seabaas.dto.request.WaiverRequest;
-import co.peerless.seabaas.dto.request.WriteOffLoanRequestDto;
+import co.peerless.seabaas.dto.request.*;
 import co.peerless.seabaas.dto.response.CustomRepaymentSummaryResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
-import co.peerless.seabaas.enums.AccountEventEnum;
-import co.peerless.seabaas.enums.DayCountConvention;
-import co.peerless.seabaas.enums.DocumentStatus;
-import co.peerless.seabaas.enums.InterestManagementType;
-import co.peerless.seabaas.enums.InterestRateTypeEnum;
-import co.peerless.seabaas.enums.LiquidationStatus;
-import co.peerless.seabaas.enums.LoanActivityState;
-import co.peerless.seabaas.enums.LoanFetchType;
-import co.peerless.seabaas.enums.LoanRepaymentPattern;
-import co.peerless.seabaas.enums.LoanRepaymentStatus;
-import co.peerless.seabaas.enums.LoanRequestReview;
-import co.peerless.seabaas.enums.LoanRequestType;
-import co.peerless.seabaas.enums.LoanStatus;
-import co.peerless.seabaas.enums.LoanTenorPeriod;
-import co.peerless.seabaas.enums.LoanTypesEnum;
-import co.peerless.seabaas.enums.NotificationEventType;
-import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
-import co.peerless.seabaas.enums.RequestStatusEnum;
-import co.peerless.seabaas.enums.WaiverRequestStatus;
+import co.peerless.seabaas.enums.*;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InsufficientFundsException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
@@ -213,6 +184,7 @@ public class LoanService {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
     private final LoanRepaymentScheduleService legacyRepaymentSchedule;
+    private final ChargeUtilityService chargeUtilityService;
 
 
     @Autowired
@@ -231,7 +203,7 @@ public class LoanService {
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository,
-                      LoanRepaymentScheduleService legacyRepaymentSchedule) {
+                      LoanRepaymentScheduleService legacyRepaymentSchedule, ChargeUtilityService chargeUtilityService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -265,6 +237,7 @@ public class LoanService {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.legacyRepaymentSchedule = legacyRepaymentSchedule;
+        this.chargeUtilityService = chargeUtilityService;
     }
 
     @SneakyThrows
@@ -310,6 +283,19 @@ public class LoanService {
             try {
 
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+
+                if (LoanBookingChannel.SMART_ADAPTER.equals(request.getLoan().getLoanBookingChannel())) {
+
+                    List<ChargeRequestDto> derivedCharges =
+                            chargeUtilityService.buildDisbursementCharges(product);
+                    log.info("Derived charges payload: {}", objectMapper.writeValueAsString(derivedCharges));
+
+                    if (request.getCharges() == null) {
+                        request.setCharges(new ArrayList<>());
+                    }
+
+                    request.getCharges().addAll(derivedCharges);
+                }
 
                 if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
                     validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
