@@ -56,7 +56,7 @@ public class LoanRestructureRequestDto implements Serializable {
 
 
     public void validateRepaymentStartDate() {
-        if (repaymentStartDate != null && !repaymentStartDate.isAfter(LocalDate.now().minusDays(1))) {
+        if (isSlab != null && isSlab && repaymentStartDate != null && !repaymentStartDate.isAfter(LocalDate.now().minusDays(1))) {
             throw new BadRequestException("Repayment start date cannot be before today");
         }
     }

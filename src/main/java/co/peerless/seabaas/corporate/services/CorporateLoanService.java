@@ -210,8 +210,6 @@ public class CorporateLoanService {
             }
 
             if (request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
-
-
                 List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
                 sortedRanges.sort(Comparator.comparing(CustomRepaymentDateRange::getRepaymentDate));
                 request.getLoan().setRepaymentDateRange(sortedRanges);
@@ -224,8 +222,6 @@ public class CorporateLoanService {
                     throw new BadRequestException("Invalid customer repayment " + errors);
                 }
             }
-
-
 
             if (request.getLoan().getIsLoanContract()) {
                 if (creditLineId == null) {
