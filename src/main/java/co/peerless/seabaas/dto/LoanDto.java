@@ -1,22 +1,7 @@
 package co.peerless.seabaas.dto;
 
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
-import co.peerless.seabaas.enums.BulletType;
-import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
-import co.peerless.seabaas.enums.DisbursementMethodEnum;
-import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
-import co.peerless.seabaas.enums.InterestRateTypeEnum;
-import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
-import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
-import co.peerless.seabaas.enums.LoanRepaymentFrequency;
-import co.peerless.seabaas.enums.LoanRepaymentPattern;
-import co.peerless.seabaas.enums.LoanRequestType;
-import co.peerless.seabaas.enums.LoanStatus;
-import co.peerless.seabaas.enums.LoanTenorPeriod;
-import co.peerless.seabaas.enums.MoratoriumDuration;
-import co.peerless.seabaas.enums.MoratoriumTypeEnum;
-import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
-import co.peerless.seabaas.enums.TranchMethodEnum;
+import co.peerless.seabaas.enums.*;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -129,6 +114,9 @@ public class LoanDto {
     private BigDecimal interestRateSpread;
     @Schema(hidden = true)
     private Boolean initiateDisbursement = true;
+
+    private LoanBookingChannel loanBookingChannel;
+
     private Boolean isPlacement = false;
     private Integer transactionSubSource = 4;
     private UUID creditLineId;

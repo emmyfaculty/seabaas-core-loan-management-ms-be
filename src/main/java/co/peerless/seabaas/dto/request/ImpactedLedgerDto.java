@@ -43,4 +43,25 @@ public class ImpactedLedgerDto {
     @NotNull(message = "Ledger allocation cannot be null")
     @JsonProperty("allocation")
     private Integer allocation;
+
+    @JsonProperty("created_by")
+    private String createdBy;
+
+    @JsonProperty("created_by_id")
+    private String createdById;
+
+    @JsonProperty("created_at")
+    private String createdAt;
+
+    @JsonProperty("last_modified_by")
+    private String lastModifiedBy;
+
+    @JsonProperty("last_modified_by_id")
+    private String lastModifiedById;
+
+    @JsonProperty("updated_at")
+    private String updatedAt;
+
+    @JsonProperty("charge_id")
+    private String chargeId;
 }

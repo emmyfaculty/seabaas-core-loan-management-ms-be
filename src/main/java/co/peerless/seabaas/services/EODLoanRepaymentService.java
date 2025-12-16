@@ -1553,7 +1553,7 @@ public class EODLoanRepaymentService {
                                                         BigDecimal totalPayableCharge = loanDisbursementService
                                                                         .calculateTotalPayableChargesOnLoan(
                                                                                         chargeResponseBodyDto.getData()
-                                                                                                        .getCharge_value(),
+                                                                                                        .getChargeValue(),
                                                                                         amount);
 
                                                         postedTaxChargeResultMap.put(POSTED_CHARGE_AMOUNT,
@@ -1565,13 +1565,13 @@ public class EODLoanRepaymentService {
                                                         // If charge is > 0 then create a journal for the charge
                                                         ChargeResponseBodyDto.ResponseData.ChargeImpactedLedger revenueLedger = findAccountLedgerByLedgerType(
                                                                         chargeResponseBodyDto.getData()
-                                                                                        .getCharge_impacted_ledgers());
+                                                                                        .getChargeImpactedLedgers());
                                                         if (revenueLedger != null
-                                                                        && revenueLedger.getLedger_code() != null
+                                                                        && revenueLedger.getLedgerCode() != null
                                                                         && totalPayableCharge.compareTo(
                                                                                         BigDecimal.ZERO) > 0) {
                                                                 String revenueLedgerCode = revenueLedger
-                                                                                .getLedger_code();
+                                                                                .getLedgerCode();
                                                                 String currency = chargeResponseBodyDto.getData()
                                                                                 .getCurrency();
                                                                 String feeNarration = "- Management Fee - ";
@@ -1628,12 +1628,12 @@ public class EODLoanRepaymentService {
                                                                 // tax amount and create a
                                                                 // journal for each of the applicable tax.
                                                                 chargeResponseBodyDto.getData()
-                                                                                .getCharge_applicable_taxes().stream()
+                                                                                .getChargeApplicableTax().stream()
                                                                                 .forEach((applicableTax) -> {
 
                                                                                         TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever
                                                                                                         .retrieveTaxDetails(
-                                                                                                                        applicableTax.getTax_id(),
+                                                                                                                        applicableTax.getChargeApplicableTaxes().get(0).getTaxId(),
                                                                                                                         CommonUtil.prependBearerToAccessToken(
                                                                                                                                         accessToken));
                                                                                         BigDecimal totalPayableTax = loanDisbursementService
@@ -1657,7 +1657,7 @@ public class EODLoanRepaymentService {
                                                                                                                 .creditAmount(totalPayableTax)
                                                                                                                 .creditNarration(
                                                                                                                                 eventName + " - "
-                                                                                                                                                + applicableTax.getTax_name()
+                                                                                                                                                + applicableTax.getChargeApplicableTaxes().get(0).getTaxName()
                                                                                                                                                 + " applicable to "
                                                                                                                                                 + charge.getChargeName()
                                                                                                                                                 + " - Loan Ref "
@@ -1675,7 +1675,7 @@ public class EODLoanRepaymentService {
                                                                                                                 .debitAmount(totalPayableTax)
                                                                                                                 .debitNarration(eventName
                                                                                                                                 + " - "
-                                                                                                                                + applicableTax.getTax_name()
+                                                                                                                                + applicableTax.getChargeApplicableTaxes().get(0).getTaxName()
                                                                                                                                 + " applicable to "
                                                                                                                                 + charge.getChargeName()
                                                                                                                                 + " - Loan Ref "
