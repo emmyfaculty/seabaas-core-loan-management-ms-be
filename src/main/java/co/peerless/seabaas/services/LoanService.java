@@ -284,18 +284,16 @@ public class LoanService {
 
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-                if (LoanBookingChannel.SMART_ADAPTER.equals(request.getLoan().getLoanBookingChannel())) {
+//                if (LoanBookingChannel.SMART_ADAPTER.equals(request.getLoan().getLoanBookingChannel())) {
 
                     List<ChargeRequestDto> derivedCharges =
                             chargeUtilityService.buildDisbursementCharges(product);
                     log.info("Derived charges payload: {}", objectMapper.writeValueAsString(derivedCharges));
-
                     if (request.getCharges() == null) {
                         request.setCharges(new ArrayList<>());
                     }
-
                     request.getCharges().addAll(derivedCharges);
-                }
+//                }
 
                 if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
                     validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
