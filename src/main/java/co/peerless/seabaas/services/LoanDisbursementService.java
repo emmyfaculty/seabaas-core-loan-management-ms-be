@@ -956,6 +956,8 @@ public class LoanDisbursementService {
                                     if (chargeAndCreditEntries != null && !chargeAndCreditEntries.isEmpty()) {
                                         // pick the first credit entry account (or better: pass the disbursement customer credit account explicitly)
                                         deductionAccountNumber = chargeAndCreditEntries.get(0).getCreditAccountNumber();
+                                    }else{
+                                        deductionAccountNumber = loanDetailDto.getPrimaryAccount();
                                     }
 
                                     if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
