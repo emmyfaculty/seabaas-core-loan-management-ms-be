@@ -19,13 +19,7 @@ import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
-import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
-import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
-import co.peerless.seabaas.dto.request.TranchCheckerRequestDto;
-import co.peerless.seabaas.dto.request.TrancheRequest;
+import co.peerless.seabaas.dto.request.*;
 import co.peerless.seabaas.dto.response.DisbursementTrancheResponseDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
@@ -67,13 +61,7 @@ import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
-import co.peerless.seabaas.services.CamsService;
-import co.peerless.seabaas.services.ChargeService;
-import co.peerless.seabaas.services.EmailNotificationService;
-import co.peerless.seabaas.services.InAppNotificationService;
-import co.peerless.seabaas.services.LoanDisbursementService;
-import co.peerless.seabaas.services.LoanOutstandingBalanceCalculator;
-import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
+import co.peerless.seabaas.services.*;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
 import co.peerless.seabaas.util.ModelMapperUtil;
@@ -189,6 +177,8 @@ public class CorporateLoanService {
     private final AccountRetrieverClient accountRetrieverClient;
     private final CamsService camsService;
     private final LoanRestructuringRepository loanRestructuringRepository;
+    private final ChargeUtilityService chargeUtilityService;
+    private final ObjectMapper objectMapper;
 
     public ResponseBodyWrapperDto<LoanResponseBodyDto> createLoanRequest(RequestBodyWrapperDto request) {
         mapper.registerModule(new JavaTimeModule());
@@ -253,6 +243,14 @@ public class CorporateLoanService {
             //retrieving the product to validate all the product related checks before creating the loan
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
+
+                List<ChargeRequestDto> derivedCharges =
+                        chargeUtilityService.buildDisbursementCharges(product);
+                log.info("Derived charges payload: {}", objectMapper.writeValueAsString(derivedCharges));
+                if (request.getCharges() == null) {
+                    request.setCharges(new ArrayList<>());
+                }
+                request.getCharges().addAll(derivedCharges);
 
 //                boolean isValidationSuccess = commonUtil.validatePortfolioLimit(product, request.getLoan(), false);
                 boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
