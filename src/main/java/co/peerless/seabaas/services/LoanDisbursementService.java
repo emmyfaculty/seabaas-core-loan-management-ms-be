@@ -316,7 +316,7 @@ public class LoanDisbursementService {
                                 // calculate and apply upfront charge deductions on loanRequest
                                 applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeCreditEntries, chargeDebitEntries, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, recipientAccountNumber);
                                 // calculate and apply upfront tax deductions on loanRequest
-//                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, chargeCreditEntries);
+                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, chargeCreditEntries);
                             }
                         });
 
@@ -935,30 +935,49 @@ public class LoanDisbursementService {
                                         .getTaxLedgerCode(taxResponseBodyDto.getData().getTax_impacted_ledgers());
 
                                 // If totalPayableTax is > 0 then create a journal for the charge
+
                                 if (taxLedger.isPresent() && totalPayableTax.compareTo(BigDecimal.ZERO) > 0) {
-                                    TransactionJournalDto.CreditEntries taxCreditEntry = TransactionJournalDto.CreditEntries.builder()
-                                            .creditAmount(roundBigDecimalAmount(totalPayableTax))
-                                            .creditNarration(String.format("%s - %s - Loan: %s - Loan Ref: %s", disbursementType, tax.getChargeName(), loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
-                                            .creditAccountNumber(taxLedger.get().getLedger_code())
-                                            .build();
+
+                                    // 1) CREDIT: Tax liability ledger
+                                    TransactionJournalDto.CreditEntries taxCreditEntry =
+                                            TransactionJournalDto.CreditEntries.builder()
+                                                    .creditAmount(roundBigDecimalAmount(totalPayableTax))
+                                                    .creditNarration(String.format("%s - %s - Loan: %s - Loan Ref: %s",
+                                                            disbursementType,
+                                                            taxResponseBodyDto.getData().getName(),
+                                                            loanDetailDto.getLoanProductName(),
+                                                            loanDetailDto.getLoanAccount()))
+                                                    .creditAccountNumber(taxLedger.get().getLedger_code())
+                                                    .build();
+
+                                    // 2) DEBIT: the account being reduced (pick ONE)
+                                    String deductionAccountNumber = null;
 
                                     if (chargeAndCreditEntries != null && !chargeAndCreditEntries.isEmpty()) {
-                                        for (TransactionJournalDto.CreditEntries credit : chargeAndCreditEntries) {
-                                            TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
-                                                    .debitAmount(roundBigDecimalAmount(totalPayableTax))
-                                                    .debitNarration(String.format(
-                                                            "%s - %s deduction on - Loan: %s - Loan Ref: %s",
-                                                            disbursementType, tax.getChargeName(),
-                                                            loanDetailDto.getLoanProductName(), loanDetailDto.getLoanAccount()))
-                                                    .debitAccountNumber(credit.getCreditAccountNumber())
-                                                    .build();
-                                            taxDebitEntries.add(taxDebitEntry);
-                                        }
+                                        // pick the first credit entry account (or better: pass the disbursement customer credit account explicitly)
+                                        deductionAccountNumber = chargeAndCreditEntries.get(0).getCreditAccountNumber();
                                     }
+
+                                    if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
+                                        throw new InternalErrorException("Unable to determine deduction account for upfront tax deduction.");
+                                    }
+
+                                    TransactionJournalDto.DebitEntries taxDebitEntry =
+                                            TransactionJournalDto.DebitEntries.builder()
+                                                    .debitAmount(roundBigDecimalAmount(totalPayableTax))
+                                                    .debitNarration(String.format("%s - %s deduction - Loan: %s - Loan Ref: %s",
+                                                            disbursementType,
+                                                            taxResponseBodyDto.getData().getName(),
+                                                            loanDetailDto.getLoanProductName(),
+                                                            loanDetailDto.getLoanAccount()))
+                                                    .debitAccountNumber(deductionAccountNumber)
+                                                    .build();
+
+                                    taxDebitEntries.add(taxDebitEntry);
                                     taxCreditEntries.add(taxCreditEntry);
 
-                                    // create a chargeAndTax object representing the transaction that will later be logged into the database
-                                    ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(loanDetailDto, disbursementModel, taxResponseBodyDto, totalPayableTax);
+                                    ChargeAndTaxModel taxModel =
+                                            createTaxObjectAppendToCollections(loanDetailDto, disbursementModel, taxResponseBodyDto, totalPayableTax);
                                     chargeAndTaxModels.add(taxModel);
                                 }
                             }
