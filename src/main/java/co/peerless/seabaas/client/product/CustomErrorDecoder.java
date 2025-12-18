@@ -1,65 +1,110 @@
 package co.peerless.seabaas.client.product;
 
-import co.peerless.seabaas.client.customer.management.CustomerManagementErrorResponseDto;
-import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.exceptions.UnAuthorizedAccess;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.Response;
+import feign.Util;
 import feign.codec.ErrorDecoder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
 
 @Slf4j
 public class CustomErrorDecoder implements ErrorDecoder {
-
-    private final ObjectMapper objectMapper;
-
-    public CustomErrorDecoder() {
-        this.objectMapper = new ObjectMapper();
-    }
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public Exception decode(String methodKey, Response response) {
+        String url = response.request() != null ? response.request().url() : "unknown-url";
+        String reason = response.reason() != null ? response.reason() : "";
+
+        String body = null;
+        try {
+            if (response.body() != null) {
+                body = Util.toString(response.body().asReader(StandardCharsets.UTF_8));
+            }
+        } catch (IOException ignored) {
+            // body remains null
+        }
+        String downstreamMessage = extractMessageFromBody(body);
+
+
         if (response.status() == HttpStatus.NOT_FOUND.value()) {
-            // Handle the 404 response here
-            log.info("CustomErrorDecoder | decode | Resource not found for methodKey: {} body {}", methodKey, response.body());
-            return new NotFoundException("Not found");
+            // generic but informative for ANY 404
+            String msg = buildMessage(
+                    "Resource not found",
+                    methodKey,
+                    url,
+                    downstreamMessage,
+                    reason
+            );
+            return new NotFoundException(msg);
         }
-        else if (response.status() == HttpStatus.UNAUTHORIZED.value()){
-            return new UnAuthorizedAccess("Invalid or expired token");
+        if (response.status() == HttpStatus.UNAUTHORIZED.value()){
+
+            String msg = buildMessage(
+                    "Unauthorized",
+                    methodKey,
+                    url,
+                    downstreamMessage,
+                    reason
+            );
+            return new UnAuthorizedAccess(msg);
         }
-        else if (response.status() == HttpStatus.REQUEST_TIMEOUT.value()){
-            return new TimeoutException("Request timed out. "+response.reason());
-        }
-        else if (response.status() == HttpStatus.BAD_REQUEST.value()) {
-            // Parse error response body to extract error message
-            String errorMessage = extractErrorMessage(response);
-            return new BadRequestException(errorMessage);
+        if (response.status() == HttpStatus.REQUEST_TIMEOUT.value()){
+            String msg = buildMessage(
+                    "Request timed out",
+                    methodKey,
+                    url,
+                    downstreamMessage,
+                    reason
+            );
+            return new TimeoutException(msg);
         }
         // For other status codes, let Feign handle the error
         return new ErrorDecoder.Default().decode(methodKey, response);
     }
 
-    private String extractErrorMessage(Response response) {
-        try {
-            if (response.body() != null) {
-                InputStream inputStream = response.body().asInputStream();
-                CustomerManagementErrorResponseDto errorResponse = objectMapper.readValue(
-                    inputStream, CustomerManagementErrorResponseDto.class);
-                
-                if (errorResponse != null && errorResponse.getError() != null) {
-                    return errorResponse.getError();
-                }
-            }
-        } catch (IOException e) {
-            // If parsing fails, return a generic error message
-            return "Bad request: " + response.reason();
+    private String buildMessage(String title, String methodKey, String url, String downstreamMessage, String reason) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(title);
+
+        // add context (super useful for support/debugging)
+        sb.append(" [method=").append(methodKey).append("]");
+        sb.append(" [url=").append(url).append("]");
+
+        // prefer downstream message if present
+        if (downstreamMessage != null && !downstreamMessage.isBlank()) {
+            sb.append(" - ").append(downstreamMessage);
+        } else if (reason != null && !reason.isBlank()) {
+            sb.append(" - ").append(reason);
         }
-        return "Bad request: " + response.reason();
+
+        return sb.toString();
+    }
+
+    /**
+     * Tries to extract "message" from typical downstream error bodies:
+     * - { "message": "..." }
+     * - your ErrorResponse: { "statusCode":..., "statusDesc":..., "message":"..." }
+     */
+    private String extractMessageFromBody(String body) {
+        if (body == null || body.isBlank()) return null;
+
+        try {
+            JsonNode root = objectMapper.readTree(body);
+            JsonNode msg = root.get("message");
+            if (msg != null && !msg.isNull()) return msg.asText();
+        } catch (Exception ignored) {
+            // if not JSON, fall through
+        }
+
+        // If it’s plain text or unknown JSON
+        return body.length() > 300 ? body.substring(0, 300) + "..." : body;
     }
 }

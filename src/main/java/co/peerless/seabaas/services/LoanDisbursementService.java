@@ -1298,12 +1298,14 @@ public class LoanDisbursementService {
             if (journalResponseNode.get(isSuccessLabel).asBoolean()) {
                 journalTransactionId = journalResponseNode.get(value).get(transactionId).asText();
                 log.info("Journal posted successfully: Success code: {} Response Message Body: {}", response.getStatusCode(), response.getBody());
+            }else{
+                errorMessage = journalResponseNode.get(errorMessage).asText();
             }
             journalResponseStatus = JournalResponseStatus.builder()
                     .transactionId(journalTransactionId)
                     .is_posting_success(journalResponseNode.get(isSuccessLabel).asBoolean())
                     .journal_response_body(journalResponseNode.toString())
-                    .error_message(errors)
+                    .error_message(errorMessage)
                     .build();
 
         } catch (Exception exception) {
