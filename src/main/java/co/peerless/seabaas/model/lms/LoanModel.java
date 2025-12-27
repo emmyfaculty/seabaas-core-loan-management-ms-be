@@ -530,7 +530,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
     private List<CustomRepaymentDateRange> repaymentDateRange;
 
+    @Column(name = "suspense_account")
+    private String suspenseAccount;
 
+    @Column(name = "is_suspense_account")
+    private Boolean isSuspenseAccount;
 
     @Override
     public String getRepaymentFrequencyPeriod() {
