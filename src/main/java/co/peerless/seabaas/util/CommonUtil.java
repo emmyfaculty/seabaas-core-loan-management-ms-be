@@ -1156,7 +1156,7 @@ public class CommonUtil {
         return accountOpeningRequestDto;
     }
 
-    public String getCustomerBranchCode(String accountNo, String customerId) {
+    public String getCustomerBranchCode(Boolean isSuspenseAccount, String accountNo, String customerId) {
         try {
             String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1171,14 +1171,23 @@ public class CommonUtil {
                 log.error(msg);
                 throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
             }
-                UUID accountCustomerId = UUID.fromString(accountDetails.getBody().getValue().getCustomerId());
-                if (accountCustomerId != null && !customerId.equals(accountCustomerId.toString())) {
-                    String msg = String.format(
-                            "Account [%s] does not belong to customer [%s] during account booking",
-                            accountNo, customerId);
-                    log.error(msg);
-                    throw new BadRequestException(msg);
-                }
+            String accountCustomerIdStr = accountDetails.getBody().getValue().getCustomerId();
+            if (accountCustomerIdStr == null) {
+                throw new BadRequestException("Account customer ID is null for account: " + accountNo);
+            }
+
+            if (isSuspenseAccount && accountCustomerIdStr.equalsIgnoreCase("internal")) {
+                return accountDetails.getBody().getValue().getBranchCode();
+            }
+
+            UUID accountCustomerId = UUID.fromString(accountCustomerIdStr);
+            if (!customerId.equals(accountCustomerId.toString())) {
+                String msg = String.format(
+                        "Account [%s] does not belong to customer [%s] during account booking",
+                        accountNo, customerId);
+                log.error(msg);
+                throw new BadRequestException(msg);
+            }
 
             return accountDetails.getBody().getValue().getBranchCode();
         } catch (HttpClientErrorException e) {

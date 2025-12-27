@@ -19,14 +19,45 @@ import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.LoanTermsDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
-import co.peerless.seabaas.dto.request.*;
+import co.peerless.seabaas.dto.request.ChargeRequestDto;
+import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
+import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
+import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
+import co.peerless.seabaas.dto.request.LoanModificationRequest;
+import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
+import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
+import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
+import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
+import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.request.UpdateLoanRelationshipOfficerRequestDto;
+import co.peerless.seabaas.dto.request.WaiverRequest;
+import co.peerless.seabaas.dto.request.WriteOffLoanRequestDto;
 import co.peerless.seabaas.dto.response.CustomRepaymentSummaryResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
-import co.peerless.seabaas.enums.*;
+import co.peerless.seabaas.enums.AccountEventEnum;
+import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DocumentStatus;
+import co.peerless.seabaas.enums.InterestManagementType;
+import co.peerless.seabaas.enums.InterestRateTypeEnum;
+import co.peerless.seabaas.enums.LiquidationStatus;
+import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanBookingChannel;
+import co.peerless.seabaas.enums.LoanFetchType;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
+import co.peerless.seabaas.enums.LoanRepaymentStatus;
+import co.peerless.seabaas.enums.LoanRequestReview;
+import co.peerless.seabaas.enums.LoanRequestType;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTenorPeriod;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.enums.NotificationEventType;
+import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
+import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.WaiverRequestStatus;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InsufficientFundsException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
@@ -111,7 +142,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -203,7 +233,7 @@ public class LoanService {
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository,
-                      LoanRepaymentScheduleService legacyRepaymentSchedule, ChargeUtilityService chargeUtilityService) {
+                       LoanRepaymentScheduleService legacyRepaymentSchedule, ChargeUtilityService chargeUtilityService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -284,7 +314,7 @@ public class LoanService {
 
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
 
-//                if (LoanBookingChannel.SMART_ADAPTER.equals(request.getLoan().getLoanBookingChannel())) {
+                if (LoanBookingChannel.SMART_ADAPTER.equals(request.getLoan().getLoanBookingChannel())) {
 
                     List<ChargeRequestDto> derivedCharges =
                             chargeUtilityService.buildDisbursementCharges(product);
@@ -293,7 +323,7 @@ public class LoanService {
                         request.setCharges(new ArrayList<>());
                     }
                     request.getCharges().addAll(derivedCharges);
-//                }
+                }
 
                 if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
                     validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
@@ -351,7 +381,7 @@ public class LoanService {
                         loanRequestModel.setApplyDefaultProductFees(true);
 
                     if (request.getLoan().getAcctNo() != null) {
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().isSuspenseAccount(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
                         log.info("Customer branch code: {}", branchCode);
                         loanRequestModel.setCustomerBranch(branchCode);
                     }
@@ -426,16 +456,16 @@ public class LoanService {
 
                     try {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
+                        setSuspenseAccountDetails(request.getLoan(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
-                       if (request.getCharges() != null && !request.getCharges().isEmpty()) {
+                        if (request.getCharges() != null && !request.getCharges().isEmpty()) {
                             CommonUtil.validateChargeTaxes(request.getCharges(), product.getResponseData().getCode());
                             chargeService.createChargesInBulkByLoanId(request.getCharges(),
                                     loanRequest.getRequestId(), true,
                                     LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
                         }
                         loanResponseBody = commonUtil.getLoanResponseBodyDto(loanRequest, false);
-
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
                             List<LoanAssetModel> collaterals = associateCollateralsWithLoan(request.getCollaterals(), loanRequest.getRequestId());
                             loanResponseBody.setCollaterals(collaterals);
@@ -447,7 +477,7 @@ public class LoanService {
                     } catch (BadRequestException e) {
                         log.info("LoanService | createLoan | Exception: ", e);
                         throw e;
-                    } catch(Exception e){
+                    } catch (Exception e) {
                         log.info("LoanService | createLoan | Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
                         e.printStackTrace();
                         throw new InternalErrorException(e.getLocalizedMessage());
@@ -467,7 +497,16 @@ public class LoanService {
                 throw new BadRequestException("Loan amount is outside the range of the product minimum and the product maximum");
             }
         } catch (Exception exception) {
-            throw  exception;
+            throw exception;
+        }
+    }
+
+    private void setSuspenseAccountDetails(LoanDto loanDto, LoanRequestModel loanRequestModel) {
+        if (loanDto.isSuspenseAccount()) {
+            loanRequestModel.setSuspenseAccount(true);
+            loanRequestModel.setDisburseAcct(loanDto.getSuspenseAccount());
+        } else {
+            loanRequestModel.setSuspenseAccount(false);
         }
     }
 
@@ -1184,10 +1223,9 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-//    @SneakyThrows
+    //    @SneakyThrows
 //    @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanModificationRequest(RequestReviewDto requestReviewDto) {
-
 
 
         LoanModel loanRecordToBeModified = null;
@@ -1327,8 +1365,7 @@ public class LoanService {
             loanRequestRepository.save(loanRequestModel);
 
 
-
-            if(interestOnlyChange){
+            if (interestOnlyChange) {
                 BigDecimal previousInterestRate = originalLoanTermValues.getInterestRate();
                 log.info("Interest-only loan modification detected for loan ID: {}. " +
                                 "Recalculating schedule interest only. Old rate: {} New rate: {}",
@@ -1440,12 +1477,12 @@ public class LoanService {
                                          LoanModel existingLoan,
                                          LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
 
-        boolean principalChanged         = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorPeriodChanged       = isTenorPeriodChanged(loanRequestModel, existingLoan);
+        boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
 //        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, existingLoan);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
         boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
-        boolean repaymentPatternChanged   = isRepaymentPatternChanged(loanRequestModel, existingLoan);
+        boolean repaymentPatternChanged = isRepaymentPatternChanged(loanRequestModel, existingLoan);
 
         boolean interestRateChanged =
                 loanRequestModel.getInterestRate() != null
@@ -1459,7 +1496,6 @@ public class LoanService {
                 && !repaymentFrequencyChanged
                 && !repaymentPatternChanged;
     }
-
 
 
     @SneakyThrows
@@ -1897,7 +1933,7 @@ public class LoanService {
 //            existingLoanRequest.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
 
 //            if (!existingLoanRequest.isPlacement()) {
-                existingLoanRequest.setLoanAccount(loanAccountNumber);
+            existingLoanRequest.setLoanAccount(loanAccountNumber);
 
             AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(existingLoanRequest, propConfigs);
             try {
@@ -1989,7 +2025,6 @@ public class LoanService {
         LoanResponseBodyDto loanResponse = commonUtil.getLoanResponseBodyDto(existingLoan, false);
         LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(existingLoan);
         loanResponse.setLoanRepayments(loanRepayment);
-
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", "",
                 "", "", existingLoan.getLoanAccount(), existingLoan.getPrincipal().toString(), existingLoan.getProductName(), existingLoan.getCustomerNumber(), existingLoan.getAcctNo(), httpServletRequest);
 
@@ -2644,14 +2679,14 @@ public class LoanService {
     }
 
     private boolean isRepaymentFrequencyChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
-        if(loanRequestModel.getRepaymentFrequency() == null || existingLoan.getRepaymentFrequency() == null){
+        if (loanRequestModel.getRepaymentFrequency() == null || existingLoan.getRepaymentFrequency() == null) {
             return false;
         }
         return !Objects.equals(loanRequestModel.getRepaymentFrequency(), existingLoan.getRepaymentFrequency());
     }
 
     private boolean isRepaymentPatternChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
-        if(loanRequestModel.getRepaymentPattern() == null || existingLoan.getRepaymentPattern() == null){
+        if (loanRequestModel.getRepaymentPattern() == null || existingLoan.getRepaymentPattern() == null) {
             return false;
         }
         return !Objects.equals(loanRequestModel.getRepaymentPattern(), existingLoan.getRepaymentPattern());

@@ -131,4 +131,6 @@ public class LoanResponseDto {
     private List<CustomRepaymentDateRange> repaymentDateRange;
     private Boolean isSlab;
     private AdditionalFacilityDetailsModel additionalFacilityDetails;
+    private String suspenseAccount;
+    private Boolean isSuspenseAccount;
 }

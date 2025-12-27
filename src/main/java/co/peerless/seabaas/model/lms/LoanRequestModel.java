@@ -509,5 +509,8 @@ public class LoanRequestModel implements LoanModelInterface, Serializable {
 
     @Column(name = "lm_penal_interest")
     private BigDecimal penalInterest;
+
+    @Column(name = "suspense_account")
+    private Boolean suspenseAccount;
 }
 
