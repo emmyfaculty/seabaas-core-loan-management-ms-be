@@ -25,6 +25,7 @@ import co.peerless.seabaas.dto.request.*;
 import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.EmailNotificationStatus;
@@ -1156,7 +1157,7 @@ public class CommonUtil {
         return accountOpeningRequestDto;
     }
 
-    public String getCustomerBranchCode(Boolean isSuspenseAccount, String accountNo, String customerId) {
+    public String getCustomerBranchCode(DisbursementAccountSourceEnum disbursementAccountSource, String accountNo, String customerId) {
         try {
             String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1176,7 +1177,7 @@ public class CommonUtil {
                 throw new BadRequestException("Account customer ID is null for account: " + accountNo);
             }
 
-            if (isSuspenseAccount && accountCustomerIdStr.equalsIgnoreCase("internal")) {
+            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) && accountCustomerIdStr.equalsIgnoreCase("internal")) {
                 return accountDetails.getBody().getValue().getBranchCode();
             }
 

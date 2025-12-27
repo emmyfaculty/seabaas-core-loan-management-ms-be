@@ -381,7 +381,7 @@ public class LoanService {
                         loanRequestModel.setApplyDefaultProductFees(true);
 
                     if (request.getLoan().getAcctNo() != null) {
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().isSuspenseAccount(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
                         log.info("Customer branch code: {}", branchCode);
                         loanRequestModel.setCustomerBranch(branchCode);
                     }
@@ -456,7 +456,6 @@ public class LoanService {
 
                     try {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
-                        setSuspenseAccountDetails(request.getLoan(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
@@ -498,12 +497,6 @@ public class LoanService {
             }
         } catch (Exception exception) {
             throw exception;
-        }
-    }
-
-    private void setSuspenseAccountDetails(LoanDto loanDto, LoanRequestModel loanRequestModel) {
-        if (loanDto.isSuspenseAccount()) {
-            loanRequestModel.setDisburseAcct(loanDto.getSuspenseAccount());
         }
     }
 
