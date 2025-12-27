@@ -428,10 +428,7 @@ public class CorporateLoanService {
 
     private void setSuspenseAccountDetails(LoanDto loanDto, LoanRequestModel loanRequestModel) {
         if (loanDto.isSuspenseAccount()) {
-            loanRequestModel.setSuspenseAccount(true);
             loanRequestModel.setDisburseAcct(loanDto.getSuspenseAccount());
-        } else {
-            loanRequestModel.setSuspenseAccount(false);
         }
     }
 
