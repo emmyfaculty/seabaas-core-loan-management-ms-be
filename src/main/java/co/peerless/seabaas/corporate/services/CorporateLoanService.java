@@ -332,7 +332,7 @@ public class CorporateLoanService {
 
 
                     if (request.getLoan().getAcctNo() != null) {
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().isSuspenseAccount(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
+                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
                         loanRequestModel.setCustomerBranch(branchCode);
                     }
 
@@ -377,9 +377,7 @@ public class CorporateLoanService {
                     }
                     try {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
-                        setSuspenseAccountDetails(request.getLoan(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
-
                         formulateAndPersistTranches(request, loanRequest);
 
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
@@ -426,11 +424,6 @@ public class CorporateLoanService {
         }
     }
 
-    private void setSuspenseAccountDetails(LoanDto loanDto, LoanRequestModel loanRequestModel) {
-        if (loanDto.isSuspenseAccount()) {
-            loanRequestModel.setDisburseAcct(loanDto.getSuspenseAccount());
-        }
-    }
 
     private void setPenaltyOnLoan(ProductResponseDto.ProductDataDto productDataDto, LoanRequestModel loanRequestModel) {
         if (productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
