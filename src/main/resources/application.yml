@@ -32,3 +32,5 @@ server:
     error:
         whitelabel:
             enabled: false
+duplicate-prevention:
+    loan-creation-wait-time-in-minutes: ${LOAN_CREATION_DUPLICATE_WAIT_TIME_MINUTES:5}

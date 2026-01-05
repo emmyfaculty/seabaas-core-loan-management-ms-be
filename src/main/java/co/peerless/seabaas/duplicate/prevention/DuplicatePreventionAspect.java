@@ -8,12 +8,15 @@ import org.apache.commons.lang3.StringUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.UUID;
 
 @Slf4j
@@ -22,53 +25,113 @@ import java.util.UUID;
 public class DuplicatePreventionAspect {
 
     private final CacheManager redisCacheManager;
-
     private final ObjectMapper objectMapper;
-
+    private final RedisTemplate<String, Object> redisTemplate;
     private Cache duplicatePreventionCache;
 
+    @Value("${duplicate-prevention.loan-creation-wait-time-in-minutes:5}")
+    private int defaultWaitTimeInMinutes;
 
-    public DuplicatePreventionAspect(CacheManager lmRedisCacheManager, ObjectMapper objectMapper) {
+    public DuplicatePreventionAspect(CacheManager lmRedisCacheManager, ObjectMapper objectMapper, 
+                                     RedisTemplate<String, Object> redisTemplate) {
         this.redisCacheManager = lmRedisCacheManager;
         this.objectMapper = objectMapper;
+        this.redisTemplate = redisTemplate;
     }
 
     @Around("@annotation(duplicatePrevention)")
     public Object preventDuplicateTransactionApproval(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
 
+        if (duplicatePrevention.useTimeBasedPrevention()) {
+            return preventTimeBasedDuplicate(joinPoint, duplicatePrevention);
+        } else {
+            return preventRequestIdBasedDuplicate(joinPoint, duplicatePrevention);
+        }
+    }
+
+    private Object preventTimeBasedDuplicate(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
+        if (redisTemplate == null) {
+            log.warn("Redis template not available, skipping duplicate prevention");
+            return joinPoint.proceed();
+        }
+
+        try {
+            // Get request body from method arguments
+            Object[] args = joinPoint.getArgs();
+            Object requestObj = null;
+            
+            // Find the first non-primitive, non-String argument (usually the request body)
+            for (Object arg : args) {
+                if (arg != null && !isPrimitiveOrWrapper(arg.getClass()) && !(arg instanceof String)) {
+                    requestObj = arg;
+                    break;
+                }
+            }
+
+            if (requestObj == null) {
+                log.warn("No request object found in method arguments, skipping duplicate prevention");
+                return joinPoint.proceed();
+            }
+
+            // Generate hash from request body
+            String jsonString = objectMapper.writeValueAsString(requestObj);
+            String requestSignature = String.valueOf(jsonString.hashCode());
+            
+            // Determine wait time
+            int waitTimeInMinutes = duplicatePrevention.waitTimeInMinutes() > 0 
+                ? duplicatePrevention.waitTimeInMinutes() 
+                : defaultWaitTimeInMinutes;
+            
+            String cacheKey = "duplicate-prevention:" + joinPoint.getSignature().toShortString() + ":" + requestSignature;
+            
+            // Check if request exists in Redis
+            Boolean exists = redisTemplate.hasKey(cacheKey);
+            
+            if (Boolean.TRUE.equals(exists)) {
+                long remainingSeconds = redisTemplate.getExpire(cacheKey);
+                long remainingMinutes = (remainingSeconds / 60) + 1;
+                throw new DuplicateRequestException(
+                    String.format("Duplicate request detected. Please wait %d minute(s) before resubmitting the same request.", remainingMinutes)
+                );
+            }
+            
+            // Store request signature in Redis with TTL
+            redisTemplate.opsForValue().set(cacheKey, "1", Duration.ofMinutes(waitTimeInMinutes));
+            
+            log.info("Duplicate Prevention Aspect | Stored request signature in Redis with TTL of {} minutes", waitTimeInMinutes);
+            
+        } catch (DuplicateRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Error applying time-based duplicate prevention, proceeding with request", e);
+        }
+        
+        return joinPoint.proceed();
+    }
+
+    private Object preventRequestIdBasedDuplicate(ProceedingJoinPoint joinPoint, DuplicatePrevention duplicatePrevention) throws Throwable {
         if (redisCacheManager != null) {
-
-            Object obj = null;
             UUID requestId = null;
-
             Integer hashCode = null;
 
             try {
-
                 if (duplicatePreventionCache == null) {
-
                     duplicatePreventionCache = redisCacheManager.getCache(StringUtils.join(new String[]{Constants.MODULE_NAME, Constants.LM_DUPLICATE_PREVENTION_CACHE_NAME}, "-"));
                 }
 
                 //Get the class for the first argument from the join point usually the request object
                 Object requestObj = joinPoint.getArgs()[0];
-
                 Class<?> clazz = requestObj.getClass();
-
                 Field requestIdField = null;
-
                 String jsonString = null;
 
                 requestIdField = clazz.getDeclaredField(duplicatePrevention.cacheKey());
-
                 // Make the field accessible (if it's private)
                 requestIdField.setAccessible(true);
-
                 // Get the value of the field from the object
                 requestId = (UUID) requestIdField.get(requestObj);
 
                 jsonString = objectMapper.writeValueAsString(requestObj);
-
                 hashCode = jsonString.hashCode();
 
                 log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | checking for request hash uniqueness on request id: {}", requestId);
@@ -80,35 +143,35 @@ public class DuplicatePreventionAspect {
                     throw new DuplicateRequestException("Duplicate request detected, kindly confirm status of previous request or wait 5 minutes to resubmit: " + requestId);
                 }
             } catch(DataAccessResourceFailureException e) {
-
                 log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
-
             } catch (DuplicateRequestException e) {
                 log.warn("Error validating request hash uniqueness: {}", duplicatePrevention.cacheKey(), e);
-
                 throw new RuntimeException(e);
-
             } catch (Exception e) {
                 log.warn("Error applying duplicate prevention cache:", e);
-
             }
 
             if (requestId != null) {
                 log.info("Duplicate Prevention Aspect | preventDuplicateTransactionApproval | storing request hash in cache: {} for request Id", requestId);
-
                 try {
                     duplicatePreventionCache.putIfAbsent(requestId, hashCode);
-
-
                 } catch(Exception e) {
-
                     log.warn("Unable to access redis cache: {}", duplicatePrevention.cacheKey(), e);
-
                 }
             }
         }
         return joinPoint.proceed();
+    }
 
-
+    private boolean isPrimitiveOrWrapper(Class<?> clazz) {
+        return clazz.isPrimitive() || 
+               clazz == Boolean.class || 
+               clazz == Byte.class || 
+               clazz == Character.class || 
+               clazz == Short.class || 
+               clazz == Integer.class || 
+               clazz == Long.class || 
+               clazz == Float.class || 
+               clazz == Double.class;
     }
 }
