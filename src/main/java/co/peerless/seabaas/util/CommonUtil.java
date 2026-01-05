@@ -1171,7 +1171,7 @@ public class CommonUtil {
                         accountNo);
                 log.error(msg);
                 throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
-            }
+             }
             String accountCustomerIdStr = accountDetails.getBody().getValue().getCustomerId();
             if (accountCustomerIdStr == null) {
                 throw new BadRequestException("Account customer ID is null for account: " + accountNo);

@@ -115,6 +115,13 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(new ErrorResponse(status,exception.getMessage()),status);
     }
 
+    @ExceptionHandler(value = DuplicateRequestException.class)
+    public ResponseEntity<Object> handleDuplicateRequestException(DuplicateRequestException exception) {
+        log.warn("Duplicate request detected -- {}", exception.getMessage());
+        HttpStatus status = HttpStatus.CONFLICT; // 400
+        return new ResponseEntity<>(new ErrorResponse(status, exception.getMessage()), status);
+    }
+
     @ExceptionHandler(value = InvalidTokenException.class)
     public ResponseEntity<Object> exception(InvalidTokenException exception) {
         HttpStatus status = HttpStatus.NOT_FOUND; // 404
