@@ -1,0 +1,62 @@
+-- Add last repayment date to loan table
+ALTER TABLE lm_loan
+ADD COLUMN lm_last_repayment_date TIMESTAMP DEFAULT NULL;
+
+ALTER TABLE lm_loan
+ADD COLUMN lm_last_repayment_amount NUMERIC(19,4) DEFAULT NULL;
+
+
+SELECT
+    l.lm_id,
+    l.lm_last_repayment_amount AS old_amount,
+    lp.total_amount            AS new_amount,
+    l.lm_last_repayment_date   AS old_date,
+    lp.last_posted_date        AS new_date
+FROM public.lm_loan l
+JOIN (
+    SELECT DISTINCT ON (lm_loan_id)
+           lm_loan_id,
+           total_amount,
+           last_posted_date
+    FROM (
+        SELECT
+            lm_loan_id,
+            lm_schedule_id,
+            SUM(lm_debit_amount) AS total_amount,
+            MAX(lm_posted_date)  AS last_posted_date
+        FROM public.lm_journal_repayment_post
+        WHERE lm_web_hook_status = 'SUCCESS'
+        GROUP BY lm_loan_id, lm_schedule_id
+    ) t
+    ORDER BY lm_loan_id, last_posted_date DESC
+) lp
+ON l.lm_id = lp.lm_loan_id;
+
+
+
+
+WITH schedule_totals AS (
+    SELECT
+        lm_loan_id,
+        lm_schedule_id,
+        SUM(lm_debit_amount) AS total_amount,
+        MAX(lm_posted_date)  AS last_posted_date
+    FROM public.lm_journal_repayment_post
+    WHERE lm_web_hook_status = 'SUCCESS'
+    GROUP BY lm_loan_id, lm_schedule_id
+),
+latest_per_loan AS (
+    SELECT DISTINCT ON (lm_loan_id)
+           lm_loan_id,
+           total_amount,
+           last_posted_date
+    FROM schedule_totals
+    ORDER BY lm_loan_id, last_posted_date DESC
+)
+UPDATE public.lm_loan l
+SET
+    lm_last_repayment_amount = lp.total_amount,
+    lm_last_repayment_date   = lp.last_posted_date
+FROM latest_per_loan lp
+WHERE l.lm_id = lp.lm_loan_id;
+
