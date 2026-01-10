@@ -30,7 +30,9 @@ import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
+import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.LoanUploadStatus;
+import co.peerless.seabaas.enums.LoanUploadType;
 import co.peerless.seabaas.enums.PostItem;
 import co.peerless.seabaas.enums.PostProcess;
 import co.peerless.seabaas.enums.RequestStatusEnum;
@@ -50,6 +52,7 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoanUploadUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
@@ -78,7 +81,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -89,6 +91,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -179,7 +182,7 @@ public class LoanUploadService {
 
     public List<LoanUploadModel> processFileAsync(MultipartFile file) {
         validateRequest(file);
-        File tempFile = createTempFile(file);
+        File tempFile = FileUtil.createTempFile(file, "loan_upload_");
         List<LoanUploadModel> loanRequests = parseExcel(tempFile);
         log.info("Loan upload requests: {}", loanRequests);
 
@@ -942,19 +945,6 @@ public class LoanUploadService {
     }
 
 
-    private File createTempFile(MultipartFile file) {
-        try {
-            String TEMP_PATH = "loan_upload_";
-            File tempFile = Files.createTempFile(TEMP_PATH, ".xlsx").toFile();
-            file.transferTo(tempFile);
-            log.info("LoanUploadService | createTempFile | Temporary file created: {}", tempFile.getAbsolutePath());
-            return tempFile;
-        } catch (IOException e) {
-            log.error("LoanUploadService | createTempFile | Error creating temporary file: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to create temporary file", e);
-        }
-
-    }
 
     private List<LoanUploadModel> parseExcel(File tempFile) {
         List<LoanUploadModel> loanRequests = new ArrayList<>();
@@ -969,21 +959,11 @@ public class LoanUploadService {
         } catch (IOException e) {
             log.error("Error processing Excel file: {}", e.getMessage(), e);
         } finally {
-            deleteTempFile(tempFile);
+            FileUtil.deleteTempFile(tempFile);
         }
         return loanRequests;
     }
 
-    private void deleteTempFile(File tempFile) {
-        if (tempFile != null && tempFile.exists()) {
-            try {
-                Files.deleteIfExists(tempFile.toPath());
-                log.info("Temporary file deleted: {}", tempFile.getAbsolutePath());
-            } catch (IOException e) {
-                log.error("Failed to delete temporary file: {}", tempFile.getAbsolutePath(), e);
-            }
-        }
-    }
 
 
     private void validateRequest(MultipartFile file) {
@@ -1047,6 +1027,8 @@ public class LoanUploadService {
         loanUploadMapper.setRepaymentDetails(loan, row, headerMap);
         loanUploadMapper.setProductDetails(loan, row, headerMap);
         loanUploadMapper.setDateDetails(loan, row, headerMap);
+        // Default to LOAN_UPLOAD, can be overridden if needed
+        loan.setLoanUploadType(LoanUploadType.LOAN_UPLOAD.name());
         return loan;
     }
 

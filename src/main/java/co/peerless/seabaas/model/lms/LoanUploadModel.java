@@ -140,6 +140,9 @@ public class LoanUploadModel {
     @Column(name = "lm_initial_interest_rate_duration")
     private Integer initialInterestRateDuration;
 
+    @Column(name = "lm_loan_upload_type")
+    private String loanUploadType;
+
 //    @Column(name = "lm_loan_account")
 //    private String loanAccount;
 
