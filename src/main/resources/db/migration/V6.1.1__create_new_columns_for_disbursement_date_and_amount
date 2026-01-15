@@ -60,3 +60,143 @@ SET
 FROM latest_per_loan lp
 WHERE l.lm_id = lp.lm_loan_id;
 
+
+
+update public.lm_loan_repayment_schedule set lm_principal_paid = lm_principal
+where lm_payment_status = 'PAID'
+
+
+
+
+ALTER TABLE lm_loan
+ADD COLUMN lm_outstanding_principal NUMERIC(19,4) DEFAULT NULL;
+
+
+
+-- select query to verify data
+-- qeury below shows the previw before update is done on loan
+
+SELECT
+    l.lm_id AS loan_id,
+
+    -- 1️⃣ Total principal scheduled
+    COALESCE(
+        SUM(COALESCE(r.lm_principal, 0)),
+        0
+    ) AS total_principal,
+
+    -- 2️⃣ Total principal paid
+    COALESCE(
+        SUM(COALESCE(r.lm_principal_paid, 0)),
+        0
+    ) AS total_principal_paid,
+
+    -- 3️⃣ Remaining / outstanding principal
+    COALESCE(
+        SUM(
+            COALESCE(r.lm_principal, 0)
+          - COALESCE(r.lm_principal_paid, 0)
+        ),
+        0
+    ) AS outstanding_principal
+
+FROM lm_loan l
+LEFT JOIN lm_loan_repayment_schedule r
+    ON r.lm_loan_id = l.lm_id
+   AND r.lm_is_deleted = false
+
+GROUP BY l.lm_id;
+
+
+
+
+
+
+
+
+-- script to populate  lm_outstanding_principal
+
+
+UPDATE lm_loan l
+SET lm_outstanding_principal = sub.outstanding_principal
+FROM (
+    SELECT
+        l.lm_id AS loan_id,
+        COALESCE(
+            SUM(
+                COALESCE(r.lm_principal, 0)
+              - COALESCE(r.lm_principal_paid, 0)
+            ),
+            0
+        ) AS outstanding_principal
+    FROM lm_loan l
+    LEFT JOIN lm_loan_repayment_schedule r
+        ON r.lm_loan_id = l.lm_id
+       AND r.lm_is_deleted = false
+    GROUP BY l.lm_id
+) sub
+WHERE sub.loan_id = l.lm_id;
+
+
+
+
+-- query for perfomance classification
+-- qeury below shows the previw before update is done on loan
+
+SELECT lm_status, "lm_performance_category_name", lm_application_stage, lm_performance_category_group, * FROM public.lm_loan
+where lm_status = 'CLOSED_PAID_OFF'
+ORDER BY lm_id ASC LIMIT 100
+
+
+
+
+
+
+
+-- query to update  l.lm_last_repayment_date, l.lm_last_repayment_amount
+-- qeury below shows the previw before update is done on loan
+
+
+SELECT
+    l.lm_id AS loan_id,
+    -- current values in lm_loan
+    l.lm_last_repayment_date   AS current_last_repayment_date,
+    l.lm_last_repayment_amount AS current_last_repayment_amount,
+    -- values that will be written
+    sub.lm_due_date            AS new_last_repayment_date,
+    sub.lm_principal           AS new_last_repayment_amount
+
+FROM lm_loan l
+LEFT JOIN (
+    SELECT DISTINCT ON (r.lm_loan_id)
+        r.lm_loan_id,
+        r.lm_due_date,
+        r.lm_principal
+    FROM lm_loan_repayment_schedule r
+    WHERE r.lm_is_deleted = false
+    ORDER BY r.lm_loan_id, r.lm_due_date DESC
+) sub
+ON sub.lm_loan_id = l.lm_id
+
+WHERE l.lm_status = 'CLOSED_PAID_OFF';
+
+
+
+UPDATE lm_loan l
+SET
+    lm_last_repayment_date   = sub.lm_due_date,
+    lm_last_repayment_amount = sub.lm_principal
+FROM (
+    SELECT DISTINCT ON (r.lm_loan_id)
+        r.lm_loan_id,
+        r.lm_due_date,
+        r.lm_principal
+    FROM lm_loan_repayment_schedule r
+    WHERE r.lm_is_deleted = false
+    ORDER BY r.lm_loan_id, r.lm_due_date DESC
+) sub
+WHERE sub.lm_loan_id = l.lm_id
+  AND l.lm_status = 'CLOSED_PAID_OFF';
+
+CREATE INDEX idx_journal_loan_webhook ON lm_journal_repayment_post (lm_loan_id, lm_web_hook_status) INCLUDE (lm_debit_amount, lm_posted_date)
+

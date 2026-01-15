@@ -48,9 +48,19 @@ public class SystemUserAuthenticationService {
         TokenValidatorRequest tokenRequest = new TokenValidatorRequest();
         tokenRequest.setToken(systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT));
         // Refresh token if we don't have one cached or the existing one is invalid/expired
-        if (systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT) == null
-                || isTokenInvalid(authTokenValidatorClient.validateAuthToken(tokenRequest, Constants.MODULE_NAME))) {
-            ResponseEntity<UserAuthResponseDto> response;
+        boolean shouldRefreshToken = systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT) == null;
+        
+        if (!shouldRefreshToken) {
+            try {
+                ResponseEntity<TokenValidatorResponse> validationResponse = authTokenValidatorClient.validateAuthToken(tokenRequest, Constants.MODULE_NAME);
+                shouldRefreshToken = isTokenInvalid(validationResponse);
+            } catch (Exception e) {
+                log.warn("SystemUserAuthenticationService | getSystemUserToken | Exception occurred while validating token: {}", e.getMessage());
+                shouldRefreshToken = true; // Treat exception as invalid token, refresh it
+            }
+        }
+        
+        if (shouldRefreshToken) {
             try {
                 UserLoginDto userLoginDto = UserLoginDto.builder()
                         .email(system_account_username)
