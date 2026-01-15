@@ -214,6 +214,10 @@ spring:
             hibernate:
                 dialect: org.hibernate.dialect.PostgreSQLDialect
                 globally_quoted_identifiers: true
+                jdbc:
+                    batch_size: 100
+                order_inserts: true
+                order_updates: true
     mvc:
         pathmatch:
             matching-strategy: ANT_PATH_MATCHER

@@ -1,12 +1,17 @@
 package co.peerless.seabaas.services;
 
+import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.LoanUploadType;
+import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
+import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
 import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoanUploadUtil;
@@ -35,21 +40,38 @@ public class BulkLoanUploadService {
     private LoggerUtil log;
 
     private final LoanUploadRepository repository;
+    private final BulkUploadProperties bulkUploadProperties;
 
-    public BulkLoanUploadService(LoanUploadRepository repository) {
+    public BulkLoanUploadService(LoanUploadRepository repository,
+                                 BulkUploadProperties bulkUploadProperties) {
         this.repository = repository;
+        this.bulkUploadProperties = bulkUploadProperties;
     }
 
     public List<LoanUploadModel> processBulkUploadFile(MultipartFile file, LoanTypesEnum loanType) {
         validateRequest(file);
         File tempFile = FileUtil.createTempFile(file, "bulk_loan_upload_", ".csv");
         List<LoanUploadModel> loanRequests = parseBulkUploadCsv(tempFile, loanType);
-        log.info("Bulk loan upload requests: {}", loanRequests);
+        log.info("Bulk loan upload requests count: {}", loanRequests.size());
         if (loanRequests.isEmpty()) {
             log.info("No valid loan upload requests found to save.");
             throw new BadRequestException("No valid loan upload requests found to process.");
         }
-        return repository.saveAll(loanRequests);
+        return batchSave(loanRequests);
+    }
+
+    private List<LoanUploadModel> batchSave(List<LoanUploadModel> loanRequests) {
+        int batchSize = bulkUploadProperties.getBatchSize();
+        List<LoanUploadModel> savedLoans = new ArrayList<>();
+        for (int i = 0; i < loanRequests.size(); i += batchSize) {
+            int endIndex = Math.min(i + batchSize, loanRequests.size());
+            List<LoanUploadModel> batch = loanRequests.subList(i, endIndex);
+            List<LoanUploadModel> savedBatch = repository.saveAll(batch);
+            savedLoans.addAll(savedBatch);
+            log.debug("Saved batch {} of {}", (i / batchSize) + 1, (loanRequests.size() + batchSize - 1) / batchSize);
+        }
+        log.info("Successfully saved {} loan upload records", savedLoans.size());
+        return savedLoans;
     }
 
     private void validateRequest(MultipartFile file) {
@@ -165,7 +187,9 @@ public class BulkLoanUploadService {
         Map<String, Integer> headerMap = new HashMap<>();
         for (int i = 0; i < headers.length; i++) {
             if (headers[i] != null && !headers[i].trim().isEmpty()) {
-                headerMap.put(headers[i].trim().toLowerCase(), i);
+                // Normalize header: trim, lowercase, and collapse multiple spaces to single space
+                String normalizedHeader = headers[i].trim().toLowerCase().replaceAll("\\s+", " ");
+                headerMap.put(normalizedHeader, i);
             }
         }
         return headerMap;
@@ -174,7 +198,7 @@ public class BulkLoanUploadService {
     private void validateBulkUploadHeaders(Map<String, Integer> headerMap, String[] providedHeaders) {
         // Exact headers as expected (case-insensitive matching)
         String[] requiredHeaders = {
-            "Account number", "Customer id", "Loan product", "Loan purpose", "Principal amount",
+            "Account number", "Customer id", "Loan product id", "Loan purpose", "Principal amount",
             "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
             "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
         };
@@ -198,7 +222,7 @@ public class BulkLoanUploadService {
             String providedHeadersStr = String.join(", ", providedHeadersList);
 
             throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders) +
-                ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
+                ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product id, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
         }
 
         // Validate expected number of columns
@@ -343,19 +367,21 @@ public class BulkLoanUploadService {
         String relationshipOfficerName = getValueByHeader(values, headerMap, "Relationship officer name");
         loan.setRelationshipOfficerName(relationshipOfficerName);
 
-        // Relationship officer email -> relationship_officer_email
+        // Relationship officer email -> relationship_officer_email (must be valid email)
         String relationshipOfficerEmail = getValueByHeader(values, headerMap, "Relationship officer email");
-        loan.setRelationshipOfficerEmail(relationshipOfficerEmail);
+        if (relationshipOfficerEmail != null && !relationshipOfficerEmail.trim().isEmpty() && isValidEmail(relationshipOfficerEmail.trim())) {
+            loan.setRelationshipOfficerEmail(relationshipOfficerEmail.trim());
+        }
 
         // Set default values for bulk upload
-        loan.setDisburseMethod("DIRECT_CREDIT");
-        loan.setDisbursementAccountSource("CUSTOMER_ACCOUNT");
-        loan.setRepaymentSource("CUSTOMER_ACCOUNT");
+        loan.setDisburseMethod(DisbursementMethodEnum.ON_APPROVAL.name());
+        loan.setDisbursementAccountSource(DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT.name());
+        loan.setRepaymentSource(RepaymentAccountSourceEnum.CUSTOMER_PRIMARY_ACCOUNT.name());
         loan.setIsDisburseNotReq(false);
         loan.setIsMoratoriumReq(false);
         loan.setEquityContribution(0);
-        loan.setInterestAccrualOption("DAILY");
-        loan.setBulletType("NONE");
+        loan.setInterestAccrualOption(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL.name());
+        loan.setBulletType("");
         loan.setLoanUploadType(LoanUploadType.LOAN_UPLOAD.name());
 
         // Set created date
@@ -466,10 +492,18 @@ public class BulkLoanUploadService {
             errors.add("Relationship officer name is required");
         }
         if (loan.getRelationshipOfficerEmail() == null || loan.getRelationshipOfficerEmail().trim().isEmpty()) {
-            errors.add("Relationship officer email is required");
+            errors.add("Relationship officer email is required and must be a valid email");
         }
 
         return String.join("; ", errors);
+    }
+
+    private boolean isValidEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        String emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+        return email.trim().matches(emailRegex);
     }
 }
 
