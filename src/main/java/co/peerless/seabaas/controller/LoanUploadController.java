@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 
 
@@ -41,17 +42,20 @@ public class LoanUploadController {
     @PostMapping("/upload")
     public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
-            List<LoanUploadModel>  loanRequests =  service.processFileAsync(file);
+            List<LoanUploadModel> loanRequests = service.processFileAsync(file);
             service.processLoanRequests(loanRequests);
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
-                    .count(loanRequests.size())
+                    .totalCount(loanRequests.size())
+                    .successCount(loanRequests.size())
+                    .failedCount(0)
                     .message("processing " + loanRequests.size() + " loan upload requests")
+                    .failedRecords(new ArrayList<>())
                     .build()));
         } catch (BadRequestException e) {
             // Let BadRequestException propagate to return 400 status
             throw e;
         } catch (Exception e) {
-           throw new ExcelProcessingException("Error processing Excel file: " + e.getMessage());
+            throw new ExcelProcessingException("Error processing Excel file: " + e.getMessage());
         }
     }
 
@@ -62,9 +66,36 @@ public class LoanUploadController {
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
         try {
             List<LoanUploadModel> loanRequests = bulkLoanUploadService.processBulkUploadFile(file, loanType);
+
+            List<LoanUploadModel> successfulRecords = new ArrayList<>();
+            List<LoanUploadModel> failedRecords = new ArrayList<>();
+
+            for (LoanUploadModel loan : loanRequests) {
+                if ("FAILED".equals(loan.getValidationStatus())) {
+                    failedRecords.add(loan);
+                } else {
+                    successfulRecords.add(loan);
+                }
+            }
+
+            List<LoanUploadResponse.FailedLoanUpload> failedLoanUploads = new ArrayList<>();
+            for (LoanUploadModel failed : failedRecords) {
+                failedLoanUploads.add(LoanUploadResponse.FailedLoanUpload.builder()
+                        .accountNumber(failed.getAcctNo())
+                        .customerId(failed.getCustomerId() != null ? failed.getCustomerId().toString() : null)
+                        .failureReason(failed.getFailureReason())
+                        .build());
+            }
+
+            String message = String.format("Processed %d loan upload requests: %d successful, %d failed",
+                    loanRequests.size(), successfulRecords.size(), failedRecords.size());
+
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
-                    .count(loanRequests.size())
-                    .message("processing " + loanRequests.size() + " loan upload requests")
+                    .totalCount(loanRequests.size())
+                    .successCount(successfulRecords.size())
+                    .failedCount(failedRecords.size())
+                    .message(message)
+                    .failedRecords(failedLoanUploads)
                     .build()));
         } catch (BadRequestException e) {
             // Let BadRequestException propagate to return 400 status

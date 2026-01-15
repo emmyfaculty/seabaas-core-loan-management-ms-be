@@ -1,5 +1,8 @@
 package co.peerless.seabaas.services;
 
+import co.peerless.seabaas.enums.LoanRepaymentFrequency;
+import co.peerless.seabaas.enums.LoanRepaymentPattern;
+import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.LoanUploadType;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -23,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class BulkLoanUploadService {
@@ -93,12 +97,18 @@ public class BulkLoanUploadService {
                     }
                     
                     LoanUploadModel loan = parseBulkUploadRow(values, headerMap, loanType);
-                    if (isValidBulkUploadLoan(loan)) {
+                    String validationErrors = validateBulkUploadLoan(loan);
+                    if (validationErrors.isEmpty()) {
+                        loan.setValidationStatus("PENDING");
                         loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
                         loanRequests.add(loan);
                         log.debug("Added bulk loan request for row {}: acctNo={}", rowIndex + 1, loan.getAcctNo());
                     } else {
-                        log.warn("Skipping invalid loan request at row {}: missing required fields", rowIndex + 1);
+                        loan.setValidationStatus("FAILED");
+                        loan.setFailureReason(validationErrors);
+                        loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
+                        loanRequests.add(loan);
+                        log.warn("Added failed loan request at row {}: {}", rowIndex + 1, validationErrors);
                     }
                 }
                 rowIndex++;
@@ -164,11 +174,11 @@ public class BulkLoanUploadService {
     private void validateBulkUploadHeaders(Map<String, Integer> headerMap, String[] providedHeaders) {
         // Exact headers as expected (case-insensitive matching)
         String[] requiredHeaders = {
-            "Account number", "Loan product", "Loan Purpose", "Principal amount ",
-            "Interest rate ", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
-            "Disbursement account", "Repayment account"
+            "Account number", "Customer id", "Loan product", "Loan purpose", "Principal amount",
+            "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
+            "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
         };
-        
+
         List<String> missingHeaders = new ArrayList<>();
         for (String header : requiredHeaders) {
             String normalizedHeader = header.trim().toLowerCase();
@@ -176,7 +186,7 @@ public class BulkLoanUploadService {
                 missingHeaders.add(header.trim());
             }
         }
-        
+
         if (!missingHeaders.isEmpty()) {
             // Get the provided headers as a list for the error message
             List<String> providedHeadersList = new ArrayList<>();
@@ -186,11 +196,11 @@ public class BulkLoanUploadService {
                 }
             }
             String providedHeadersStr = String.join(", ", providedHeadersList);
-            
-            throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders) + 
-                ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Loan product, Loan Purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account");
+
+            throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders) +
+                ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
         }
-        
+
         // Validate expected number of columns
         int expectedColumnCount = requiredHeaders.length;
         if (headerMap.size() != expectedColumnCount) {
@@ -202,36 +212,48 @@ public class BulkLoanUploadService {
                 }
             }
             String providedHeadersStr = String.join(", ", providedHeadersList);
-            
+
             throw new BadRequestException(String.format(
-                "Invalid number of columns. Expected %d columns but found %d. Provided headers: [%s]. Please ensure the CSV has exactly these headers: Account number, Loan product, Loan Purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account",
+                "Invalid number of columns. Expected %d columns but found %d. Provided headers: [%s]. Please ensure the CSV has exactly these headers: Account number, Customer id, Loan product, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email",
                 expectedColumnCount, headerMap.size(), providedHeadersStr));
         }
     }
 
     private LoanUploadModel parseBulkUploadRow(String[] values, Map<String, Integer> headerMap, LoanTypesEnum loanType) {
         LoanUploadModel loan = new LoanUploadModel();
-        
-        // Account number -> acct_no (matches "Account number")
+
+        // Account number -> acct_no (must be numeric)
         String acctNo = getValueByHeader(values, headerMap, "Account number");
-        loan.setAcctNo(acctNo);
-        
+        if (acctNo != null && !acctNo.trim().isEmpty() && acctNo.trim().matches("\\d+")) {
+            loan.setAcctNo(acctNo.trim());
+        }
+
+        // Customer id -> customer_id
+        String customerIdStr = getValueByHeader(values, headerMap, "Customer id");
+        loan.setCustomerId(LoanUploadUtil.parseUUID(customerIdStr));
+
         // Loan product -> product_id (will need to be resolved later, for now set as null)
-        String loanProduct = getValueByHeader(values, headerMap, "Loan product");
+        String loanProduct = getValueByHeader(values, headerMap, "Loan product id");
+        assert loanProduct != null;
+        loan.setProductId(UUID.fromString(loanProduct));
         // Product ID lookup would be done later in processing
-        
-        // Loan Purpose -> product_purpose (matches "Loan Purpose")
-        String loanPurpose = getValueByHeader(values, headerMap, "Loan Purpose");
+
+        // Loan purpose -> product_purpose
+        String loanPurpose = getValueByHeader(values, headerMap, "Loan purpose");
         loan.setProductPurpose(loanPurpose);
-        
-        // Principal amount -> principal (matches "Principal amount " with trailing space)
-        String principalStr = getValueByHeader(values, headerMap, "Principal amount ");
-        loan.setPrincipal(LoanUploadUtil.parseDouble(principalStr));
-        
-        // Interest rate -> interest_rate (matches "Interest rate " with trailing space)
-        String interestRateStr = getValueByHeader(values, headerMap, "Interest rate ");
-        loan.setInterestRate(LoanUploadUtil.parseDouble(interestRateStr));
-        
+
+        // Principal amount -> principal (must be numeric)
+        String principalStr = getValueByHeader(values, headerMap, "Principal amount");
+        if (principalStr != null && !principalStr.trim().isEmpty() && principalStr.trim().matches("\\d+(\\.\\d+)?")) {
+            loan.setPrincipal(LoanUploadUtil.parseDouble(principalStr));
+        }
+
+        // Interest rate -> interest_rate (must be numeric)
+        String interestRateStr = getValueByHeader(values, headerMap, "Interest rate");
+        if (interestRateStr != null && !interestRateStr.trim().isEmpty() && interestRateStr.trim().matches("\\d+(\\.\\d+)?")) {
+            loan.setInterestRate(LoanUploadUtil.parseDouble(interestRateStr));
+        }
+
         // Loan tenor value -> tenor_value
         String loanTenorValue = getValueByHeader(values, headerMap, "Loan tenor value");
         if (loanTenorValue != null && !loanTenorValue.trim().isEmpty()) {
@@ -241,42 +263,90 @@ public class BulkLoanUploadService {
                 log.warn("Unable to parse tenor value from: {}", loanTenorValue);
             }
         }
-        
+
         // Loan tenor period -> tenor_period
         String loanTenorPeriod = getValueByHeader(values, headerMap, "Loan tenor period");
         if (loanTenorPeriod != null && !loanTenorPeriod.trim().isEmpty()) {
-            // Normalize the period value (e.g., "Months" -> "MONTHS")
             String normalizedPeriod = loanTenorPeriod.trim().toUpperCase();
-            // Handle common variations
             if (normalizedPeriod.contains("MONTH")) {
-                loan.setTenorPeriod("MONTHS");
+                loan.setTenorPeriod(LoanTenorPeriod.MONTHS.name());
             } else if (normalizedPeriod.contains("YEAR")) {
-                loan.setTenorPeriod("YEARS");
+                loan.setTenorPeriod(LoanTenorPeriod.YEARS.name());
             } else if (normalizedPeriod.contains("WEEK")) {
-                loan.setTenorPeriod("WEEKS");
+                loan.setTenorPeriod(LoanTenorPeriod.WEEKS.name());
             } else if (normalizedPeriod.contains("DAY")) {
-                loan.setTenorPeriod("DAYS");
+                loan.setTenorPeriod(LoanTenorPeriod.DAYS.name());
+            } else if (normalizedPeriod.contains("HOUR")) {
+                loan.setTenorPeriod(LoanTenorPeriod.HOURS.name());
             } else {
                 loan.setTenorPeriod(normalizedPeriod);
             }
         }
-        
+
         // Repayment pattern -> repayment_pattern
         String repaymentPattern = getValueByHeader(values, headerMap, "Repayment pattern");
-        loan.setRepaymentPattern(repaymentPattern);
-        
+        if (repaymentPattern != null && !repaymentPattern.trim().isEmpty()) {
+            String normalizedPattern = repaymentPattern.trim().toUpperCase().replace(" ", "_").replace("-", "_");
+            if (normalizedPattern.contains("REDUCING") || normalizedPattern.contains("BALANCE")) {
+                loan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE.name());
+            } else if (normalizedPattern.contains("FIXED")) {
+                loan.setRepaymentPattern(LoanRepaymentPattern.FIXED.name());
+            } else if (normalizedPattern.contains("BULLET")) {
+                loan.setRepaymentPattern(LoanRepaymentPattern.BULLET.name());
+            } else if (normalizedPattern.contains("EQUAL") || normalizedPattern.contains("PRINCIPAL")) {
+                loan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL.name());
+            } else {
+                loan.setRepaymentPattern(normalizedPattern);
+            }
+        }
+
         // Repayment frequency -> repayment_frequency
         String repaymentFrequency = getValueByHeader(values, headerMap, "Repayment frequency");
-        loan.setRepaymentFrequency(repaymentFrequency);
-        
-        // Disbursement account -> disburse_acct
+        if (repaymentFrequency != null && !repaymentFrequency.trim().isEmpty()) {
+            String normalizedFrequency = repaymentFrequency.trim().toUpperCase().replace(" ", "_").replace("-", "_");
+            if (normalizedFrequency.contains("DAILY") || normalizedFrequency.contains("DAY")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.DAILY.name());
+            } else if (normalizedFrequency.contains("WEEKLY") || normalizedFrequency.contains("WEEK")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.WEEKLY.name());
+            } else if (normalizedFrequency.contains("MONTHLY") || normalizedFrequency.contains("MONTH")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY.name());
+            } else if (normalizedFrequency.contains("QUARTERLY") || normalizedFrequency.contains("QUARTER")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.QUARTERLY.name());
+            } else if (normalizedFrequency.contains("BI_ANNUAL") || normalizedFrequency.contains("BIANNUAL") || normalizedFrequency.contains("SEMI_ANNUAL")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.BI_ANNUALLY.name());
+            } else if (normalizedFrequency.contains("ANNUAL") || normalizedFrequency.contains("YEAR")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.ANNUALLY.name());
+            } else if (normalizedFrequency.contains("CUSTOM")) {
+                loan.setRepaymentFrequency(LoanRepaymentFrequency.CUSTOM.name());
+            } else {
+                loan.setRepaymentFrequency(normalizedFrequency);
+            }
+        }
+
+        // Disbursement account -> disburse_acct (must be numeric)
         String disburseAcct = getValueByHeader(values, headerMap, "Disbursement account");
-        loan.setDisburseAcct(disburseAcct);
-        
-        // Repayment account -> repayment_acct
+        if (disburseAcct != null && !disburseAcct.trim().isEmpty() && disburseAcct.trim().matches("\\d+")) {
+            loan.setDisburseAcct(disburseAcct.trim());
+        }
+
+        // Repayment account -> repayment_acct (must be numeric)
         String repaymentAcct = getValueByHeader(values, headerMap, "Repayment account");
-        loan.setRepaymentAcct(repaymentAcct);
-        
+        if (repaymentAcct != null && !repaymentAcct.trim().isEmpty() && repaymentAcct.trim().matches("\\d+")) {
+            loan.setRepaymentAcct(repaymentAcct.trim());
+        }
+
+        // Relationship officer id -> relationship_officer
+        String relationshipOfficerIdStr = getValueByHeader(values, headerMap, "Relationship officer id");
+        loan.setRelationshipOfficer(LoanUploadUtil.parseUUID(relationshipOfficerIdStr));
+
+        // Relationship officer name -> relationship_officer_name
+        String relationshipOfficerName = getValueByHeader(values, headerMap, "Relationship officer name");
+        loan.setRelationshipOfficerName(relationshipOfficerName);
+
+        // Relationship officer email -> relationship_officer_email
+        String relationshipOfficerEmail = getValueByHeader(values, headerMap, "Relationship officer email");
+        loan.setRelationshipOfficerEmail(relationshipOfficerEmail);
+
         // Set default values for bulk upload
         loan.setDisburseMethod("DIRECT_CREDIT");
         loan.setDisbursementAccountSource("CUSTOMER_ACCOUNT");
@@ -287,10 +357,10 @@ public class BulkLoanUploadService {
         loan.setInterestAccrualOption("DAILY");
         loan.setBulletType("NONE");
         loan.setLoanUploadType(LoanUploadType.LOAN_UPLOAD.name());
-        
+
         // Set created date
         loan.setCreatedDate(Timestamp.valueOf(LocalDateTime.now()));
-        
+
         return loan;
     }
 
@@ -353,11 +423,53 @@ public class BulkLoanUploadService {
         return acctNo == null || acctNo.trim().isEmpty();
     }
 
-    private boolean isValidBulkUploadLoan(LoanUploadModel loan) {
-        return loan.getAcctNo() != null && !loan.getAcctNo().trim().isEmpty() &&
-               loan.getPrincipal() != null && loan.getPrincipal() > 0 &&
-               loan.getInterestRate() != null && loan.getInterestRate() > 0 &&
-               loan.getTenorValue() != null && loan.getTenorValue() > 0;
+    private String validateBulkUploadLoan(LoanUploadModel loan) {
+        List<String> errors = new ArrayList<>();
+
+        if (loan.getAcctNo() == null || loan.getAcctNo().trim().isEmpty()) {
+            errors.add("Account number is required and must be numeric");
+        }
+        if (loan.getCustomerId() == null) {
+            errors.add("Customer id is required and must be a valid UUID");
+        }
+        if (loan.getProductId() == null) {
+            errors.add("Loan product id is required and must be a valid UUID");
+        }
+        if (loan.getPrincipal() == null || loan.getPrincipal() <= 0) {
+            errors.add("Principal amount is required and must be a positive number");
+        }
+        if (loan.getInterestRate() == null || loan.getInterestRate() <= 0) {
+            errors.add("Interest rate is required and must be a positive number");
+        }
+        if (loan.getTenorValue() == null || loan.getTenorValue() <= 0) {
+            errors.add("Loan tenor value is required and must be a positive integer");
+        }
+        if (loan.getTenorPeriod() == null || loan.getTenorPeriod().trim().isEmpty()) {
+            errors.add("Loan tenor period is required");
+        }
+        if (loan.getRepaymentPattern() == null || loan.getRepaymentPattern().trim().isEmpty()) {
+            errors.add("Repayment pattern is required");
+        }
+        if (loan.getRepaymentFrequency() == null || loan.getRepaymentFrequency().trim().isEmpty()) {
+            errors.add("Repayment frequency is required");
+        }
+        if (loan.getDisburseAcct() == null || loan.getDisburseAcct().trim().isEmpty()) {
+            errors.add("Disbursement account is required and must be numeric");
+        }
+        if (loan.getRepaymentAcct() == null || loan.getRepaymentAcct().trim().isEmpty()) {
+            errors.add("Repayment account is required and must be numeric");
+        }
+        if (loan.getRelationshipOfficer() == null) {
+            errors.add("Relationship officer id is required and must be a valid UUID");
+        }
+        if (loan.getRelationshipOfficerName() == null || loan.getRelationshipOfficerName().trim().isEmpty()) {
+            errors.add("Relationship officer name is required");
+        }
+        if (loan.getRelationshipOfficerEmail() == null || loan.getRelationshipOfficerEmail().trim().isEmpty()) {
+            errors.add("Relationship officer email is required");
+        }
+
+        return String.join("; ", errors);
     }
 }
 

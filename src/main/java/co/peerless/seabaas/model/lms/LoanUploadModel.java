@@ -101,6 +101,12 @@ public class LoanUploadModel {
     @Column(name = "lm_relationship_officer")
     private UUID relationshipOfficer;
 
+    @Column(name = "lm_relationship_officer_name")
+    private String relationshipOfficerName;
+
+    @Column(name = "lm_relationship_officer_email")
+    private String relationshipOfficerEmail;
+
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;
 
