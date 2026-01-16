@@ -3,6 +3,7 @@ package co.peerless.seabaas.services;
 import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
 import co.peerless.seabaas.client.investment.InvestmentCashLockClient;
@@ -381,9 +382,9 @@ public class LoanService {
                         loanRequestModel.setApplyDefaultProductFees(true);
 
                     if (request.getLoan().getAcctNo() != null) {
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
-                        log.info("Customer branch code: {}", branchCode);
-                        loanRequestModel.setCustomerBranch(branchCode);
+                        AccountRetrieverResponseDto.AccountValue accountValue  = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
+                        log.info("Customer branch code: {}", accountValue.getBranchCode());
+                        loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
                     }
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);

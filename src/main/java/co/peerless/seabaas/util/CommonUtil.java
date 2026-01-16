@@ -1157,7 +1157,7 @@ public class CommonUtil {
         return accountOpeningRequestDto;
     }
 
-    public String getCustomerBranchCode(DisbursementAccountSourceEnum disbursementAccountSource, String accountNo, String customerId) {
+    public AccountRetrieverResponseDto.AccountValue getCustomerBranchCodeAndValidateAccountNumber(DisbursementAccountSourceEnum disbursementAccountSource, String accountNo, String customerId) {
         try {
             String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1178,7 +1178,7 @@ public class CommonUtil {
             }
 
             if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) && accountCustomerIdStr.equalsIgnoreCase("internal")) {
-                return accountDetails.getBody().getValue().getBranchCode();
+                return accountDetails.getBody().getValue();
             }
 
             UUID accountCustomerId = UUID.fromString(accountCustomerIdStr);
@@ -1190,7 +1190,7 @@ public class CommonUtil {
                 throw new BadRequestException(msg);
             }
 
-            return accountDetails.getBody().getValue().getBranchCode();
+            return accountDetails.getBody().getValue();
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
                     HttpStatus.BAD_REQUEST);
@@ -2437,7 +2437,7 @@ public class CommonUtil {
         return totalDays.divide(BigDecimal.valueOf(DAYS_IN_WEEK), 2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal getActualMonthAverageDays() {
+    public static BigDecimal getActualMonthAverageDays() {
         return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
     }
 

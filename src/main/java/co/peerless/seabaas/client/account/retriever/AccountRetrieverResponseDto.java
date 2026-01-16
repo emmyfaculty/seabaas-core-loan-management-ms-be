@@ -50,6 +50,7 @@ public class AccountRetrieverResponseDto {
         private String parentLedgerCode;
         private Boolean isJointAccount;
         private String accountGroup;
+        private String bvn;
         private String parentLedgerName;
         private String currencyCode;
         private String branchCode;
