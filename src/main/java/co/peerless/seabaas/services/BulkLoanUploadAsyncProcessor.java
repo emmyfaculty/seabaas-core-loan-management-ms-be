@@ -1,5 +1,8 @@
 package co.peerless.seabaas.services;
 
+import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
+import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
+import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
@@ -8,11 +11,13 @@ import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.configs.PropConfigs;
+import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanDto;
+import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
-import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -31,13 +36,19 @@ import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InsufficientFundsException;
 import co.peerless.seabaas.exceptions.ObligorLimitException;
+import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
+import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
+import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
+import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -45,7 +56,12 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -77,12 +93,28 @@ public class BulkLoanUploadAsyncProcessor {
     private final ChargeService chargeService;
     private final LoanRequestRepository loanRequestRepository;
     private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
+    private final LoanRepository loanRepository;
+    private final LoanDisbursementService loanDisbursementService;
+    private final LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService;
+    private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
+    private final AccountOpeningClient accountOpeningClient;
+    private final PropConfigs propConfigs;
 
 
     public BulkLoanUploadAsyncProcessor(RetrieveUserDetailsService retrieveUserDetailsService,
                                         SystemUserAuthenticationService systemUserAuthenticationService,
                                         CamsService camsService,
-                                        RetrieveProductCreditFactoryDetails retrieveProductDetails, ChargeUtilityService chargeUtilityService, ObjectMapper objectMapper, CommonUtil commonUtil, ModelMapper modelMapper, ChargeService chargeService, LoanRequestRepository loanRequestRepository, CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService) {
+                                        RetrieveProductCreditFactoryDetails retrieveProductDetails,
+                                        ChargeUtilityService chargeUtilityService,
+                                        ObjectMapper objectMapper, CommonUtil commonUtil,
+                                        ModelMapper modelMapper, ChargeService chargeService,
+                                        LoanRequestRepository loanRequestRepository,
+                                        CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
+                                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
+                                        LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                                        AccountOpeningClient accountOpeningClient,
+                                        PropConfigs propConfigs) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.camsService = camsService;
@@ -94,6 +126,12 @@ public class BulkLoanUploadAsyncProcessor {
         this.chargeService = chargeService;
         this.loanRequestRepository = loanRequestRepository;
         this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
+        this.loanRepository = loanRepository;
+        this.loanDisbursementService = loanDisbursementService;
+        this.loanUploadRepaymentScheduleService = loanUploadRepaymentScheduleService;
+        this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
+        this.accountOpeningClient = accountOpeningClient;
+        this.propConfigs = propConfigs;
     }
 
     @Async
@@ -141,9 +179,9 @@ public class BulkLoanUploadAsyncProcessor {
     }
 
     private void processLoanUploadRequests(List<LoanUploadModel> loanRequests,
-                                          DecodeDto decodeDto,
-                                          UserProfileDto userProfile,
-                                          String businessDate) {
+                                           DecodeDto decodeDto,
+                                           UserProfileDto userProfile,
+                                           String businessDate) {
 
 
         for (LoanUploadModel uploadModel : loanRequests) {
@@ -153,10 +191,9 @@ public class BulkLoanUploadAsyncProcessor {
 
                 // Get and validate product info
                 ProductResponseDto product = validateRequestAndFetchProductDetails(uploadModel.getProductId(), errors);
-                if(product == null) {
+                if (product == null) {
                     throw new BadRequestException("Product details not found for product id " + uploadModel.getProductId());
                 }
-
 
 
                 // map this uploadModel to loanDto
@@ -175,8 +212,8 @@ public class BulkLoanUploadAsyncProcessor {
                 if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
                 }
                 CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
-                loanDto.setCustomerName(customerProfileResponseDto.getCustomerType());
-                List<ChargeRequestDto> charges = buildDisbursementCharges(product);
+                loanDto.setCustomerName(customerProfileResponseDto != null ? customerProfileResponseDto.getCustomerType() : null);
+//                List<ChargeRequestDto> charges = buildDisbursementCharges(product);
                 if (loanDto.getAcctNo() != null) {
                     AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(loanDto.getDisbursementAccountSource(), loanDto.getAcctNo(), loanDto.getCustomerId());
                     log.info("Customer branch code: {}", accountValue.getBranchCode());
@@ -208,10 +245,12 @@ public class BulkLoanUploadAsyncProcessor {
                     loanRequestModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
                     loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName());
+                    loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toLowerCase());
                     loanRequestModel.setIsLoanRecord(false);
                     loanRequestModel.setIsLoanRequest(false);
                     loanRequestModel.setIsLoanDraft(false);
+                    loanRequestModel.setSuperUser(true);
+                    loanRequestModel.setStaff(false);
                     loanRequestModel.setCurrency(product.getResponseData().getCurrency());
                     loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
                     loanRequestModel.setTenantId(userProfile.getTenant_id());
@@ -231,24 +270,30 @@ public class BulkLoanUploadAsyncProcessor {
                         }
                     }
 
-
-                    // Set required fields that might not be mapped
-                    if (loanRequestModel.getCustomerCategory() == null || loanRequestModel.getCustomerCategory().trim().isEmpty()) {
-                        // Default to "Individual" for bulk uploads, can be updated based on customer type if needed
+                    // Set customer category - use from customer profile if available, otherwise default to "Individual"
+                    if (customerProfileResponseDto != null && customerProfileResponseDto.getCategoryOfCustomer() != null
+                            && !customerProfileResponseDto.getCategoryOfCustomer().trim().isEmpty()) {
+                        loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
+                    } else if (loanRequestModel.getCustomerCategory() == null || loanRequestModel.getCustomerCategory().trim().isEmpty()) {
+                        // Default to "Individual" if not set
                         loanRequestModel.setCustomerCategory("Individual");
                     }
-                    
+
                     loanRequestModel = loanRequestRepository.save(loanRequestModel);
 
-                    if (charges != null && !charges.isEmpty()) {
-                        CommonUtil.validateChargeTaxes(charges, product.getResponseData().getCode());
-                        chargeService.createChargesInBulkByLoanId(charges,
-                                loanRequestModel.getRequestId(), true,
-                                LoanRequestType.RESTRUCTURING.equals(loanDto.getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
-                    }
+//                    if (charges != null && !charges.isEmpty()) {
+//                        CommonUtil.validateChargeTaxes(charges, product.getResponseData().getCode());
+//                        chargeService.createChargesInBulkByLoanId(charges,
+//                                loanRequestModel.getRequestId(), true,
+//                                LoanRequestType.RESTRUCTURING.equals(loanDto.getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+//                    }
+                    log.info("Successfully created loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
+                    processBulkLoanApproval(loanRequestModel, userProfile);
+
 
                 }
             } catch (Exception exception) {
+
                 log.error("Unexpected error processing loan request for Customer ID {}: {}", uploadModel.getCustomerId(), exception.getMessage(), exception);
                 uploadModel.setFailureReason("Unexpected error: " + exception.getMessage());
                 uploadModel.setValidationStatus("FAILED");
@@ -258,7 +303,153 @@ public class BulkLoanUploadAsyncProcessor {
 
     }
 
+    private void processBulkLoanApproval(LoanRequestModel loanRequestModel, UserProfileDto usecreatedLoan) {
+        try {
+            log.info("Processing loan approval for Loan Request ID: {}", loanRequestModel.getRequestId());
+            loanRequestModel.setStatus(LoanStatus.APPROVED);
+            loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
+            loanRequestModel.setReviewedBy(loanRequestModel.getCreatedBy());
+            loanRequestModel.setReviewedById(loanRequestModel.getCreatedById());
+            loanRequestModel.setReviewedDate(getCurrentTimestamp());
+            loanRequestModel.setReviewerBranch(loanRequestModel.getCustomerBranch() != null ? loanRequestModel.getCustomerBranch() : "HQ");
+            loanRequestModel.setReviewerComment("Bulk loan upload - Auto approved");
+            loanRequestModel.setLastModifiedBy(loanRequestModel.getCreatedBy());
+            loanRequestModel.setLastModifiedById(loanRequestModel.getCreatedById());
+            loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
 
+            String loanAccountNumber = CommonUtil.generateUniqueLoanAccountNumber(loanRequestModel, loanRequestRepository);
+            loanRequestModel.setLoanAccount(loanAccountNumber);
+            log.info("Generated loan account number: {} for Loan Request ID: {}", loanAccountNumber, loanRequestModel.getRequestId());
+
+
+            LoanModel loanModel = new LoanModel();
+            BeanUtils.copyProperties(loanRequestModel, loanModel);
+            loanModel.setStatus(LoanStatus.DISBURSED);
+            loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+            loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+            loanModel.setIsLoanRecord(true);
+
+
+            LoanModel createdLoan = loanRepository.save(loanModel);
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels =
+                    generateRepaymentSchedule(usecreatedLoan, createdLoan);
+
+            LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
+
+            log.info("Created loan record with Loan ID: {} for Loan Request ID: {}", createdLoan.getLoanId(), loanRequestModel.getRequestId());
+
+            // Update loan request with loan ID and set request status to INACTIVE
+            loanRequestModel.setLoanId(createdLoan.getLoanId());
+            loanRequestModel.setRequestStatus(RequestStatusEnum.INACTIVE);
+            loanRequestModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+            loanRequestRepository.save(loanRequestModel);
+
+
+            createdLoan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+            loanRepository.save(createdLoan);
+
+            // Open internal account for the loan
+            openInternalAccount(loanRequestModel, usecreatedLoan);
+
+            // Create and update tranches for disbursement
+            Collection<LoanTranchModel> disbursements = commonUtil.approveAndUpdateTranches(loanRequestModel);
+            if (disbursements != null && !disbursements.isEmpty()) {
+                disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
+                loanRequestModel.setTranches(disbursements);
+            }
+
+            // Process loan disbursement
+            Map<String, String> loanMap = new HashMap<>();
+            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+            auditMetaInfoDto.setCustomerName(loanRequestModel.getCustomerName());
+            auditMetaInfoDto.setAccountNumber(loanRequestModel.getAcctNo());
+            auditMetaInfoDto.setLoanAmount(loanRequestModel.getPrincipal().toString());
+            auditMetaInfoDto.setLoanProductName(loanRequestModel.getProductName());
+
+            loanDisbursementService.disburseLoanToCustomer(loanRequestModel, disbursements, loanMap, auditMetaInfoDto);
+
+            createdLoan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+            loanRepository.save(createdLoan);
+
+            log.info("Successfully processed loan approval and disbursement for Loan Request ID: {}, Loan ID: {}",
+                    loanRequestModel.getRequestId(), createdLoan.getLoanId());
+
+        } catch (Exception e) {
+            log.error("Error processing loan approval for Loan Request ID: {}: {}",
+                    loanRequestModel.getRequestId(), e.getMessage(), e);
+            // Update loan request with error status
+            loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
+            loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
+            loanRequestRepository.save(loanRequestModel);
+            throw new RuntimeException("Failed to process loan approval: " + e.getMessage(), e);
+        }
+    }
+
+    private void openInternalAccount(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
+        try {
+            String accessToken = systemUserAuthenticationService.getSystemUserToken();
+            AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(loanRequestModel, propConfigs);
+
+            log.info("BulkLoanUploadAsyncProcessor | openInternalAccount | Opening internal account for Loan Request ID: {}",
+                    loanRequestModel.getRequestId());
+
+            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
+
+            log.info("BulkLoanUploadAsyncProcessor | openInternalAccount | Successfully opened internal account for Loan Request ID: {}, Response: {}",
+                    loanRequestModel.getRequestId(), accountOpeningResponse != null ? "Success" : "Null response");
+        } catch (Exception e) {
+            log.error("BulkLoanUploadAsyncProcessor | openInternalAccount | Error opening internal account for Loan Request ID: {}: {}",
+                    loanRequestModel.getRequestId(), e.getMessage(), e);
+            throw new RuntimeException("Failed to open internal account: " + e.getMessage(), e);
+        }
+    }
+
+    private List<LoanRepaymentScheduleModel> generateRepaymentSchedule(UserProfileDto userProfile, LoanModel loanDetails) {
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
+        try {
+
+            LocalDate endDate = loanUploadRepaymentScheduleService.calculateLoanEndDate(LocalDate.now(), loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
+            List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtos =
+                    loanUploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(userProfile, loanDetails, endDate, BigDecimal.ZERO, 0);
+            log.info("Successfully generated repayment schedule for Loan ID: {}", loanDetails.getLoanId());
+            for (LoanRepaymentScheduleDto dto : loanRepaymentScheduleDtos) {
+                LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
+                setSchedule(model, dto);
+                loanRepaymentScheduleModels.add(model);
+            }
+
+            loanRepaymentScheduleModels = loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+
+        } catch (Exception e) {
+            log.error("Error generating repayment schedule for Loan ID: {}: {}", loanDetails.getLoanId(), e.getMessage(), e);
+        }
+        return loanRepaymentScheduleModels;
+    }
+
+
+    private void setSchedule(LoanRepaymentScheduleModel model, LoanRepaymentScheduleDto dto) {
+        model.setGracePeriod(dto.getGracePeriod());
+        model.setDueDate(dto.getDueDate());
+        model.setScheduleStartDate(dto.getScheduleStartDate());
+        model.setTotalAmount(dto.getTotalAmount());
+        model.setPrincipal(dto.getPrincipal());
+        model.setInterest(dto.getInterest());
+        model.setPaymentStatus(dto.getPaymentStatus());
+        model.setCreatedBy(dto.getCreatedBy());
+        model.setCreatedById(dto.getCreatedById());
+        model.setDateCreated(dto.getDateCreated());
+        model.setLastModifiedBy(dto.getLastModifiedBy());
+        model.setLastModifiedById(dto.getLastModifiedById());
+        model.setLastModifiedDate(dto.getLastModifiedDate());
+        model.setLoanId(dto.getLoanId());
+        model.setCurrency(dto.getCurrency());
+        model.setTenantId(dto.getTenantId());
+        model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
+        model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
+        model.setInterestAccrued(dto.getAccuredInterest());
+        model.setDeferredInterest(dto.getDeferredInterest());
+        model.setPeriodsInDay(dto.getPeriodsInDay());
+    }
 
     private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
         CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
@@ -266,7 +457,7 @@ public class BulkLoanUploadAsyncProcessor {
             customerProfileDto = customerEnquiriesProfileRetrieverService
                     .retrieveCustomerProfile(customerId);
         } catch (Exception ex) {
-            errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage()) ;
+            errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage());
             log.error("unable to retrieve customer details" + ex.getMessage());
         }
         if (customerProfileDto != null) {
@@ -286,23 +477,22 @@ public class BulkLoanUploadAsyncProcessor {
     }
 
 
-
-
     /**
      * Builds disbursement charges for the given product
+     *
      * @param product The product response containing charge information
      * @return List of ChargeRequestDto, or empty list if an error occurs
      */
     private List<ChargeRequestDto> buildDisbursementCharges(ProductResponseDto product) {
         try {
             List<ChargeRequestDto> charges = chargeUtilityService.buildDisbursementCharges(product);
-            log.info("Successfully built {} disbursement charges for product {}", 
-                    charges != null ? charges.size() : 0, 
+            log.info("Successfully built {} disbursement charges for product {}",
+                    charges != null ? charges.size() : 0,
                     product != null && product.getResponseData() != null ? product.getResponseData().getId() : "unknown");
             return charges != null ? charges : new ArrayList<>();
         } catch (Exception e) {
-            log.error("Error building disbursement charges for product {}: {}", 
-                    product != null && product.getResponseData() != null ? product.getResponseData().getId() : "unknown", 
+            log.error("Error building disbursement charges for product {}: {}",
+                    product != null && product.getResponseData() != null ? product.getResponseData().getId() : "unknown",
                     e.getMessage(), e);
             return new ArrayList<>();
         }
@@ -310,8 +500,9 @@ public class BulkLoanUploadAsyncProcessor {
 
     /**
      * Maps LoanUploadModel to LoanDto
+     *
      * @param uploadModel The loan upload model to map
-     * @param product The product details (can be null)
+     * @param product     The product details (can be null)
      * @return LoanDto mapped from LoanUploadModel
      */
     private LoanDto mapToLoanDto(LoanUploadModel uploadModel, ProductResponseDto product) {
@@ -323,7 +514,7 @@ public class BulkLoanUploadAsyncProcessor {
         loanDto.setPrincipal(uploadModel.getPrincipal() != null ? BigDecimal.valueOf(uploadModel.getPrincipal()) : null);
         loanDto.setInterestRate(uploadModel.getInterestRate() != null ? BigDecimal.valueOf(uploadModel.getInterestRate()) : null);
         loanDto.setTenorValue(uploadModel.getTenorValue());
-        
+
         // Enum conversions with null safety
         if (uploadModel.getTenorPeriod() != null) {
             try {
@@ -333,7 +524,7 @@ public class BulkLoanUploadAsyncProcessor {
                 loanDto.setTenorPeriod(LoanTenorPeriod.DAYS);
             }
         }
-        
+
         // Product fields
         if (product != null && product.getResponseData() != null) {
             loanDto.setProductId(product.getResponseData().getId());
@@ -347,7 +538,7 @@ public class BulkLoanUploadAsyncProcessor {
         loanDto.setDisburseAcct(uploadModel.getDisburseAcct());
         loanDto.setRepaymentAcct(uploadModel.getRepaymentAcct());
         loanDto.setRepaymentStartDate(uploadModel.getRepaymentStartDate());
-        
+
         // Enum conversions for optional fields
         if (uploadModel.getRepaymentFrequency() != null) {
             try {
@@ -356,7 +547,7 @@ public class BulkLoanUploadAsyncProcessor {
                 log.warn("Invalid repayment frequency: {}", uploadModel.getRepaymentFrequency());
             }
         }
-        
+
         if (uploadModel.getRepaymentPattern() != null) {
             try {
                 loanDto.setRepaymentPattern(LoanRepaymentPattern.valueOf(uploadModel.getRepaymentPattern()));
@@ -364,7 +555,7 @@ public class BulkLoanUploadAsyncProcessor {
                 log.warn("Invalid repayment pattern: {}", uploadModel.getRepaymentPattern());
             }
         }
-        
+
         if (uploadModel.getDisburseMethod() != null) {
             try {
                 loanDto.setDisburseMethod(DisbursementMethodEnum.valueOf(uploadModel.getDisburseMethod()));
@@ -372,7 +563,7 @@ public class BulkLoanUploadAsyncProcessor {
                 log.warn("Invalid disbursement method: {}", uploadModel.getDisburseMethod());
             }
         }
-        
+
         if (uploadModel.getDisbursementAccountSource() != null) {
             try {
                 loanDto.setDisbursementAccountSource(DisbursementAccountSourceEnum.valueOf(uploadModel.getDisbursementAccountSource()));
@@ -380,7 +571,7 @@ public class BulkLoanUploadAsyncProcessor {
                 log.warn("Invalid disbursement account source: {}", uploadModel.getDisbursementAccountSource());
             }
         }
-        
+
         if (uploadModel.getRepaymentSource() != null) {
             try {
                 loanDto.setRepaymentSource(RepaymentAccountSourceEnum.valueOf(uploadModel.getRepaymentSource()));
@@ -388,7 +579,7 @@ public class BulkLoanUploadAsyncProcessor {
                 log.warn("Invalid repayment source: {}", uploadModel.getRepaymentSource());
             }
         }
-        
+
         if (uploadModel.getInterestAccrualOption() != null) {
             try {
                 loanDto.setInterestAccrualOption(InterestAccrualOptionEnum.valueOf(uploadModel.getInterestAccrualOption()));
@@ -408,7 +599,7 @@ public class BulkLoanUploadAsyncProcessor {
         loanDto.setIsMoratoriumReq(uploadModel.getIsMoratoriumReq());
         loanDto.setMoratoriumValue(uploadModel.getMoratoriumValue());
         loanDto.setMoratoriumPeriod(uploadModel.getMoratoriumPeriod());
-        
+
         if (uploadModel.getMoratoriumDuration() != null) {
             try {
                 loanDto.setMoratoriumDuration(MoratoriumDuration.valueOf(uploadModel.getMoratoriumDuration()));
