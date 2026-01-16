@@ -149,6 +149,9 @@ public class LoanUploadModel {
     @Column(name = "lm_loan_upload_type")
     private String loanUploadType;
 
+    @Column(name = "lm_loan_type")
+    private String loanType;
+
 //    @Column(name = "lm_loan_account")
 //    private String loanAccount;
 

@@ -245,10 +245,19 @@ public class BulkLoanUploadAsyncProcessor {
                     loanRequestModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
                     loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
                     loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toLowerCase());
+                    loanRequestModel.setLoanTypeName(uploadModel.getLoanType());
                     loanRequestModel.setIsLoanRecord(false);
                     loanRequestModel.setIsLoanRequest(false);
                     loanRequestModel.setIsLoanDraft(false);
+                    
+                    // Set grace period requirement based on product configuration
+                    if (product.getResponseData().getChargeAndTaxResponse() != null
+                            && product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() > 0) {
+                        loanRequestModel.setIsGraceReq(true);
+                    } else {
+                        loanRequestModel.setIsGraceReq(false);
+                    }
+                    
                     loanRequestModel.setSuperUser(true);
                     loanRequestModel.setStaff(false);
                     loanRequestModel.setCurrency(product.getResponseData().getCurrency());
@@ -260,6 +269,8 @@ public class BulkLoanUploadAsyncProcessor {
                     loanRequestModel.setAccountId(loanDto.getAccountUUID());
                     loanRequestModel.setBaseInterestRate(BigDecimal.ZERO);
                     loanRequestModel.setInterestRateSpread(BigDecimal.ZERO);
+                    loanRequestModel.setInitiatorBranch(userProfile.getBranch());
+                    loanRequestModel.setDisburseAmount(loanRequestModel.getPrincipal());
                     loanRequestModel.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
 
                     // Set grace period and value if charge and tax response exists
@@ -328,6 +339,7 @@ public class BulkLoanUploadAsyncProcessor {
             loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
             loanModel.setApplicationStage(LoanActivityState.PERFORMING);
             loanModel.setIsLoanRecord(true);
+            loanModel.setIsGraceReq(false);
 
 
             LoanModel createdLoan = loanRepository.save(loanModel);

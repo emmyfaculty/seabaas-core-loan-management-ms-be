@@ -118,7 +118,8 @@ public class BulkLoanUploadService {
                         continue;
                     }
                     
-                    LoanUploadModel loan = parseBulkUploadRow(values, headerMap, loanType);
+                    LoanUploadModel loan = parseBulkUploadRow(values, headerMap);
+                    loan.setLoanType(loanType.name());
                     String validationErrors = validateBulkUploadLoan(loan);
                     if (validationErrors.isEmpty()) {
                         loan.setValidationStatus("PENDING");
@@ -243,7 +244,7 @@ public class BulkLoanUploadService {
         }
     }
 
-    private LoanUploadModel parseBulkUploadRow(String[] values, Map<String, Integer> headerMap, LoanTypesEnum loanType) {
+    private LoanUploadModel parseBulkUploadRow(String[] values, Map<String, Integer> headerMap) {
         LoanUploadModel loan = new LoanUploadModel();
 
         // Account number -> acct_no (must be numeric)
