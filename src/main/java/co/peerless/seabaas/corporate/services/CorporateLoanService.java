@@ -4,6 +4,7 @@ import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
 import co.peerless.seabaas.client.customer.management.CustomerProfileRetrieverService;
@@ -332,8 +333,9 @@ public class CorporateLoanService {
 
 
                     if (request.getLoan().getAcctNo() != null) {
-                        String branchCode = commonUtil.getCustomerBranchCode(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
-                        loanRequestModel.setCustomerBranch(branchCode);
+                        AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
+                        loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
+                        loanRequestModel.setBvn(accountValue.getBvn());
                     }
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);

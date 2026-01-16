@@ -101,6 +101,12 @@ public class LoanUploadModel {
     @Column(name = "lm_relationship_officer")
     private UUID relationshipOfficer;
 
+    @Column(name = "lm_relationship_officer_name")
+    private String relationshipOfficerName;
+
+    @Column(name = "lm_relationship_officer_email")
+    private String relationshipOfficerEmail;
+
     @Column(name = "lm_custom_tenor")
     private Integer customTenor;
 
@@ -139,6 +145,12 @@ public class LoanUploadModel {
 
     @Column(name = "lm_initial_interest_rate_duration")
     private Integer initialInterestRateDuration;
+
+    @Column(name = "lm_loan_upload_type")
+    private String loanUploadType;
+
+    @Column(name = "lm_loan_type")
+    private String loanType;
 
 //    @Column(name = "lm_loan_account")
 //    private String loanAccount;
