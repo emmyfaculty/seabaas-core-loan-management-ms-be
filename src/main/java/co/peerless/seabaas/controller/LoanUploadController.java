@@ -11,6 +11,12 @@ import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.services.BulkLoanUploadAsyncProcessor;
 import co.peerless.seabaas.services.BulkLoanUploadService;
 import co.peerless.seabaas.services.LoanUploadService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -67,9 +73,37 @@ public class LoanUploadController {
     }
 
 
+    @Operation(
+            summary = "Bulk upload loans from Excel file",
+            description = "Uploads an Excel file containing multiple loan records for bulk processing. " +
+                    "The file is validated and processed asynchronously in the background. " +
+                    "Returns immediately with validation results while processing continues."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "File uploaded and processing initiated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid file format or validation errors",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Error processing Excel file",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
     @PostMapping("/bulk/upload")
     public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> bulkUploadFile(
+            @Parameter(description = "Excel file containing loan records to upload", required = true)
             @RequestParam("file") MultipartFile file,
+            @Parameter(description = "Type of loan being uploaded (optional)")
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
         try {
             List<LoanUploadModel> loanRequests = bulkLoanUploadService.processBulkUploadFile(file, loanType);
