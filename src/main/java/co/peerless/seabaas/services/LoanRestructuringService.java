@@ -523,14 +523,16 @@ public class LoanRestructuringService {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
-                    model.setInterestPaid(obpps.getInterestPaid());
+                    model.setInterestPaid(model.getInterestPaid().add(obpps.getInterestPaid()));
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
                     model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    model.setPenaltyPaid(model.getPenaltyPaid().add(obpps.getPenaltyPaid()));
                     break;
                 }
                 if (!loanRestructuring.getGenerateAccount()) {
+                    model.setInterestPaid(model.getInterestPaid().add(obpps.getInterestPaid()));
                     model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     model.setInterestAccrued(BigDecimal.ZERO);
                     model.setPenalty(BigDecimal.ZERO);
@@ -538,6 +540,7 @@ public class LoanRestructuringService {
                     model.setDeleteBy(loanRestructuring.getReviewedBy());
                     model.setDeletedById(loanRestructuring.getReviewedById());
                     model.setDeletedDate(LocalDateTime.now());
+                    model.setPenaltyPaid(model.getPenaltyPaid().add(obpps.getPenaltyPaid()));
                 }
             }
         }
