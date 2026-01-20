@@ -6,11 +6,17 @@ import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
+import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
+import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
@@ -1100,6 +1106,80 @@ public class BulkLoanUploadService {
                 .approvedCount(approvedCount)
                 .failedCount(failedCount)
                 .message(message)
+                .build();
+    }
+
+    /**
+     * Search and retrieve bulk loan requests with pagination and filtering.
+     * When batchId is provided, also returns the batch summary.
+     *
+     * @param criteria Search criteria for filtering bulk loan requests
+     * @param pageable Pagination information
+     * @return BulkLoanPageResponse containing optional summary and paginated items
+     */
+    public BulkLoanPageResponse searchBulkLoanRequests(BulkLoanSearchCriteria criteria, Pageable pageable) {
+        log.info("Searching bulk loan requests with criteria: batchId={}, status={}, validationStatus={}, page={}, size={}",
+                criteria.getBatchId(), criteria.getStatus(), criteria.getValidationStatus(),
+                pageable.getPageNumber(), pageable.getPageSize());
+
+        Page<BulkLoanRequestModel> results = bulkLoanRequestRepository.findAll(
+                BulkLoanRequestSpecification.withSearchCriteria(criteria),
+                pageable
+        );
+
+        log.info("Found {} bulk loan requests matching criteria", results.getTotalElements());
+
+        // Load summary if batchId is provided
+        BulkLoanBatchResponse.BatchSummary summary = null;
+        if (criteria.getBatchId() != null && !criteria.getBatchId().trim().isEmpty()) {
+            summary = bulkUploadSummaryRepository.findByBatchId(criteria.getBatchId())
+                    .map(BulkLoanBatchResponse.BatchSummary::fromEntity)
+                    .orElse(null);
+            if (summary != null) {
+                log.info("Loaded batch summary for batchId: {}", criteria.getBatchId());
+            }
+        }
+
+        return BulkLoanPageResponse.builder()
+                .summary(summary)
+                .items(results)
+                .build();
+    }
+
+    /**
+     * Get a bulk loan request by ID.
+     *
+     * @param requestId The UUID of the bulk loan request
+     * @return BulkLoanRequestModel if found
+     * @throws BadRequestException if not found
+     */
+    public BulkLoanRequestModel getBulkLoanRequestById(UUID requestId) {
+        return bulkLoanRequestRepository.findById(requestId)
+                .orElseThrow(() -> new BadRequestException("Bulk loan request not found with ID: " + requestId));
+    }
+
+    /**
+     * Get batch details including summary and all items in the batch.
+     *
+     * @param batchId The batch ID to retrieve
+     * @return BulkLoanBatchResponse containing summary and items
+     * @throws BadRequestException if batch not found
+     */
+    public BulkLoanBatchResponse getBatchByBatchId(String batchId) {
+        log.info("Retrieving batch details for batchId: {}", batchId);
+
+        // Get the batch summary
+        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        // Get all items in the batch
+        List<BulkLoanRequestModel> items = bulkLoanRequestRepository.findByBatchId(batchId);
+
+        log.info("Found batch with {} items for batchId: {}", items.size(), batchId);
+
+        return BulkLoanBatchResponse.builder()
+                .summary(BulkLoanBatchResponse.BatchSummary.fromEntity(summary))
+                .items(items)
                 .build();
     }
 }
