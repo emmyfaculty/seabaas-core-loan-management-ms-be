@@ -35,6 +35,8 @@ dependencies {
 //	implementation 'org.flywaydb:flyway-core'
 	implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
 	implementation 'io.github.openfeign:feign-okhttp:13.1'
+	implementation 'io.github.openfeign.form:feign-form:3.8.0'
+	implementation 'io.github.openfeign.form:feign-form-spring:3.8.0'
 	implementation 'org.postgresql:postgresql:42.7.2'
 	implementation 'org.springframework:spring-context'
 	implementation 'org.springframework.boot:spring-boot-starter'

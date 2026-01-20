@@ -52,6 +52,8 @@ client:
         end-of-cycle-log-trigger-uri: ${ENDOFCYCLE_LOG_TRIGGER_URI:/api/v1/eoc-activity-log/publish}
         end-of-cycle-notificatiion-endpoint: ${EOC_NOTIFICATION_URL:https://endofcycle.sterling.ng}
         end-of-cycle-notification-uri: ${ENDOFCYCLE_NOTIFICATION_URI:/EocRunNotifiers/AccrualNotifier}
+        document-management-endpoint: ${DOCUMENT_MANAGEMENT_API_URL:https://develop-document-management.core.bepeerless.co}
+        document-upload-uri: ${DOCUMENT_UPLOAD_URI:/api/v1/docs/upload}
         dms-fetch-collateral-endpoint: ${DOCUMENT_UPLOAD_API_URL:https://dev-document-management.sterling.ng}
         dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
         customer-management-endpoint: ${CUSTOMER_MGMT_API_URL:https://customer-management-api.sterling.ng}

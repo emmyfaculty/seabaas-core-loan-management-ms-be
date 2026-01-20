@@ -1,6 +1,8 @@
 package co.peerless.seabaas.controller;
 
 
+import co.peerless.seabaas.client.dms.DocumentUploadClient;
+import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
@@ -17,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -43,17 +46,51 @@ public class LoanUploadController {
     private final LoanUploadService service;
     private final BulkLoanUploadService bulkLoanUploadService;
     private final BulkLoanUploadAsyncProcessor bulkLoanUploadAsyncProcessor;
+    private final DocumentUploadClient documentUploadClient;
 
     public LoanUploadController(LoanUploadService service,
                                 BulkLoanUploadService bulkLoanUploadService,
-                                BulkLoanUploadAsyncProcessor bulkLoanUploadAsyncProcessor) {
+                                BulkLoanUploadAsyncProcessor bulkLoanUploadAsyncProcessor,
+                                DocumentUploadClient documentUploadClient) {
         this.service = service;
         this.bulkLoanUploadService = bulkLoanUploadService;
         this.bulkLoanUploadAsyncProcessor = bulkLoanUploadAsyncProcessor;
+        this.documentUploadClient = documentUploadClient;
     }
 
-    @PostMapping("/upload")
-    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(@RequestParam("file") MultipartFile file) {
+    @Operation(
+            summary = "Upload loans from Excel file",
+            description = "Uploads an Excel file containing loan records for processing. " +
+                    "The file is validated and processed synchronously."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "File uploaded and processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid file format or validation errors",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Error processing Excel file",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/upload", consumes = "multipart/form-data")
+    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> uploadFile(
+            @Parameter(
+                    description = "Excel file (.xlsx, .xls) or CSV file containing loan records to upload",
+                    required = true,
+                    content = @Content(mediaType = "application/octet-stream")
+            )
+            @RequestParam("file") MultipartFile file) {
         try {
             List<LoanUploadModel> loanRequests = service.processFileAsync(file);
             service.processLoanRequests(loanRequests);
@@ -77,7 +114,8 @@ public class LoanUploadController {
             summary = "Bulk upload loans from Excel file",
             description = "Uploads an Excel file containing multiple loan records for bulk processing. " +
                     "The file is validated and processed asynchronously in the background. " +
-                    "Returns immediately with validation results while processing continues."
+                    "Returns immediately with validation results while processing continues.",
+            security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -94,14 +132,23 @@ public class LoanUploadController {
                     content = @Content(mediaType = "application/json")
             ),
             @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
                     responseCode = "500",
                     description = "Error processing Excel file",
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PostMapping("/bulk/upload")
+    @PostMapping(value = "/bulk/upload", consumes = "multipart/form-data")
     public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> bulkUploadFile(
-            @Parameter(description = "Excel file containing loan records to upload", required = true)
+            @Parameter(
+                    description = "Excel file (.xlsx, .xls) or CSV file containing loan records to upload",
+                    required = true,
+                    content = @Content(mediaType = "application/octet-stream")
+            )
             @RequestParam("file") MultipartFile file,
             @Parameter(description = "Type of loan being uploaded (optional)")
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
@@ -161,6 +208,75 @@ public class LoanUploadController {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
+    }
+
+    @Operation(
+            summary = "Upload loan template document",
+            description = "Uploads a loan template document (CSV/Excel) to the document management service. " +
+                    "The file is stored and a URL is returned for accessing the uploaded document.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Template uploaded successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid file or parameters",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Error uploading document",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/template/upload", consumes = "multipart/form-data")
+    public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponse>> uploadTemplate(
+            @Parameter(
+                    description = "Template file to upload (CSV or Excel)",
+                    required = true,
+                    content = @Content(mediaType = "application/octet-stream")
+            )
+            @RequestParam("file") MultipartFile file,
+            @Parameter(description = "Storage provider name (e.g., AWS_S3)", required = true)
+            @RequestParam("providerName") String providerName,
+            @Parameter(description = "Type of document being uploaded", required = true)
+            @RequestParam("documentType") String documentType,
+            @Parameter(description = "Name of the service uploading the document", required = true)
+            @RequestParam("serviceName") String serviceName,
+            @Parameter(description = "Optional base64 encoded string of the file")
+            @RequestParam(value = "base64String", required = false) String base64String) {
+        try {
+            log.info("Uploading template file: {} to document management service", file.getOriginalFilename());
+
+            DocumentUploadResponse response = documentUploadClient.uploadDocument(
+                    file,
+                    providerName,
+                    documentType,
+                    serviceName,
+                    base64String != null ? base64String : ""
+            );
+
+            log.info("Template uploaded successfully with id: {}", response.getData() != null ? response.getData().getId() : "N/A");
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error uploading template to document management service: {}", e.getMessage(), e);
+            throw new BadRequestException("Error uploading document: " + e.getMessage());
+        }
     }
 
 }
