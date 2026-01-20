@@ -8,7 +8,7 @@ import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
-import co.peerless.seabaas.services.BulkLoanUploadAsyncProcessor;
+import co.peerless.seabaas.services.BulkLoanProcessorAsync;
 import co.peerless.seabaas.services.BulkLoanUploadService;
 import co.peerless.seabaas.services.LoanUploadService;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +43,7 @@ class LoanUploadControllerTest {
     private BulkLoanUploadService bulkLoanUploadService;
 
     @Mock
-    private BulkLoanUploadAsyncProcessor bulkLoanUploadAsyncProcessor;
+    private BulkLoanProcessorAsync bulkLoanProcessorAsync;
 
     @Mock
     private DocumentUploadClient documentUploadClient;
@@ -128,7 +128,7 @@ class LoanUploadControllerTest {
             List<LoanUploadModel> loanRequests = createMockLoanUploadModels(3);
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(loanRequests);
-            doNothing().when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -144,7 +144,7 @@ class LoanUploadControllerTest {
             assertTrue(data.getFailedRecords().isEmpty());
 
             verify(bulkLoanUploadService).processBulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
-            verify(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(loanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(loanRequests);
         }
 
         @Test
@@ -165,7 +165,7 @@ class LoanUploadControllerTest {
 
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(loanRequests);
-            doNothing().when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, null);
@@ -184,7 +184,7 @@ class LoanUploadControllerTest {
             assertEquals("Invalid account number", failedRecord.getFailureReason());
 
             verify(bulkLoanUploadService).processBulkUploadFile(mockFile, null);
-            verify(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(loanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(loanRequests);
         }
 
         @Test
@@ -201,7 +201,7 @@ class LoanUploadControllerTest {
 
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(loanRequests);
-            doNothing().when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -221,7 +221,7 @@ class LoanUploadControllerTest {
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(loanRequests);
             doThrow(new RuntimeException("Async processing failed"))
-                    .when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+                    .when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -230,7 +230,7 @@ class LoanUploadControllerTest {
             assertNotNull(response.getBody());
             assertEquals(2, response.getBody().getData().getTotalCount());
 
-            verify(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(loanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(loanRequests);
         }
 
         @Test
@@ -244,7 +244,7 @@ class LoanUploadControllerTest {
                     () -> loanUploadController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL));
 
             verify(bulkLoanUploadService).processBulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
-            verify(bulkLoanUploadAsyncProcessor, never()).processBulkLoanUploadRequestsAsync(any());
+            verify(bulkLoanProcessorAsync, never()).processBulkLoanUploadRequestsAsync(any());
         }
 
         @Test
@@ -271,7 +271,7 @@ class LoanUploadControllerTest {
 
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(loanRequests);
-            doNothing().when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, null);
@@ -288,7 +288,7 @@ class LoanUploadControllerTest {
             List<LoanUploadModel> emptyList = new ArrayList<>();
             when(bulkLoanUploadService.processBulkUploadFile(any(MultipartFile.class), any()))
                     .thenReturn(emptyList);
-            doNothing().when(bulkLoanUploadAsyncProcessor).processBulkLoanUploadRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanUploadRequestsAsync(any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     loanUploadController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
