@@ -1145,9 +1145,10 @@ public class LoanLiquidationService {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
-                    model.setInterestPaid(obpps.getInterestPaid());
+                    model.setInterestPaid(model.getInterestPaid().add(obpps.getInterestPaid()));
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
+                    model.setPenaltyPaid(model.getPenaltyPaid().add(obpps.getPenaltyPaid()));
                     model.setDateFullyPaid(LocalDate.now());
                     break;
                 }

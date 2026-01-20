@@ -109,7 +109,7 @@ public class LoanOutstandingBalanceCalculator {
                 BigDecimal interestAccruedPerSchedule = schedule.getInterestAccrued() == null ? BigDecimal.ZERO
                         : schedule.getInterestAccrued();
 
-                BigDecimal outstandingPenaltyPerSchedule;
+                BigDecimal outstandingPenaltyPerSchedule = BigDecimal.ZERO;
 
 
                 if (isScheduleExpired(schedule) || LoanRepaymentStatus.LATE.equals(schedule.getPaymentStatus()) ||
@@ -139,6 +139,7 @@ public class LoanOutstandingBalanceCalculator {
                 OutstandingBalPaidPerScheduleDto balPaidPerScheduleDto = new OutstandingBalPaidPerScheduleDto();
                 balPaidPerScheduleDto.setScheduleId(schedule.getId());
                 balPaidPerScheduleDto.setPaymentStatus(LoanRepaymentStatus.PAID);
+                balPaidPerScheduleDto.setPenaltyPaid(roundBigDecimalAmount(outstandingPenaltyPerSchedule));
                 balPaidPerScheduleDto.setInterestPaid(roundBigDecimalAmount(interestAccruedPerSchedule));
                 balPaidPerScheduleDto.setPrincipalPaid(roundBigDecimalAmount(principalOwedPerSchedule));
                 balPaidPerScheduleDto.setTotalAmountPaid(roundBigDecimalAmount(principalOwedPerSchedule.add(interestAccruedPerSchedule)));
