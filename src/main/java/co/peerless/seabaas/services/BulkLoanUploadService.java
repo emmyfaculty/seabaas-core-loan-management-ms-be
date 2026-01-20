@@ -1,8 +1,26 @@
 package co.peerless.seabaas.services;
 
+import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
+import co.peerless.seabaas.client.dms.DocumentUploadClient;
+import co.peerless.seabaas.client.user.DecodeDto;
+import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
+import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
+import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
+import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
+import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.enums.BulkUploadStatus;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.repository.lms.LoanRequestRepository;
+import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
+import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
@@ -10,9 +28,13 @@ import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.LoanUploadType;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
+import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
-import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
+import co.peerless.seabaas.repository.lms.BulkUploadSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
+import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoanUploadUtil;
 import co.peerless.seabaas.util.LoggerUtil;
@@ -24,6 +46,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -41,15 +65,49 @@ public class BulkLoanUploadService {
 
     private final LoanUploadRepository repository;
     private final BulkUploadProperties bulkUploadProperties;
+    private final BulkUploadSummaryRepository bulkUploadSummaryRepository;
+    private final DocumentUploadClient documentUploadClient;
+    private final LoanRequestRepository loanRequestRepository;
+    private final BulkLoanProcessorAsync bulkLoanProcessorAsync;
+    private final SystemUserAuthenticationService systemUserAuthenticationService;
+    private final RetrieveUserDetailsService retrieveUserDetailsService;
+    private final BulkLoanRequestRepository bulkLoanRequestRepository;
 
     public BulkLoanUploadService(LoanUploadRepository repository,
-                                 BulkUploadProperties bulkUploadProperties) {
+                                 BulkUploadProperties bulkUploadProperties,
+                                 BulkUploadSummaryRepository bulkUploadSummaryRepository,
+                                 DocumentUploadClient documentUploadClient,
+                                 LoanRequestRepository loanRequestRepository,
+                                 BulkLoanProcessorAsync bulkLoanProcessorAsync,
+                                 SystemUserAuthenticationService systemUserAuthenticationService,
+                                 RetrieveUserDetailsService retrieveUserDetailsService,
+                                 BulkLoanRequestRepository bulkLoanRequestRepository) {
         this.repository = repository;
         this.bulkUploadProperties = bulkUploadProperties;
+        this.bulkUploadSummaryRepository = bulkUploadSummaryRepository;
+        this.documentUploadClient = documentUploadClient;
+        this.loanRequestRepository = loanRequestRepository;
+        this.bulkLoanProcessorAsync = bulkLoanProcessorAsync;
+        this.systemUserAuthenticationService = systemUserAuthenticationService;
+        this.retrieveUserDetailsService = retrieveUserDetailsService;
+        this.bulkLoanRequestRepository = bulkLoanRequestRepository;
     }
 
     public List<LoanUploadModel> processBulkUploadFile(MultipartFile file, LoanTypesEnum loanType) {
         validateRequest(file);
+
+        // Upload the file to document management service before processing
+        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(file);
+        String fileId = null;
+        String fileUrl = null;
+        String uploadFileName = null;
+        if (uploadResponse != null && uploadResponse.getData() != null) {
+            fileId = uploadResponse.getData().getId();
+            fileUrl = uploadResponse.getData().getUrl();
+            uploadFileName= uploadResponse.getData().getFileName();
+            log.info("File uploaded to document service: fileId={}, fileUrl={}", fileId, fileUrl);
+        }
+
         File tempFile = FileUtil.createTempFile(file, "bulk_loan_upload_", ".csv");
         List<LoanUploadModel> loanRequests = parseBulkUploadCsv(tempFile, loanType);
         log.info("Bulk loan upload requests count: {}", loanRequests.size());
@@ -57,12 +115,428 @@ public class BulkLoanUploadService {
             log.info("No valid loan upload requests found to save.");
             throw new BadRequestException("No valid loan upload requests found to process.");
         }
-        return batchSave(loanRequests);
+        String fileName = file.getOriginalFilename();
+        return batchSave(loanRequests, loanType, fileName, fileId, fileUrl, uploadFileName);
     }
 
-    private List<LoanUploadModel> batchSave(List<LoanUploadModel> loanRequests) {
+    /**
+     * Process bulk upload file and save directly to BulkLoanRequestModel, bypassing LoanUploadModel.
+     * @param file The CSV file to process
+     * @param loanType The loan type
+     * @return List of BulkLoanRequestModel records
+     */
+    public List<BulkLoanRequestModel> processBulkUploadFileToBulkRequest(MultipartFile file, LoanTypesEnum loanType) {
+        validateRequest(file);
+
+        // Upload the file to document management service before processing
+        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(file);
+        String fileId = null;
+        String fileUrl = null;
+        String uploadFileName = null;
+        if (uploadResponse != null && uploadResponse.getData() != null) {
+            fileId = uploadResponse.getData().getId();
+            fileUrl = uploadResponse.getData().getUrl();
+            uploadFileName = uploadResponse.getData().getFileName();
+            log.info("File uploaded to document service: fileId={}, fileUrl={}", fileId, fileUrl);
+        }
+
+        File tempFile = FileUtil.createTempFile(file, "bulk_loan_upload_", ".csv");
+        List<BulkLoanRequestModel> bulkLoanRequests = parseBulkUploadCsvToBulkRequest(tempFile, loanType);
+        log.info("Bulk loan request count: {}", bulkLoanRequests.size());
+        if (bulkLoanRequests.isEmpty()) {
+            log.info("No valid bulk loan requests found to save.");
+            throw new BadRequestException("No valid bulk loan requests found to process.");
+        }
+        String fileName = file.getOriginalFilename();
+        return batchSaveBulkLoanRequests(bulkLoanRequests, loanType, fileName, fileId, fileUrl, uploadFileName);
+    }
+
+    private List<BulkLoanRequestModel> parseBulkUploadCsvToBulkRequest(File tempFile, LoanTypesEnum loanType) {
+        List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(tempFile))) {
+            String line;
+            Map<String, Integer> headerMap = null;
+            int rowIndex = 0;
+
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] values = parseCsvLine(line);
+
+                if (rowIndex == 0) {
+                    headerMap = createHeaderMap(values);
+                    validateBulkUploadHeaders(headerMap, values);
+                } else {
+                    int expectedColumnCount = headerMap.size();
+                    if (values.length != expectedColumnCount) {
+                        log.warn("Row {} has {} columns but expected {}. Skipping row.", rowIndex + 1, values.length, expectedColumnCount);
+                        continue;
+                    }
+
+                    if (isEmptyBulkUploadRow(values, headerMap)) {
+                        log.debug("Skipping empty row at index: {}", rowIndex);
+                        continue;
+                    }
+
+                    BulkLoanRequestModel bulkLoan = parseBulkUploadRowToBulkRequest(values, headerMap);
+                    bulkLoan.setLoanTypeName(loanType.name());
+                    String validationErrors = validateBulkLoanRequest(bulkLoan);
+                    if (validationErrors.isEmpty()) {
+                        bulkLoan.setValidationStatus("PENDING");
+                        bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+                        bulkLoanRequests.add(bulkLoan);
+                        log.debug("Added bulk loan request for row {}: acctNo={}", rowIndex + 1, bulkLoan.getAcctNo());
+                    } else {
+                        bulkLoan.setValidationStatus("FAILED");
+                        bulkLoan.setFailureReason(validationErrors);
+                        bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+                        bulkLoanRequests.add(bulkLoan);
+                        log.warn("Added failed bulk loan request at row {}: {}", rowIndex + 1, validationErrors);
+                    }
+                }
+                rowIndex++;
+            }
+
+            if (rowIndex < 2) {
+                throw new BadRequestException("CSV file must contain at least a header row and one data row");
+            }
+        } catch (IOException e) {
+            log.error("Error processing bulk upload CSV file: {}", e.getMessage(), e);
+            throw new BadRequestException("Error processing CSV file: " + e.getMessage());
+        } finally {
+            FileUtil.deleteTempFile(tempFile);
+        }
+        return bulkLoanRequests;
+    }
+
+    private BulkLoanRequestModel parseBulkUploadRowToBulkRequest(String[] values, Map<String, Integer> headerMap) {
+        BulkLoanRequestModel bulkLoan = new BulkLoanRequestModel();
+
+        // Account number -> acct_no
+        String acctNo = getValueByHeader(values, headerMap, "Account number");
+        if (acctNo != null && !acctNo.trim().isEmpty() && acctNo.trim().matches("\\d+")) {
+            bulkLoan.setAcctNo(acctNo.trim());
+        }
+
+        // Customer id -> customer_id
+        String customerIdStr = getValueByHeader(values, headerMap, "Customer id");
+        bulkLoan.setCustomerId(customerIdStr);
+
+        // Loan product id -> product_id
+        String loanProductId = getValueByHeader(values, headerMap, "Loan product id");
+        if (loanProductId != null && !loanProductId.trim().isEmpty()) {
+            try {
+                bulkLoan.setProductId(UUID.fromString(loanProductId.trim()));
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid loan product id format: {}", loanProductId);
+            }
+        }
+
+        // Loan purpose -> loan_purpose
+        String loanPurpose = getValueByHeader(values, headerMap, "Loan purpose");
+        bulkLoan.setLoanPurpose(loanPurpose);
+
+        // Principal amount -> principal
+        String principalStr = getValueByHeader(values, headerMap, "Principal amount");
+        if (principalStr != null && !principalStr.trim().isEmpty() && principalStr.trim().matches("\\d+(\\.\\d+)?")) {
+            bulkLoan.setPrincipal(new BigDecimal(principalStr.trim()));
+        }
+
+        // Interest rate -> interest_rate
+        String interestRateStr = getValueByHeader(values, headerMap, "Interest rate");
+        if (interestRateStr != null && !interestRateStr.trim().isEmpty() && interestRateStr.trim().matches("\\d+(\\.\\d+)?")) {
+            bulkLoan.setInterestRate(new BigDecimal(interestRateStr.trim()));
+        }
+
+        // Loan tenor value -> tenor_value
+        String loanTenorValue = getValueByHeader(values, headerMap, "Loan tenor value");
+        if (loanTenorValue != null && !loanTenorValue.trim().isEmpty()) {
+            try {
+                bulkLoan.setTenorValue(Integer.parseInt(loanTenorValue.trim()));
+            } catch (NumberFormatException e) {
+                log.warn("Unable to parse tenor value from: {}", loanTenorValue);
+            }
+        }
+
+        // Loan tenor period -> tenor_period
+        String loanTenorPeriod = getValueByHeader(values, headerMap, "Loan tenor period");
+        if (loanTenorPeriod != null && !loanTenorPeriod.trim().isEmpty()) {
+            String normalizedPeriod = loanTenorPeriod.trim().toUpperCase();
+            if (normalizedPeriod.contains("MONTH")) {
+                bulkLoan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+            } else if (normalizedPeriod.contains("YEAR")) {
+                bulkLoan.setTenorPeriod(LoanTenorPeriod.YEARS);
+            } else if (normalizedPeriod.contains("WEEK")) {
+                bulkLoan.setTenorPeriod(LoanTenorPeriod.WEEKS);
+            } else if (normalizedPeriod.contains("DAY")) {
+                bulkLoan.setTenorPeriod(LoanTenorPeriod.DAYS);
+            } else if (normalizedPeriod.contains("HOUR")) {
+                bulkLoan.setTenorPeriod(LoanTenorPeriod.HOURS);
+            } else {
+                try {
+                    bulkLoan.setTenorPeriod(LoanTenorPeriod.valueOf(normalizedPeriod));
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid tenor period: {}", loanTenorPeriod);
+                }
+            }
+        }
+
+        // Repayment pattern -> repayment_pattern
+        String repaymentPattern = getValueByHeader(values, headerMap, "Repayment pattern");
+        if (repaymentPattern != null && !repaymentPattern.trim().isEmpty()) {
+            String normalizedPattern = repaymentPattern.trim().toUpperCase().replace(" ", "_").replace("-", "_");
+            if (normalizedPattern.contains("REDUCING") || normalizedPattern.contains("BALANCE")) {
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE);
+            } else if (normalizedPattern.contains("FIXED")) {
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.FIXED);
+            } else if (normalizedPattern.contains("BULLET")) {
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.BULLET);
+            } else if (normalizedPattern.contains("EQUAL") || normalizedPattern.contains("PRINCIPAL")) {
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL);
+            } else {
+                try {
+                    bulkLoan.setRepaymentPattern(LoanRepaymentPattern.valueOf(normalizedPattern));
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid repayment pattern: {}", repaymentPattern);
+                }
+            }
+        }
+
+        // Repayment frequency -> repayment_frequency
+        String repaymentFrequency = getValueByHeader(values, headerMap, "Repayment frequency");
+        if (repaymentFrequency != null && !repaymentFrequency.trim().isEmpty()) {
+            String normalizedFrequency = repaymentFrequency.trim().toUpperCase().replace(" ", "_").replace("-", "_");
+            if (normalizedFrequency.contains("DAILY") || normalizedFrequency.contains("DAY")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.DAILY);
+            } else if (normalizedFrequency.contains("WEEKLY") || normalizedFrequency.contains("WEEK")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.WEEKLY);
+            } else if (normalizedFrequency.contains("MONTHLY") || normalizedFrequency.contains("MONTH")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
+            } else if (normalizedFrequency.contains("QUARTERLY") || normalizedFrequency.contains("QUARTER")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.QUARTERLY);
+            } else if (normalizedFrequency.contains("BI_ANNUAL") || normalizedFrequency.contains("BIANNUAL") || normalizedFrequency.contains("SEMI_ANNUAL")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.BI_ANNUALLY);
+            } else if (normalizedFrequency.contains("ANNUAL") || normalizedFrequency.contains("YEAR")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.ANNUALLY);
+            } else if (normalizedFrequency.contains("CUSTOM")) {
+                bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.CUSTOM);
+            } else {
+                try {
+                    bulkLoan.setRepaymentFrequency(LoanRepaymentFrequency.valueOf(normalizedFrequency));
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid repayment frequency: {}", repaymentFrequency);
+                }
+            }
+        }
+
+        // Disbursement account -> disburse_acct
+        String disburseAcct = getValueByHeader(values, headerMap, "Disbursement account");
+        if (disburseAcct != null && !disburseAcct.trim().isEmpty() && disburseAcct.trim().matches("\\d+")) {
+            bulkLoan.setDisburseAcct(disburseAcct.trim());
+        }
+
+        // Repayment account -> repayment_acct
+        String repaymentAcct = getValueByHeader(values, headerMap, "Repayment account");
+        if (repaymentAcct != null && !repaymentAcct.trim().isEmpty() && repaymentAcct.trim().matches("\\d+")) {
+            bulkLoan.setRepaymentAcct(repaymentAcct.trim());
+        }
+
+        // Relationship officer id -> relationship_officer
+        String relationshipOfficerIdStr = getValueByHeader(values, headerMap, "Relationship officer id");
+        bulkLoan.setRelationshipOfficer(relationshipOfficerIdStr);
+
+        // Relationship officer name -> relationship_officer_name
+        String relationshipOfficerName = getValueByHeader(values, headerMap, "Relationship officer name");
+        bulkLoan.setRelationshipOfficerName(relationshipOfficerName);
+
+        // Relationship officer email -> relationship_officer_email
+        String relationshipOfficerEmail = getValueByHeader(values, headerMap, "Relationship officer email");
+        if (relationshipOfficerEmail != null && !relationshipOfficerEmail.trim().isEmpty() && isValidEmail(relationshipOfficerEmail.trim())) {
+            bulkLoan.setRelationshipOfficerEmail(relationshipOfficerEmail.trim());
+        }
+
+        // Set default values for bulk upload
+        bulkLoan.setDisburseMethod(DisbursementMethodEnum.ON_APPROVAL);
+        bulkLoan.setDisbursementAccountSource(DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT);
+        bulkLoan.setRepaymentSource(RepaymentAccountSourceEnum.CUSTOMER_PRIMARY_ACCOUNT);
+        bulkLoan.setIsDisburseNotificationReq(false);
+        bulkLoan.setIsMoratoriumReq(false);
+        bulkLoan.setEquityContribution(BigInteger.ZERO);
+        bulkLoan.setInterestAccrualOption(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL);
+        bulkLoan.setStatus(LoanStatus.PENDING_APPROVAL);
+        bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
+
+        // Set created date
+        bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+
+        return bulkLoan;
+    }
+
+    private String validateBulkLoanRequest(BulkLoanRequestModel loan) {
+        List<String> errors = new ArrayList<>();
+
+        if (loan.getAcctNo() == null || loan.getAcctNo().trim().isEmpty()) {
+            errors.add("Account number is required and must be numeric");
+        }
+        if (loan.getCustomerId() == null || loan.getCustomerId().trim().isEmpty()) {
+            errors.add("Customer id is required");
+        }
+        if (loan.getProductId() == null) {
+            errors.add("Loan product id is required and must be a valid UUID");
+        }
+        if (loan.getPrincipal() == null || loan.getPrincipal().compareTo(BigDecimal.ZERO) <= 0) {
+            errors.add("Principal amount is required and must be a positive number");
+        }
+        if (loan.getInterestRate() == null || loan.getInterestRate().compareTo(BigDecimal.ZERO) <= 0) {
+            errors.add("Interest rate is required and must be a positive number");
+        }
+        if (loan.getTenorValue() == null || loan.getTenorValue() <= 0) {
+            errors.add("Loan tenor value is required and must be a positive integer");
+        }
+        if (loan.getTenorPeriod() == null) {
+            errors.add("Loan tenor period is required");
+        }
+        if (loan.getRepaymentPattern() == null) {
+            errors.add("Repayment pattern is required");
+        }
+        if (loan.getRepaymentFrequency() == null) {
+            errors.add("Repayment frequency is required");
+        }
+        if (loan.getDisburseAcct() == null || loan.getDisburseAcct().trim().isEmpty()) {
+            errors.add("Disbursement account is required and must be numeric");
+        }
+        if (loan.getRepaymentAcct() == null || loan.getRepaymentAcct().trim().isEmpty()) {
+            errors.add("Repayment account is required and must be numeric");
+        }
+        if (loan.getRelationshipOfficer() == null || loan.getRelationshipOfficer().trim().isEmpty()) {
+            errors.add("Relationship officer id is required");
+        }
+        if (loan.getRelationshipOfficerName() == null || loan.getRelationshipOfficerName().trim().isEmpty()) {
+            errors.add("Relationship officer name is required");
+        }
+        if (loan.getRelationshipOfficerEmail() == null || loan.getRelationshipOfficerEmail().trim().isEmpty()) {
+            errors.add("Relationship officer email is required and must be a valid email");
+        }
+
+        return String.join("; ", errors);
+    }
+
+    private List<BulkLoanRequestModel> batchSaveBulkLoanRequests(List<BulkLoanRequestModel> bulkLoanRequests, LoanTypesEnum loanType,
+                                                                  String fileName, String fileId, String fileUrl, String uploadFileName) {
+        int batchSize = bulkUploadProperties.getBatchSize();
+        List<BulkLoanRequestModel> savedLoans = new ArrayList<>();
+        String batchId = UUID.randomUUID().toString();
+
+        // Get user profile for created by info
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String createdBy = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        // Set batchId and other common fields on all loan requests
+        bulkLoanRequests.forEach(loan -> {
+            loan.setBatchId(batchId);
+            loan.setTenantId(userProfile.getTenant_id());
+            loan.setCreatedBy(createdBy);
+            loan.setCreatedById(userProfile.getId());
+            loan.setInitiatorBranch(userProfile.getBranch());
+        });
+
+        for (int i = 0; i < bulkLoanRequests.size(); i += batchSize) {
+            int endIndex = Math.min(i + batchSize, bulkLoanRequests.size());
+            List<BulkLoanRequestModel> batch = bulkLoanRequests.subList(i, endIndex);
+            List<BulkLoanRequestModel> savedBatch = bulkLoanRequestRepository.saveAll(batch);
+            savedLoans.addAll(savedBatch);
+            log.debug("Saved batch {} of {}", (i / batchSize) + 1, (bulkLoanRequests.size() + batchSize - 1) / batchSize);
+        }
+
+        // Save bulk upload summary
+        saveBulkUploadSummaryForBulkRequest(savedLoans, batchId, loanType, fileName, fileId, fileUrl, uploadFileName, createdBy);
+
+        log.info("Successfully saved {} bulk loan request records", savedLoans.size());
+        return savedLoans;
+    }
+
+    private void saveBulkUploadSummaryForBulkRequest(List<BulkLoanRequestModel> savedLoans, String batchId, LoanTypesEnum loanType,
+                                                      String fileName, String fileId, String fileUrl, String uploadFileName, String createdBy) {
+        int totalCount = savedLoans.size();
+        int successfulCount = (int) savedLoans.stream()
+                .filter(loan -> "PENDING".equals(loan.getValidationStatus()))
+                .count();
+        int failedCount = totalCount - successfulCount;
+
+        BigDecimal totalAmount = savedLoans.stream()
+                .filter(loan -> loan.getPrincipal() != null)
+                .map(BulkLoanRequestModel::getPrincipal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        String status;
+        if (successfulCount == 0) {
+            status = BulkUploadStatus.FAILED.name();
+        } else {
+            status = BulkUploadStatus.VALIDATED.name();
+        }
+
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+
+        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+        summary.setBatchId(batchId);
+        summary.setTotalCount(totalCount);
+        summary.setSuccessfulCount(successfulCount);
+        summary.setFailedCount(failedCount);
+        summary.setTotalAmount(totalAmount);
+        summary.setStatus(status);
+        summary.setLoanType(loanType.name());
+        summary.setFileName(fileName);
+        summary.setFileId(fileId);
+        summary.setFileUrl(fileUrl);
+        summary.setUploadFileName(uploadFileName);
+        summary.setCreatedBy(createdBy);
+        summary.setCreatedAt(now);
+        summary.setUpdatedAt(now);
+
+        bulkUploadSummaryRepository.save(summary);
+        log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
+                batchId, totalCount, successfulCount, failedCount, totalAmount, status, fileId, fileUrl);
+    }
+
+    private DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
+        try {
+            log.info("Uploading bulk loan file to document management service: {}", file.getOriginalFilename());
+            DocumentUploadResponse response = documentUploadClient.uploadDocument(
+                    file,
+                    "AWS_S3",
+                    "Others",
+                    "LOAN_MANAGEMENT",
+                    ""
+            );
+            if (response != null && response.isSuccess()) {
+                log.info("Successfully uploaded file to document service");
+                return response;
+            } else {
+                String errorMessage = response != null ? response.getMessage() : "Unknown error";
+                log.error("Document upload returned unsuccessful response: {}", errorMessage);
+                throw new BadRequestException("Failed to upload file to document service: " + errorMessage);
+            }
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to upload file to document service: {}", e.getMessage(), e);
+            throw new BadRequestException("Failed to upload file to document service: " + e.getMessage());
+        }
+    }
+
+    private List<LoanUploadModel> batchSave(List<LoanUploadModel> loanRequests, LoanTypesEnum loanType, 
+        String fileName, String fileId, String fileUrl, String uploadFileName) {
         int batchSize = bulkUploadProperties.getBatchSize();
         List<LoanUploadModel> savedLoans = new ArrayList<>();
+        String batchId = UUID.randomUUID().toString();
+
+        // Set batchId and uploadFileName on all loan requests
+        loanRequests.forEach(loan -> {
+            loan.setBatchId(batchId);
+        });
+
         for (int i = 0; i < loanRequests.size(); i += batchSize) {
             int endIndex = Math.min(i + batchSize, loanRequests.size());
             List<LoanUploadModel> batch = loanRequests.subList(i, endIndex);
@@ -70,8 +544,56 @@ public class BulkLoanUploadService {
             savedLoans.addAll(savedBatch);
             log.debug("Saved batch {} of {}", (i / batchSize) + 1, (loanRequests.size() + batchSize - 1) / batchSize);
         }
+
+        // Save bulk upload summary
+        saveBulkUploadSummary(savedLoans, batchId, loanType, fileName, fileId, fileUrl, uploadFileName);
+
         log.info("Successfully saved {} loan upload records", savedLoans.size());
         return savedLoans;
+    }
+
+    private void saveBulkUploadSummary(List<LoanUploadModel> savedLoans, String batchId, LoanTypesEnum loanType, String fileName, String fileId, String fileUrl, String uploadFileName) {
+        int totalCount = savedLoans.size();
+        int successfulCount = (int) savedLoans.stream()
+                .filter(loan -> "PENDING".equals(loan.getValidationStatus()))
+                .count();
+        int failedCount = totalCount - successfulCount;
+
+        BigDecimal totalAmount = savedLoans.stream()
+                .filter(loan -> loan.getPrincipal() != null)
+                .map(loan -> BigDecimal.valueOf(loan.getPrincipal()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        String status;
+        if (successfulCount == 0) {
+            status = BulkUploadStatus.FAILED.name();
+        } else {
+            status = BulkUploadStatus.VALIDATED.name();
+        }
+
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String createdBy = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+        summary.setBatchId(batchId);
+        summary.setTotalCount(totalCount);
+        summary.setSuccessfulCount(successfulCount);
+        summary.setFailedCount(failedCount);
+        summary.setTotalAmount(totalAmount);
+        summary.setStatus(status);
+        summary.setLoanType(loanType.name());
+        summary.setFileName(fileName);
+        summary.setFileId(fileId);
+        summary.setFileUrl(fileUrl);
+        summary.setUploadFileName(uploadFileName);
+        summary.setCreatedBy(createdBy);
+        summary.setCreatedAt(now);
+        summary.setUpdatedAt(now);
+
+        bulkUploadSummaryRepository.save(summary);
+        log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
+                batchId, totalCount, successfulCount, failedCount, totalAmount, status, fileId, fileUrl);
     }
 
     private void validateRequest(MultipartFile file) {
@@ -91,15 +613,15 @@ public class BulkLoanUploadService {
             String line;
             Map<String, Integer> headerMap = null;
             int rowIndex = 0;
-            
+
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
-                
+
                 // Parse CSV line (handle quoted values)
                 String[] values = parseCsvLine(line);
-                
+
                 if (rowIndex == 0) {
                     // First row is headers
                     headerMap = createHeaderMap(values);
@@ -112,12 +634,12 @@ public class BulkLoanUploadService {
                         log.warn("Row {} has {} columns but expected {}. Skipping row.", rowIndex + 1, values.length, expectedColumnCount);
                         continue;
                     }
-                    
+
                     if (isEmptyBulkUploadRow(values, headerMap)) {
                         log.debug("Skipping empty row at index: {}", rowIndex);
                         continue;
                     }
-                    
+
                     LoanUploadModel loan = parseBulkUploadRow(values, headerMap);
                     loan.setLoanType(loanType.name());
                     String validationErrors = validateBulkUploadLoan(loan);
@@ -136,7 +658,7 @@ public class BulkLoanUploadService {
                 }
                 rowIndex++;
             }
-            
+
             if (rowIndex < 2) {
                 throw new BadRequestException("CSV file must contain at least a header row and one data row");
             }
@@ -156,10 +678,10 @@ public class BulkLoanUploadService {
         List<String> values = new ArrayList<>();
         boolean inQuotes = false;
         StringBuilder currentValue = new StringBuilder();
-        
+
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
-            
+
             if (c == '"') {
                 if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
                     // Escaped quote
@@ -177,10 +699,10 @@ public class BulkLoanUploadService {
                 currentValue.append(c);
             }
         }
-        
+
         // Add the last field
         values.add(currentValue.toString().trim());
-        
+
         return values.toArray(new String[0]);
     }
 
@@ -199,9 +721,9 @@ public class BulkLoanUploadService {
     private void validateBulkUploadHeaders(Map<String, Integer> headerMap, String[] providedHeaders) {
         // Exact headers as expected (case-insensitive matching)
         String[] requiredHeaders = {
-            "Account number", "Customer id", "Loan product id", "Loan purpose", "Principal amount",
-            "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
-            "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
+                "Account number", "Customer id", "Loan product id", "Loan purpose", "Principal amount",
+                "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
+                "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
         };
 
         List<String> missingHeaders = new ArrayList<>();
@@ -223,7 +745,7 @@ public class BulkLoanUploadService {
             String providedHeadersStr = String.join(", ", providedHeadersList);
 
             throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders) +
-                ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product id, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
+                    ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product id, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
         }
 
         // Validate expected number of columns
@@ -239,8 +761,8 @@ public class BulkLoanUploadService {
             String providedHeadersStr = String.join(", ", providedHeadersList);
 
             throw new BadRequestException(String.format(
-                "Invalid number of columns. Expected %d columns but found %d. Provided headers: [%s]. Please ensure the CSV has exactly these headers: Account number, Customer id, Loan product, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email",
-                expectedColumnCount, headerMap.size(), providedHeadersStr));
+                    "Invalid number of columns. Expected %d columns but found %d. Provided headers: [%s]. Please ensure the CSV has exactly these headers: Account number, Customer id, Loan product, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email",
+                    expectedColumnCount, headerMap.size(), providedHeadersStr));
         }
     }
 
@@ -406,25 +928,25 @@ public class BulkLoanUploadService {
         if (tenorStr == null || tenorStr.trim().isEmpty()) {
             return;
         }
-        
+
         tenorStr = tenorStr.trim().toLowerCase();
-        
+
         // Parse formats like "6months", "6 months", "12months", etc.
         String[] parts = tenorStr.split("\\s+");
         if (parts.length == 0) {
             return;
         }
-        
+
         // Extract number
         String numberPart = parts[0].replaceAll("[^0-9]", "");
         if (numberPart.isEmpty()) {
             return;
         }
-        
+
         try {
             int value = Integer.parseInt(numberPart);
             loan.setTenorValue(value);
-            
+
             // Determine period
             String periodPart = tenorStr.replaceAll("[0-9\\s]", "").toLowerCase();
             if (periodPart.contains("month")) {
@@ -505,6 +1027,160 @@ public class BulkLoanUploadService {
         }
         String emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
         return email.trim().matches(emailRegex);
+    }
+
+    public BulkLoanApprovalResponse processBulkLoanApproval(String batchId, String status) {
+        log.info("Processing bulk loan approval for batchId: {}, status: {}", batchId, status);
+
+        // Validate batch exists
+        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        // Get bulk loan requests by batch ID with PENDING_APPROVAL status
+        List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
+
+        if (bulkLoanRequests.isEmpty()) {
+            log.info("No pending bulk loan requests found for batchId: {}", batchId);
+            return BulkLoanApprovalResponse.builder()
+                    .batchId(batchId)
+                    .totalCount(0)
+                    .approvedCount(0)
+                    .failedCount(0)
+                    .message("No pending bulk loan requests found for this batch")
+                    .build();
+        }
+
+        // Get user profile for approval
+        String accessToken = systemUserAuthenticationService.getSystemUserToken();
+        DecodeDto decodeDto = new DecodeDto();
+        decodeDto.setToken(accessToken);
+        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+
+        int approvedCount = 0;
+        int failedCount = 0;
+
+        if ("APPROVE".equalsIgnoreCase(status)) {
+            for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
+                try {
+                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile);
+                    approvedCount++;
+                    log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
+                } catch (Exception e) {
+                    failedCount++;
+                    log.error("Failed to approve bulk loan request {}: {}", bulkLoanRequest.getRequestId(), e.getMessage(), e);
+                }
+            }
+
+            // Update summary status
+            if (failedCount == 0) {
+                summary.setStatus(BulkUploadStatus.VALIDATED.name());
+            } else if (approvedCount == 0) {
+                summary.setStatus(BulkUploadStatus.FAILED.name());
+            } else {
+                summary.setStatus("PARTIALLY_VALIDATED");
+            }
+        } else if ("REJECT".equalsIgnoreCase(status)) {
+            for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
+                bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+                bulkLoanRequestRepository.save(bulkLoanRequest);
+                failedCount++;
+            }
+            summary.setStatus(BulkUploadStatus.FAILED.name());
+        } else {
+            throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
+        }
+
+        summary.setSuccessfulCount(approvedCount);
+        summary.setFailedCount(failedCount);
+        summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+        bulkUploadSummaryRepository.save(summary);
+
+        String message = String.format("Processed %d bulk loan requests: %d approved, %d failed",
+                bulkLoanRequests.size(), approvedCount, failedCount);
+
+        log.info("Bulk loan approval completed for batchId {}: {}", batchId, message);
+
+        return BulkLoanApprovalResponse.builder()
+                .batchId(batchId)
+                .totalCount(bulkLoanRequests.size())
+                .approvedCount(approvedCount)
+                .failedCount(failedCount)
+                .message(message)
+                .build();
+    }
+
+    /**
+     * Search and retrieve bulk loan requests with pagination and filtering.
+     * When batchId is provided, also returns the batch summary.
+     *
+     * @param criteria Search criteria for filtering bulk loan requests
+     * @param pageable Pagination information
+     * @return BulkLoanPageResponse containing optional summary and paginated items
+     */
+    public BulkLoanPageResponse searchBulkLoanRequests(BulkLoanSearchCriteria criteria, Pageable pageable) {
+        log.info("Searching bulk loan requests with criteria: batchId={}, status={}, validationStatus={}, page={}, size={}",
+                criteria.getBatchId(), criteria.getStatus(), criteria.getValidationStatus(),
+                pageable.getPageNumber(), pageable.getPageSize());
+
+        Page<BulkLoanRequestModel> results = bulkLoanRequestRepository.findAll(
+                BulkLoanRequestSpecification.withSearchCriteria(criteria),
+                pageable
+        );
+
+        log.info("Found {} bulk loan requests matching criteria", results.getTotalElements());
+
+        // Load summary if batchId is provided
+        BulkLoanBatchResponse.BatchSummary summary = null;
+        if (criteria.getBatchId() != null && !criteria.getBatchId().trim().isEmpty()) {
+            summary = bulkUploadSummaryRepository.findByBatchId(criteria.getBatchId())
+                    .map(BulkLoanBatchResponse.BatchSummary::fromEntity)
+                    .orElse(null);
+            if (summary != null) {
+                log.info("Loaded batch summary for batchId: {}", criteria.getBatchId());
+            }
+        }
+
+        return BulkLoanPageResponse.builder()
+                .summary(summary)
+                .items(results)
+                .build();
+    }
+
+    /**
+     * Get a bulk loan request by ID.
+     *
+     * @param requestId The UUID of the bulk loan request
+     * @return BulkLoanRequestModel if found
+     * @throws BadRequestException if not found
+     */
+    public BulkLoanRequestModel getBulkLoanRequestById(UUID requestId) {
+        return bulkLoanRequestRepository.findById(requestId)
+                .orElseThrow(() -> new BadRequestException("Bulk loan request not found with ID: " + requestId));
+    }
+
+    /**
+     * Get batch details including summary and all items in the batch.
+     *
+     * @param batchId The batch ID to retrieve
+     * @return BulkLoanBatchResponse containing summary and items
+     * @throws BadRequestException if batch not found
+     */
+    public BulkLoanBatchResponse getBatchByBatchId(String batchId) {
+        log.info("Retrieving batch details for batchId: {}", batchId);
+
+        // Get the batch summary
+        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        // Get all items in the batch
+        List<BulkLoanRequestModel> items = bulkLoanRequestRepository.findByBatchId(batchId);
+
+        log.info("Found batch with {} items for batchId: {}", items.size(), batchId);
+
+        return BulkLoanBatchResponse.builder()
+                .summary(BulkLoanBatchResponse.BatchSummary.fromEntity(summary))
+                .items(items)
+                .build();
     }
 }
 

@@ -152,8 +152,8 @@ public class LoanUploadModel {
     @Column(name = "lm_loan_type")
     private String loanType;
 
-//    @Column(name = "lm_loan_account")
-//    private String loanAccount;
+    @Column(name = "lm_batch_id")
+    private String batchId;
 
     @Column(name = "lm_updated_at")
     private Timestamp updatedDate;
