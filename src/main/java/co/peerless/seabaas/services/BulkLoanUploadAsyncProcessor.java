@@ -289,7 +289,6 @@ public class BulkLoanUploadAsyncProcessor {
                         // Default to "Individual" if not set
                         loanRequestModel.setCustomerCategory("Individual");
                     }
-
                     loanRequestModel = loanRequestRepository.save(loanRequestModel);
 
 //                    if (charges != null && !charges.isEmpty()) {
@@ -299,7 +298,7 @@ public class BulkLoanUploadAsyncProcessor {
 //                                LoanRequestType.RESTRUCTURING.equals(loanDto.getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
 //                    }
                     log.info("Successfully created loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
-                    processBulkLoanApproval(loanRequestModel, userProfile);
+                    // Approval is now done separately via the bulk approval endpoint
 
 
                 }
@@ -314,7 +313,7 @@ public class BulkLoanUploadAsyncProcessor {
 
     }
 
-    private void processBulkLoanApproval(LoanRequestModel loanRequestModel, UserProfileDto usecreatedLoan) {
+    public void processBulkLoanApproval(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
         try {
             log.info("Processing loan approval for Loan Request ID: {}", loanRequestModel.getRequestId());
             loanRequestModel.setStatus(LoanStatus.APPROVED);
@@ -344,7 +343,7 @@ public class BulkLoanUploadAsyncProcessor {
 
             LoanModel createdLoan = loanRepository.save(loanModel);
             List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels =
-                    generateRepaymentSchedule(usecreatedLoan, createdLoan);
+                    generateRepaymentSchedule(userProfile, createdLoan);
 
             LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
 
@@ -361,7 +360,7 @@ public class BulkLoanUploadAsyncProcessor {
             loanRepository.save(createdLoan);
 
             // Open internal account for the loan
-            openInternalAccount(loanRequestModel, usecreatedLoan);
+            openInternalAccount(loanRequestModel, userProfile);
 
             // Create and update tranches for disbursement
             Collection<LoanTranchModel> disbursements = commonUtil.approveAndUpdateTranches(loanRequestModel);

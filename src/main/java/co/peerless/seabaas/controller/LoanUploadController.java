@@ -2,6 +2,8 @@ package co.peerless.seabaas.controller;
 
 
 import co.peerless.seabaas.client.dms.DocumentUploadClient;
+import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -21,11 +23,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -276,6 +280,57 @@ public class LoanUploadController {
         } catch (Exception e) {
             log.error("Error uploading template to document management service: {}", e.getMessage(), e);
             throw new BadRequestException("Error uploading document: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Approve or reject bulk uploaded loans",
+            description = "Process approval or rejection for all loans in a bulk upload batch. " +
+                    "Takes a batch ID and status (APPROVE or REJECT) to process all pending loans in the batch.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk approval processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or status",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Batch not found",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping("/bulk/approve")
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkApprove(
+            @Valid @RequestBody BulkLoanApprovalRequest request) {
+        try {
+            log.info("Processing bulk loan approval for batchId: {}, status: {}", request.getBatchId(), request.getStatus());
+
+            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(
+                    request.getBatchId(),
+                    request.getStatus()
+            );
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error processing bulk loan approval: {}", e.getMessage(), e);
+            throw new BadRequestException("Error processing bulk approval: " + e.getMessage());
         }
     }
 
