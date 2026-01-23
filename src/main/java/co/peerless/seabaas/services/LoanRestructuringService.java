@@ -523,14 +523,22 @@ public class LoanRestructuringService {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
-                    model.setInterestPaid(obpps.getInterestPaid());
+                    BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
+                    model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
                     model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
+                    model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
                     break;
                 }
                 if (!loanRestructuring.getGenerateAccount()) {
+                    BigDecimal currentInterestPaid2 = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsInterestPaid2 = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
+                    model.setInterestPaid(currentInterestPaid2.add(obppsInterestPaid2));
                     model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     model.setInterestAccrued(BigDecimal.ZERO);
                     model.setPenalty(BigDecimal.ZERO);
@@ -538,6 +546,9 @@ public class LoanRestructuringService {
                     model.setDeleteBy(loanRestructuring.getReviewedBy());
                     model.setDeletedById(loanRestructuring.getReviewedById());
                     model.setDeletedDate(LocalDateTime.now());
+                    BigDecimal currentPenaltyPaid2 = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsPenaltyPaid2 = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
+                    model.setPenaltyPaid(currentPenaltyPaid2.add(obppsPenaltyPaid2));
                 }
             }
         }
