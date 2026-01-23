@@ -36,11 +36,13 @@ import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InsufficientFundsException;
 import co.peerless.seabaas.exceptions.ObligorLimitException;
+import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
+import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
@@ -77,7 +79,7 @@ import static co.peerless.seabaas.util.CommonUtil.getActualMonthAverageDays;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Service
-public class BulkLoanUploadAsyncProcessor {
+public class BulkLoanProcessorAsync {
 
     @Autowired
     private LoggerUtil log;
@@ -92,6 +94,7 @@ public class BulkLoanUploadAsyncProcessor {
     private final ModelMapper modelMapper;
     private final ChargeService chargeService;
     private final LoanRequestRepository loanRequestRepository;
+    private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
     private final LoanRepository loanRepository;
     private final LoanDisbursementService loanDisbursementService;
@@ -101,20 +104,21 @@ public class BulkLoanUploadAsyncProcessor {
     private final PropConfigs propConfigs;
 
 
-    public BulkLoanUploadAsyncProcessor(RetrieveUserDetailsService retrieveUserDetailsService,
-                                        SystemUserAuthenticationService systemUserAuthenticationService,
-                                        CamsService camsService,
-                                        RetrieveProductCreditFactoryDetails retrieveProductDetails,
-                                        ChargeUtilityService chargeUtilityService,
-                                        ObjectMapper objectMapper, CommonUtil commonUtil,
-                                        ModelMapper modelMapper, ChargeService chargeService,
-                                        LoanRequestRepository loanRequestRepository,
-                                        CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
-                                        LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
-                                        LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
-                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
-                                        AccountOpeningClient accountOpeningClient,
-                                        PropConfigs propConfigs) {
+    public BulkLoanProcessorAsync(RetrieveUserDetailsService retrieveUserDetailsService,
+                                  SystemUserAuthenticationService systemUserAuthenticationService,
+                                  CamsService camsService,
+                                  RetrieveProductCreditFactoryDetails retrieveProductDetails,
+                                  ChargeUtilityService chargeUtilityService,
+                                  ObjectMapper objectMapper, CommonUtil commonUtil,
+                                  ModelMapper modelMapper, ChargeService chargeService,
+                                  LoanRequestRepository loanRequestRepository,
+                                  BulkLoanRequestRepository bulkLoanRequestRepository,
+                                  CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
+                                  LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
+                                  LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
+                                  LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
+                                  AccountOpeningClient accountOpeningClient,
+                                  PropConfigs propConfigs) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.camsService = camsService;
@@ -125,6 +129,7 @@ public class BulkLoanUploadAsyncProcessor {
         this.modelMapper = modelMapper;
         this.chargeService = chargeService;
         this.loanRequestRepository = loanRequestRepository;
+        this.bulkLoanRequestRepository = bulkLoanRequestRepository;
         this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
         this.loanRepository = loanRepository;
         this.loanDisbursementService = loanDisbursementService;
@@ -176,6 +181,215 @@ public class BulkLoanUploadAsyncProcessor {
         } catch (Exception e) {
             log.error("Error processing bulk loan upload requests asynchronously: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * Process bulk loan requests directly from BulkLoanRequestModel - bypasses LoanUploadModel.
+     * This method validates and enriches bulk loan request records asynchronously.
+     * @param bulkLoanRequests List of BulkLoanRequestModel records to process
+     */
+    @Async
+    public void processBulkLoanRequestsAsync(List<BulkLoanRequestModel> bulkLoanRequests) {
+        try {
+            if (bulkLoanRequests == null || bulkLoanRequests.isEmpty()) {
+                log.info("No bulk loan requests provided for async processing");
+                return;
+            }
+
+            log.info("Starting async processing of {} bulk loan requests directly", bulkLoanRequests.size());
+
+            // Filter only PENDING records for processing - skip FAILED and already processed records
+            List<BulkLoanRequestModel> pendingRequests = bulkLoanRequests.stream()
+                    .filter(loan -> loan != null && "PENDING".equals(loan.getValidationStatus()))
+                    .collect(Collectors.toList());
+
+            if (pendingRequests.isEmpty()) {
+                log.info("No pending bulk loan requests to process. All {} requests were either successful, failed, or already processed.", bulkLoanRequests.size());
+                return;
+            }
+
+            log.info("Processing {} pending bulk loan requests asynchronously (filtered from {} total requests)",
+                    pendingRequests.size(), bulkLoanRequests.size());
+
+            String accessToken = systemUserAuthenticationService.getSystemUserToken();
+            log.info("Retrieved system user access token for bulk loan processing");
+
+            DecodeDto decodeDto = new DecodeDto();
+            decodeDto.setToken(accessToken);
+            UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving business date");
+            }
+
+            // Process bulk loan requests directly
+            processBulkLoanRequests(new ArrayList<>(pendingRequests), decodeDto, userProfile, businessData.getDate());
+
+            log.info("Completed async processing of {} pending bulk loan requests", pendingRequests.size());
+        } catch (Exception e) {
+            log.error("Error processing bulk loan requests asynchronously: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Process bulk loan requests directly - validates and enriches each BulkLoanRequestModel.
+     */
+    private void processBulkLoanRequests(List<BulkLoanRequestModel> bulkLoanRequests,
+                                          DecodeDto decodeDto,
+                                          UserProfileDto userProfile,
+                                          String businessDate) {
+        for (BulkLoanRequestModel bulkLoan : bulkLoanRequests) {
+            try {
+                List<String> errors = new ArrayList<>();
+                log.info("Processing bulk loan request: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
+
+                // Get and validate product info
+                ProductResponseDto product = validateRequestAndFetchProductDetails(bulkLoan.getProductId(), errors);
+                if (product == null) {
+                    throw new BadRequestException("Product details not found for product id " + bulkLoan.getProductId());
+                }
+
+                // Validate using LoanDto for validation checks
+                LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
+                validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
+
+                if (!isValidationSuccess) {
+                    throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+                }
+
+                if (!isPrincipalAmountWithinProductMinAndMax(loanDto, product.getResponseData())) {
+                    log.warn("Principal amount is outside product min/max for Customer ID: {}", bulkLoan.getCustomerId());
+                }
+
+                if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
+                    log.warn("Loan tenor is outside product min/max for Customer ID: {}", bulkLoan.getCustomerId());
+                }
+
+                CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors);
+                bulkLoan.setCustomerName(customerProfileResponseDto != null ? customerProfileResponseDto.getCustomerType() : null);
+
+                if (bulkLoan.getAcctNo() != null) {
+                    AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(
+                            bulkLoan.getDisbursementAccountSource(), bulkLoan.getAcctNo(), bulkLoan.getCustomerId());
+                    log.info("Customer branch code: {}", accountValue.getBranchCode());
+                    bulkLoan.setCustomerBranch(accountValue.getBranchCode());
+                    bulkLoan.setBvn(accountValue.getBvn());
+                    bulkLoan.setCustomerName(accountValue.getAccountName());
+                    bulkLoan.setAccountId(accountValue.getAccountUUID());
+                }
+
+                if (!errors.isEmpty()) {
+                    log.error("Errors found for Customer ID {}: {}", bulkLoan.getCustomerId(), String.join("; ", errors));
+                    bulkLoan.setFailureReason(String.join("; ", errors));
+                    bulkLoan.setValidationStatus("FAILED");
+                    bulkLoanRequestRepository.save(bulkLoan);
+                } else {
+                    log.info("Product validation successful for Customer ID {}: Product ID = {}", bulkLoan.getCustomerId(), bulkLoan.getProductId());
+
+                    // Enrich bulk loan request with product details
+                    setBulkLoanPenalty(product.getResponseData(), bulkLoan);
+                    bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                    bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                    bulkLoan.setProductName(product.getResponseData().getName());
+                    bulkLoan.setStatus(LoanStatus.PENDING_APPROVAL);
+                    bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
+                    bulkLoan.setPreviousPrincipal(bulkLoan.getPrincipal());
+                    bulkLoan.setIsSlab(false);
+                    bulkLoan.setIsInsiderLoan(false);
+                    bulkLoan.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
+                    bulkLoan.setInterestRateType(InterestRateTypeEnum.FIXED);
+                    bulkLoan.setLoanTypeId(product.getResponseData().getProductTypeId());
+                    bulkLoan.setIsLoanRecord(false);
+                    bulkLoan.setIsLoanRequest(false);
+                    bulkLoan.setIsLoanDraft(false);
+
+                    // Set grace period requirement based on product configuration
+                    if (product.getResponseData().getChargeAndTaxResponse() != null
+                            && product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() > 0) {
+                        bulkLoan.setIsGraceReq(true);
+                        bulkLoan.setGracePeriod(product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure());
+                        bulkLoan.setGraceValue(product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
+                    } else {
+                        bulkLoan.setIsGraceReq(false);
+                    }
+
+                    bulkLoan.setSuperUser(true);
+                    bulkLoan.setStaff(false);
+                    bulkLoan.setCurrency(product.getResponseData().getCurrency());
+                    bulkLoan.setRequestStatus(RequestStatusEnum.ACTIVE);
+                    bulkLoan.setRepaymentChannel("Direct Debit");
+                    bulkLoan.setNotificationChannel("Email");
+                    bulkLoan.setBaseInterestRate(BigDecimal.ZERO);
+                    bulkLoan.setInterestRateSpread(BigDecimal.ZERO);
+                    bulkLoan.setDisburseAmount(bulkLoan.getPrincipal());
+                    bulkLoan.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+
+                    // Set customer category - use from customer profile if available, otherwise default to "Individual"
+                    if (customerProfileResponseDto != null && customerProfileResponseDto.getCategoryOfCustomer() != null
+                            && !customerProfileResponseDto.getCategoryOfCustomer().trim().isEmpty()) {
+                        bulkLoan.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
+                    } else if (bulkLoan.getCustomerCategory() == null || bulkLoan.getCustomerCategory().trim().isEmpty()) {
+                        bulkLoan.setCustomerCategory("Individual");
+                    }
+
+                    bulkLoan.setValidationStatus("PENDING");
+                    bulkLoanRequestRepository.save(bulkLoan);
+
+                    log.info("Successfully updated bulk loan request for Customer ID {}: Bulk Loan Request ID = {}", bulkLoan.getCustomerId(), bulkLoan.getRequestId());
+                }
+            } catch (Exception exception) {
+                log.error("Unexpected error processing bulk loan request for Customer ID {}: {}", bulkLoan.getCustomerId(), exception.getMessage(), exception);
+                bulkLoan.setFailureReason("Unexpected error: " + exception.getMessage());
+                bulkLoan.setValidationStatus("FAILED");
+                bulkLoanRequestRepository.save(bulkLoan);
+            }
+        }
+    }
+
+    /**
+     * Maps BulkLoanRequestModel to LoanDto for validation purposes.
+     */
+    private LoanDto mapBulkLoanRequestToLoanDto(BulkLoanRequestModel bulkLoan, ProductResponseDto product) {
+        LoanDto loanDto = new LoanDto();
+
+        loanDto.setCustomerId(bulkLoan.getCustomerId());
+        loanDto.setAcctNo(bulkLoan.getAcctNo());
+        loanDto.setPrincipal(bulkLoan.getPrincipal());
+        loanDto.setInterestRate(bulkLoan.getInterestRate());
+        loanDto.setTenorValue(bulkLoan.getTenorValue());
+        loanDto.setTenorPeriod(bulkLoan.getTenorPeriod());
+
+        if (product != null && product.getResponseData() != null) {
+            loanDto.setProductId(product.getResponseData().getId());
+            loanDto.setProductType(product.getResponseData().getProductTypeId());
+        } else if (bulkLoan.getProductId() != null) {
+            loanDto.setProductId(bulkLoan.getProductId());
+        }
+
+        loanDto.setLoanPurpose(bulkLoan.getLoanPurpose());
+        loanDto.setDisburseAcct(bulkLoan.getDisburseAcct());
+        loanDto.setRepaymentAcct(bulkLoan.getRepaymentAcct());
+        loanDto.setRepaymentStartDate(bulkLoan.getRepaymentStartDate());
+        loanDto.setRepaymentFrequency(bulkLoan.getRepaymentFrequency());
+        loanDto.setRepaymentPattern(bulkLoan.getRepaymentPattern());
+        loanDto.setDisburseMethod(bulkLoan.getDisburseMethod());
+        loanDto.setDisbursementAccountSource(bulkLoan.getDisbursementAccountSource());
+        loanDto.setRepaymentSource(bulkLoan.getRepaymentSource());
+        loanDto.setInterestAccrualOption(bulkLoan.getInterestAccrualOption());
+        loanDto.setRelationshipOfficer(bulkLoan.getRelationshipOfficer());
+        loanDto.setRelationshipOfficerName(bulkLoan.getRelationshipOfficerName());
+        loanDto.setRelationshipOfficerEmail(bulkLoan.getRelationshipOfficerEmail());
+        loanDto.setIsMoratoriumReq(bulkLoan.getIsMoratoriumReq());
+        loanDto.setMoratoriumValue(bulkLoan.getMoratoriumValue());
+        loanDto.setMoratoriumPeriod(bulkLoan.getMoratoriumPeriod());
+        loanDto.setMoratoriumDuration(bulkLoan.getMoratoriumDuration());
+        loanDto.setEquityContribution(bulkLoan.getEquityContribution());
+        loanDto.setLoanRequestType(LoanRequestType.BOOKING);
+        loanDto.setInitiateDisbursement(true);
+        loanDto.setIsDisburseNotificationReq(bulkLoan.getIsDisburseNotificationReq() != null ? bulkLoan.getIsDisburseNotificationReq() : false);
+
+        return loanDto;
     }
 
     private void processLoanUploadRequests(List<LoanUploadModel> loanRequests,
@@ -230,76 +444,73 @@ public class BulkLoanUploadAsyncProcessor {
                     // TODO: Save the updated uploadModel with error status
                 } else {
                     log.info("Product validation successful for Customer ID {}: Product ID = {}", uploadModel.getCustomerId(), uploadModel.getProductId());
-                    // TODO: Continue with loan request processing
-                    LoanRequestModel loanRequestModel = modelMapper.map(loanDto, LoanRequestModel.class);
-                    setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
-                    loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
-                    loanRequestModel.setProductCategoryName(product.getResponseData().getProductCategoryName());
-                    loanRequestModel.setProductName(product.getResponseData().getName());
-                    loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
-                    loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
-                    loanRequestModel.setDateCreated(getCurrentTimestamp());
-                    loanRequestModel.setPreviousPrincipal(loanRequestModel.getPrincipal());
-                    loanRequestModel.setIsSlab(false);
-                    loanRequestModel.setIsInsiderLoan(false);
-                    loanRequestModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
-                    loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
-                    loanRequestModel.setLoanTypeId(product.getResponseData().getProductTypeId());
-                    loanRequestModel.setLoanTypeName(uploadModel.getLoanType());
-                    loanRequestModel.setIsLoanRecord(false);
-                    loanRequestModel.setIsLoanRequest(false);
-                    loanRequestModel.setIsLoanDraft(false);
-                    
+                    BulkLoanRequestModel bulkLoanRequest = modelMapper.map(loanDto, BulkLoanRequestModel.class);
+                    setBulkLoanPenalty(product.getResponseData(), bulkLoanRequest);
+                    bulkLoanRequest.setProductTypeName(product.getResponseData().getProductTypeName());
+                    bulkLoanRequest.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                    bulkLoanRequest.setProductName(product.getResponseData().getName());
+                    bulkLoanRequest.setStatus(LoanStatus.PENDING_APPROVAL);
+                    bulkLoanRequest.setApplicationStage(LoanActivityState.INITIATED);
+                    bulkLoanRequest.setDateCreated(getCurrentTimestamp());
+                    bulkLoanRequest.setPreviousPrincipal(bulkLoanRequest.getPrincipal());
+                    bulkLoanRequest.setIsSlab(false);
+                    bulkLoanRequest.setIsInsiderLoan(false);
+                    bulkLoanRequest.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
+                    bulkLoanRequest.setInterestRateType(InterestRateTypeEnum.FIXED);
+                    bulkLoanRequest.setLoanTypeId(product.getResponseData().getProductTypeId());
+                    bulkLoanRequest.setLoanTypeName(uploadModel.getLoanType());
+                    bulkLoanRequest.setIsLoanRecord(false);
+                    bulkLoanRequest.setIsLoanRequest(false);
+                    bulkLoanRequest.setIsLoanDraft(false);
+
                     // Set grace period requirement based on product configuration
                     if (product.getResponseData().getChargeAndTaxResponse() != null
                             && product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() > 0) {
-                        loanRequestModel.setIsGraceReq(true);
+                        bulkLoanRequest.setIsGraceReq(true);
                     } else {
-                        loanRequestModel.setIsGraceReq(false);
+                        bulkLoanRequest.setIsGraceReq(false);
                     }
-                    
-                    loanRequestModel.setSuperUser(true);
-                    loanRequestModel.setStaff(false);
-                    loanRequestModel.setCurrency(product.getResponseData().getCurrency());
-                    loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-                    loanRequestModel.setTenantId(userProfile.getTenant_id());
-                    loanRequestModel.setRepaymentChannel("Direct Debit");
-                    loanRequestModel.setNotificationChannel("Email");
-                    loanRequestModel.setCreatedById(userProfile.getId());
-                    loanRequestModel.setAccountId(loanDto.getAccountUUID());
-                    loanRequestModel.setBaseInterestRate(BigDecimal.ZERO);
-                    loanRequestModel.setInterestRateSpread(BigDecimal.ZERO);
-                    loanRequestModel.setInitiatorBranch(userProfile.getBranch());
-                    loanRequestModel.setDisburseAmount(loanRequestModel.getPrincipal());
-                    loanRequestModel.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
+
+                    bulkLoanRequest.setSuperUser(true);
+                    bulkLoanRequest.setStaff(false);
+                    bulkLoanRequest.setCurrency(product.getResponseData().getCurrency());
+                    bulkLoanRequest.setRequestStatus(RequestStatusEnum.ACTIVE);
+                    bulkLoanRequest.setTenantId(userProfile.getTenant_id());
+                    bulkLoanRequest.setRepaymentChannel("Direct Debit");
+                    bulkLoanRequest.setNotificationChannel("Email");
+                    bulkLoanRequest.setCreatedById(userProfile.getId());
+                    bulkLoanRequest.setAccountId(loanDto.getAccountUUID());
+                    bulkLoanRequest.setBaseInterestRate(BigDecimal.ZERO);
+                    bulkLoanRequest.setInterestRateSpread(BigDecimal.ZERO);
+                    bulkLoanRequest.setInitiatorBranch(userProfile.getBranch());
+                    bulkLoanRequest.setDisburseAmount(bulkLoanRequest.getPrincipal());
+                    bulkLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
 
                     // Set grace period and value if charge and tax response exists
                     if (product.getResponseData().getChargeAndTaxResponse() != null) {
                         if (product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure() != null) {
-                            loanRequestModel.setGracePeriod(product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure());
-                            loanRequestModel.setGraceValue(product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
+                            bulkLoanRequest.setGracePeriod(product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure());
+                            bulkLoanRequest.setGraceValue(product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
                         }
                     }
 
                     // Set customer category - use from customer profile if available, otherwise default to "Individual"
                     if (customerProfileResponseDto != null && customerProfileResponseDto.getCategoryOfCustomer() != null
                             && !customerProfileResponseDto.getCategoryOfCustomer().trim().isEmpty()) {
-                        loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
-                    } else if (loanRequestModel.getCustomerCategory() == null || loanRequestModel.getCustomerCategory().trim().isEmpty()) {
+                        bulkLoanRequest.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
+                    } else if (bulkLoanRequest.getCustomerCategory() == null || bulkLoanRequest.getCustomerCategory().trim().isEmpty()) {
                         // Default to "Individual" if not set
-                        loanRequestModel.setCustomerCategory("Individual");
+                        bulkLoanRequest.setCustomerCategory("Individual");
                     }
 
-                    loanRequestModel = loanRequestRepository.save(loanRequestModel);
+                    // Set bulk upload tracking fields
+                    bulkLoanRequest.setBatchId(uploadModel.getBatchId());
+                    bulkLoanRequest.setValidationStatus("PENDING");
 
-//                    if (charges != null && !charges.isEmpty()) {
-//                        CommonUtil.validateChargeTaxes(charges, product.getResponseData().getCode());
-//                        chargeService.createChargesInBulkByLoanId(charges,
-//                                loanRequestModel.getRequestId(), true,
-//                                LoanRequestType.RESTRUCTURING.equals(loanDto.getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
-//                    }
-                    log.info("Successfully created loan request for Customer ID {}: Loan Request ID = {}", uploadModel.getCustomerId(), loanRequestModel.getRequestId());
-                    processBulkLoanApproval(loanRequestModel, userProfile);
+                    bulkLoanRequest = bulkLoanRequestRepository.save(bulkLoanRequest);
+
+                    log.info("Successfully created bulk loan request for Customer ID {}: Bulk Loan Request ID = {}", uploadModel.getCustomerId(), bulkLoanRequest.getRequestId());
+                    // Approval is now done separately via the bulk approval endpoint
 
 
                 }
@@ -314,9 +525,15 @@ public class BulkLoanUploadAsyncProcessor {
 
     }
 
-    private void processBulkLoanApproval(LoanRequestModel loanRequestModel, UserProfileDto usecreatedLoan) {
+    public void processBulkLoanApproval(BulkLoanRequestModel bulkLoanRequest, UserProfileDto userProfile) {
         try {
-            log.info("Processing loan approval for Loan Request ID: {}", loanRequestModel.getRequestId());
+            log.info("Processing bulk loan approval for Bulk Loan Request ID: {}", bulkLoanRequest.getRequestId());
+
+            // Copy bulk loan request to LoanRequestModel for processing
+            LoanRequestModel loanRequestModel = new LoanRequestModel();
+            BeanUtils.copyProperties(bulkLoanRequest, loanRequestModel);
+            loanRequestModel.setRequestId(null); // Let it generate a new ID
+
             loanRequestModel.setStatus(LoanStatus.APPROVED);
             loanRequestModel.setApplicationStage(LoanActivityState.APPROVED);
             loanRequestModel.setReviewedBy(loanRequestModel.getCreatedBy());
@@ -327,6 +544,9 @@ public class BulkLoanUploadAsyncProcessor {
             loanRequestModel.setLastModifiedBy(loanRequestModel.getCreatedBy());
             loanRequestModel.setLastModifiedById(loanRequestModel.getCreatedById());
             loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
+
+            // Save LoanRequestModel first to get an ID for account number generation
+            loanRequestModel = loanRequestRepository.save(loanRequestModel);
 
             String loanAccountNumber = CommonUtil.generateUniqueLoanAccountNumber(loanRequestModel, loanRequestRepository);
             loanRequestModel.setLoanAccount(loanAccountNumber);
@@ -344,11 +564,11 @@ public class BulkLoanUploadAsyncProcessor {
 
             LoanModel createdLoan = loanRepository.save(loanModel);
             List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels =
-                    generateRepaymentSchedule(usecreatedLoan, createdLoan);
+                    generateRepaymentSchedule(userProfile, createdLoan);
 
             LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
 
-            log.info("Created loan record with Loan ID: {} for Loan Request ID: {}", createdLoan.getLoanId(), loanRequestModel.getRequestId());
+            log.info("Created loan record with Loan ID: {} for Bulk Loan Request ID: {}", createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
 
             // Update loan request with loan ID and set request status to INACTIVE
             loanRequestModel.setLoanId(createdLoan.getLoanId());
@@ -361,7 +581,7 @@ public class BulkLoanUploadAsyncProcessor {
             loanRepository.save(createdLoan);
 
             // Open internal account for the loan
-            openInternalAccount(loanRequestModel, usecreatedLoan);
+            openInternalAccount(loanRequestModel, userProfile);
 
             // Create and update tranches for disbursement
             Collection<LoanTranchModel> disbursements = commonUtil.approveAndUpdateTranches(loanRequestModel);
@@ -383,16 +603,23 @@ public class BulkLoanUploadAsyncProcessor {
             createdLoan.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
             loanRepository.save(createdLoan);
 
-            log.info("Successfully processed loan approval and disbursement for Loan Request ID: {}, Loan ID: {}",
-                    loanRequestModel.getRequestId(), createdLoan.getLoanId());
+            // Update bulk loan request status
+            bulkLoanRequest.setValidationStatus("APPROVED");
+            bulkLoanRequest.setLoanId(createdLoan.getLoanId());
+            bulkLoanRequest.setStatus(LoanStatus.APPROVED);
+            bulkLoanRequestRepository.save(bulkLoanRequest);
+
+            log.info("Successfully processed bulk loan approval and disbursement for Bulk Loan Request ID: {}, Loan ID: {}",
+                    bulkLoanRequest.getRequestId(), createdLoan.getLoanId());
 
         } catch (Exception e) {
-            log.error("Error processing loan approval for Loan Request ID: {}: {}",
-                    loanRequestModel.getRequestId(), e.getMessage(), e);
-            // Update loan request with error status
-            loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
-            loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
-            loanRequestRepository.save(loanRequestModel);
+            log.error("Error processing bulk loan approval for Bulk Loan Request ID: {}: {}",
+                    bulkLoanRequest.getRequestId(), e.getMessage(), e);
+            // Update bulk loan request with error status
+            bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+            bulkLoanRequest.setValidationStatus("FAILED");
+            bulkLoanRequest.setFailureReason("Failed to process loan approval: " + e.getMessage());
+            bulkLoanRequestRepository.save(bulkLoanRequest);
             throw new RuntimeException("Failed to process loan approval: " + e.getMessage(), e);
         }
     }
@@ -402,15 +629,15 @@ public class BulkLoanUploadAsyncProcessor {
             String accessToken = systemUserAuthenticationService.getSystemUserToken();
             AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(loanRequestModel, propConfigs);
 
-            log.info("BulkLoanUploadAsyncProcessor | openInternalAccount | Opening internal account for Loan Request ID: {}",
+            log.info("BulkLoanProcessorAsync | openInternalAccount | Opening internal account for Loan Request ID: {}",
                     loanRequestModel.getRequestId());
 
             AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
 
-            log.info("BulkLoanUploadAsyncProcessor | openInternalAccount | Successfully opened internal account for Loan Request ID: {}, Response: {}",
+            log.info("BulkLoanProcessorAsync | openInternalAccount | Successfully opened internal account for Loan Request ID: {}, Response: {}",
                     loanRequestModel.getRequestId(), accountOpeningResponse != null ? "Success" : "Null response");
         } catch (Exception e) {
-            log.error("BulkLoanUploadAsyncProcessor | openInternalAccount | Error opening internal account for Loan Request ID: {}: {}",
+            log.error("BulkLoanProcessorAsync | openInternalAccount | Error opening internal account for Loan Request ID: {}: {}",
                     loanRequestModel.getRequestId(), e.getMessage(), e);
             throw new RuntimeException("Failed to open internal account: " + e.getMessage(), e);
         }
@@ -638,6 +865,14 @@ public class BulkLoanUploadAsyncProcessor {
             loanRequestModel.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
         } else {
             loanRequestModel.setPenalInterest(BigDecimal.ZERO);
+        }
+    }
+
+    private void setBulkLoanPenalty(ProductResponseDto.ProductDataDto productDataDto, BulkLoanRequestModel bulkLoanRequest) {
+        if (productDataDto.isHasPenalty() && productDataDto.getChargeAndTaxResponse() != null) {
+            bulkLoanRequest.setPenalInterest(BigDecimal.valueOf(productDataDto.getChargeAndTaxResponse().getInterestRate()));
+        } else {
+            bulkLoanRequest.setPenalInterest(BigDecimal.ZERO);
         }
     }
 

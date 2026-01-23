@@ -1,0 +1,24 @@
+package co.peerless.seabaas.dto.request;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "Request for bulk loan approval by batch ID")
+public class BulkLoanApprovalRequest {
+
+    @NotBlank(message = "Batch ID is required")
+    @Schema(description = "The batch ID of the bulk upload to approve", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String batchId;
+
+    @NotBlank(message = "Status is required")
+    @Schema(description = "The approval status (APPROVE or REJECT)", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String status;
+}
