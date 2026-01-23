@@ -1145,10 +1145,14 @@ public class LoanLiquidationService {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
-                    model.setInterestPaid(model.getInterestPaid().add(obpps.getInterestPaid()));
+                    BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
+                    model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
-                    model.setPenaltyPaid(model.getPenaltyPaid().add(obpps.getPenaltyPaid()));
+                    BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
+                    BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
+                    model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
                     model.setDateFullyPaid(LocalDate.now());
                     break;
                 }
