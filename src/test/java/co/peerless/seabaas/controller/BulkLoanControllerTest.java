@@ -2,7 +2,6 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
-import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -24,11 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
@@ -36,7 +31,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +38,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -554,159 +549,32 @@ class BulkLoanControllerTest {
         @Test
         @DisplayName("Should successfully list bulk loan requests with default pagination")
         void listBulkLoanRequests_Success() {
-            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(5);
-            Page<BulkLoanRequestModel> page = new PageImpl<>(items, PageRequest.of(0, 20), 5);
-
             BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
-                    .summary(null)
-                    .items(page)
                     .build();
 
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
+            when(bulkLoanUploadService.searchBulkLoanRequests(isNull(), any(Pageable.class)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(
-                            0, 20, "dateCreated", "DESC",
-                            null, null, null, null, null, null, null, null, null, null
-                    );
+                    bulkLoanController.listBulkLoanRequests(0, 20);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getData());
-            assertEquals(5, response.getBody().getData().getItems().getContent().size());
-            assertNull(response.getBody().getData().getSummary());
 
-            verify(bulkLoanUploadService).searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class));
-        }
-
-        @Test
-        @DisplayName("Should list bulk loan requests with batch ID and include summary")
-        void listBulkLoanRequests_WithBatchId() {
-            String batchId = "batch-123";
-            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(3);
-            Page<BulkLoanRequestModel> page = new PageImpl<>(items, PageRequest.of(0, 20), 3);
-
-            BulkLoanBatchResponse.BatchSummary summary = BulkLoanBatchResponse.BatchSummary.builder()
-                    .batchId(batchId)
-                    .totalCount(3)
-                    .successfulCount(2)
-                    .failedCount(1)
-                    .totalAmount(BigDecimal.valueOf(30000))
-                    .status("VALIDATED")
-                    .build();
-
-            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
-                    .summary(summary)
-                    .items(page)
-                    .build();
-
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(
-                            0, 20, "dateCreated", "DESC",
-                            batchId, null, null, null, null, null, null, null, null, null
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertNotNull(response.getBody().getData().getSummary());
-            assertEquals(batchId, response.getBody().getData().getSummary().getBatchId());
-            assertEquals(3, response.getBody().getData().getSummary().getTotalCount());
-        }
-
-        @Test
-        @DisplayName("Should list bulk loan requests with search criteria filters")
-        void listBulkLoanRequests_WithFilters() {
-            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(2);
-            Page<BulkLoanRequestModel> page = new PageImpl<>(items, PageRequest.of(0, 10), 2);
-
-            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
-                    .summary(null)
-                    .items(page)
-                    .build();
-
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(
-                            0, 10, "dateCreated", "ASC",
-                            null, "PENDING", LoanStatus.PENDING_APPROVAL, "customer-123",
-                            "ACC001", "Product A", "INDIVIDUAL",
-                            LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31), "search term"
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertEquals(2, response.getBody().getData().getItems().getContent().size());
-
-            verify(bulkLoanUploadService).searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class));
-        }
-
-        @Test
-        @DisplayName("Should return empty page when no results found")
-        void listBulkLoanRequests_EmptyResults() {
-            Page<BulkLoanRequestModel> emptyPage = new PageImpl<>(new ArrayList<>(), PageRequest.of(0, 20), 0);
-
-            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
-                    .summary(null)
-                    .items(emptyPage)
-                    .build();
-
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(
-                            0, 20, "dateCreated", "DESC",
-                            null, null, null, null, null, null, null, null, null, null
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertTrue(response.getBody().getData().getItems().getContent().isEmpty());
-            assertEquals(0, response.getBody().getData().getItems().getTotalElements());
+            verify(bulkLoanUploadService).searchBulkLoanRequests(isNull(), any(Pageable.class));
         }
 
         @Test
         @DisplayName("Should throw BadRequestException on service error")
         void listBulkLoanRequests_ServiceError() {
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
+            when(bulkLoanUploadService.searchBulkLoanRequests(isNull(), any(Pageable.class)))
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.listBulkLoanRequests(
-                            0, 20, "dateCreated", "DESC",
-                            null, null, null, null, null, null, null, null, null, null
-                    ));
+                    () -> bulkLoanController.listBulkLoanRequests(0, 20));
 
-            assertTrue(thrown.getMessage().contains("Error retrieving bulk loan requests"));
-        }
-
-        @Test
-        @DisplayName("Should handle custom pagination and sorting")
-        void listBulkLoanRequests_CustomPaginationAndSorting() {
-            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(5);
-            Page<BulkLoanRequestModel> page = new PageImpl<>(items, PageRequest.of(2, 5, Sort.by(Sort.Direction.ASC, "principal")), 15);
-
-            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
-                    .summary(null)
-                    .items(page)
-                    .build();
-
-            when(bulkLoanUploadService.searchBulkLoanRequests(any(BulkLoanSearchCriteria.class), any(Pageable.class)))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(
-                            2, 5, "principal", "ASC",
-                            null, null, null, null, null, null, null, null, null, null
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertEquals(5, response.getBody().getData().getItems().getContent().size());
-            assertEquals(15, response.getBody().getData().getItems().getTotalElements());
-            assertEquals(2, response.getBody().getData().getItems().getNumber());
+            assertTrue(thrown.getMessage().contains("Error retrieving bulk upload summaries"));
         }
     }
 
@@ -812,11 +680,11 @@ class BulkLoanControllerTest {
                     .items(items)
                     .build();
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId);
+                    bulkLoanController.getBatchByBatchId(batchId, false);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -830,7 +698,7 @@ class BulkLoanControllerTest {
             assertEquals(2, data.getSummary().getFailedCount());
             assertEquals(10, data.getItems().size());
 
-            verify(bulkLoanUploadService).getBatchByBatchId(batchId);
+            verify(bulkLoanUploadService).getBatchByBatchId(batchId, false);
         }
 
         @Test
@@ -838,14 +706,14 @@ class BulkLoanControllerTest {
         void getBatchByBatchId_NotFound() {
             String batchId = "invalid-batch-id";
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenThrow(new BadRequestException("Batch not found with ID: " + batchId));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false));
 
             assertTrue(thrown.getMessage().contains("Batch not found"));
-            verify(bulkLoanUploadService).getBatchByBatchId(batchId);
+            verify(bulkLoanUploadService).getBatchByBatchId(batchId, false);
         }
 
         @Test
@@ -853,11 +721,11 @@ class BulkLoanControllerTest {
         void getBatchByBatchId_UnexpectedError() {
             String batchId = "batch-789";
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false));
 
             assertTrue(thrown.getMessage().contains("Error retrieving batch details"));
         }
@@ -888,11 +756,11 @@ class BulkLoanControllerTest {
                     .items(failedItems)
                     .build();
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId);
+                    bulkLoanController.getBatchByBatchId(batchId, false);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -919,11 +787,11 @@ class BulkLoanControllerTest {
                     .items(new ArrayList<>())
                     .build();
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId);
+                    bulkLoanController.getBatchByBatchId(batchId, false);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -946,15 +814,47 @@ class BulkLoanControllerTest {
                     .items(createMockBulkLoanRequestModels(1))
                     .build();
 
-            when(bulkLoanUploadService.getBatchByBatchId(batchId))
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, false))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId);
+                    bulkLoanController.getBatchByBatchId(batchId, false);
 
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
             assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+        }
+
+        @Test
+        @DisplayName("Should include deleted items when includeDeleted is true")
+        void getBatchByBatchId_IncludeDeleted() {
+            String batchId = "batch-with-deleted";
+
+            BulkLoanBatchResponse.BatchSummary summary = BulkLoanBatchResponse.BatchSummary.builder()
+                    .batchId(batchId)
+                    .totalCount(5)
+                    .successfulCount(3)
+                    .failedCount(2)
+                    .status("VALIDATED")
+                    .build();
+
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(5);
+
+            BulkLoanBatchResponse mockResponse = BulkLoanBatchResponse.builder()
+                    .summary(summary)
+                    .items(items)
+                    .build();
+
+            when(bulkLoanUploadService.getBatchByBatchId(batchId, true))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
+                    bulkLoanController.getBatchByBatchId(batchId, true);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(5, response.getBody().getData().getItems().size());
+
+            verify(bulkLoanUploadService).getBatchByBatchId(batchId, true);
         }
     }
 
@@ -966,11 +866,11 @@ class BulkLoanControllerTest {
         return models;
     }
 
-    private BulkLoanRequestModel createMockBulkLoanRequestModel(String validationStatus) {
+    private BulkLoanRequestModel createMockBulkLoanRequestModel(String statusString) {
         BulkLoanRequestModel model = new BulkLoanRequestModel();
         model.setRequestId(UUID.randomUUID());
         model.setAcctNo("ACC" + UUID.randomUUID().toString().substring(0, 8));
-        model.setValidationStatus(validationStatus);
+        model.setStatus(LoanStatus.valueOf(statusString));
         model.setPrincipal(BigDecimal.valueOf(10000.0));
         model.setInterestRate(BigDecimal.valueOf(5.5));
         model.setTenorValue(12);
