@@ -331,6 +331,15 @@ public class CorporateLoanService {
                     if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                         loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
+                    // Set grace period from product configuration
+                    if (product.getResponseData().getChargeAndTaxResponse() != null
+                            && product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() > 0) {
+                        loanRequestModel.setIsGraceReq(true);
+                        loanRequestModel.setGracePeriod(product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure());
+                        loanRequestModel.setGraceValue(product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
+                    } else {
+                        loanRequestModel.setIsGraceReq(false);
+                    }
 
                     if (request.getLoan().getAcctNo() != null) {
                         AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());

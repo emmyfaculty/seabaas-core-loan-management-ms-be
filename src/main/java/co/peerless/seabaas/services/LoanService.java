@@ -376,6 +376,16 @@ public class LoanService {
                     if (request.getLoan().getInterestRate().compareTo(BigDecimal.ZERO) <= 0)
                         loanRequestModel.setInterestRate(computeLoanInterestRate(request.getLoan()));
 
+                    // Set grace period from product configuration
+                    if (product.getResponseData().getChargeAndTaxResponse() != null
+                            && product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue() > 0) {
+                        loanRequestModel.setIsGraceReq(true);
+                        loanRequestModel.setGracePeriod(product.getResponseData().getChargeAndTaxResponse().getGracePeriodTenure());
+                        loanRequestModel.setGraceValue(product.getResponseData().getChargeAndTaxResponse().getGracePeriodValue());
+                    } else {
+                        loanRequestModel.setIsGraceReq(false);
+                    }
+
                     // if this field has a value then that means the fees have been modified on the front-end,
                     // so we should apply the new fees provided and not the ones defined on the product.
                     if (request.getCharges() == null)
