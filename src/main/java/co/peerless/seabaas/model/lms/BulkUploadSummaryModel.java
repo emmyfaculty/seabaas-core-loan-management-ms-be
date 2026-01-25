@@ -19,7 +19,7 @@ import java.util.UUID;
  * Stores summary information for each bulk loan upload batch.
  */
 @Entity
-@Table(name = "lm_loan_bulk_upload_summary")
+@Table(name = "lm_bulk_loan_upload_summary")
 @Data
 public class BulkUploadSummaryModel {
 

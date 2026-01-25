@@ -184,12 +184,12 @@ public class BulkLoanUploadService {
                     bulkLoan.setLoanTypeName(loanType.name());
                     String validationErrors = validateBulkLoanRequest(bulkLoan);
                     if (validationErrors.isEmpty()) {
-                        bulkLoan.setValidationStatus("PENDING");
+                        bulkLoan.setStatus(LoanStatus.PENDING);
                         bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
                         bulkLoanRequests.add(bulkLoan);
                         log.debug("Added bulk loan request for row {}: acctNo={}", rowIndex + 1, bulkLoan.getAcctNo());
                     } else {
-                        bulkLoan.setValidationStatus("FAILED");
+                        bulkLoan.setStatus(LoanStatus.FAILED);
                         bulkLoan.setFailureReason(validationErrors);
                         bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
                         bulkLoanRequests.add(bulkLoan);
@@ -461,7 +461,7 @@ public class BulkLoanUploadService {
                                                       String fileName, String fileId, String fileUrl, String uploadFileName, String createdBy) {
         int totalCount = savedLoans.size();
         int successfulCount = (int) savedLoans.stream()
-                .filter(loan -> "PENDING".equals(loan.getValidationStatus()))
+                .filter(loan -> "PENDING".equals(loan.getStatus().name()))
                 .count();
         int failedCount = totalCount - successfulCount;
 
@@ -474,7 +474,7 @@ public class BulkLoanUploadService {
         if (successfulCount == 0) {
             status = BulkUploadStatus.FAILED.name();
         } else {
-            status = BulkUploadStatus.VALIDATED.name();
+            status = BulkUploadStatus.VALIDATING.name();
         }
 
         Timestamp now = Timestamp.valueOf(LocalDateTime.now());
@@ -1110,38 +1110,20 @@ public class BulkLoanUploadService {
     }
 
     /**
-     * Search and retrieve bulk loan requests with pagination and filtering.
-     * When batchId is provided, also returns the batch summary.
+     * Search and retrieve bulk upload summaries with pagination.
      *
-     * @param criteria Search criteria for filtering bulk loan requests
      * @param pageable Pagination information
-     * @return BulkLoanPageResponse containing optional summary and paginated items
+     * @return BulkLoanPageResponse containing paginated bulk upload summaries
      */
     public BulkLoanPageResponse searchBulkLoanRequests(BulkLoanSearchCriteria criteria, Pageable pageable) {
-        log.info("Searching bulk loan requests with criteria: batchId={}, status={}, validationStatus={}, page={}, size={}",
-                criteria.getBatchId(), criteria.getStatus(), criteria.getValidationStatus(),
+        log.info("Searching bulk upload summaries with page={}, size={}",
                 pageable.getPageNumber(), pageable.getPageSize());
 
-        Page<BulkLoanRequestModel> results = bulkLoanRequestRepository.findAll(
-                BulkLoanRequestSpecification.withSearchCriteria(criteria),
-                pageable
-        );
+        Page<BulkUploadSummaryModel> results = bulkUploadSummaryRepository.findAllByOrderByCreatedAtDesc(pageable);
 
-        log.info("Found {} bulk loan requests matching criteria", results.getTotalElements());
-
-        // Load summary if batchId is provided
-        BulkLoanBatchResponse.BatchSummary summary = null;
-        if (criteria.getBatchId() != null && !criteria.getBatchId().trim().isEmpty()) {
-            summary = bulkUploadSummaryRepository.findByBatchId(criteria.getBatchId())
-                    .map(BulkLoanBatchResponse.BatchSummary::fromEntity)
-                    .orElse(null);
-            if (summary != null) {
-                log.info("Loaded batch summary for batchId: {}", criteria.getBatchId());
-            }
-        }
+        log.info("Found {} bulk upload summaries", results.getTotalElements());
 
         return BulkLoanPageResponse.builder()
-                .summary(summary)
                 .items(results)
                 .build();
     }
@@ -1165,15 +1147,20 @@ public class BulkLoanUploadService {
      * @return BulkLoanBatchResponse containing summary and items
      * @throws BadRequestException if batch not found
      */
-    public BulkLoanBatchResponse getBatchByBatchId(String batchId) {
-        log.info("Retrieving batch details for batchId: {}", batchId);
+    public BulkLoanBatchResponse getBatchByBatchId(String batchId, boolean includeDeleted) {
+        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
 
         // Get the batch summary
         BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
-        // Get all items in the batch
-        List<BulkLoanRequestModel> items = bulkLoanRequestRepository.findByBatchId(batchId);
+        // Get all items in the batch (by default, only fetch non-deleted items)
+        List<BulkLoanRequestModel> items;
+        if (includeDeleted) {
+            items = bulkLoanRequestRepository.findByBatchId(batchId);
+        } else {
+            items = bulkLoanRequestRepository.findByBatchIdAndIsDeleted(batchId, false);
+        }
 
         log.info("Found batch with {} items for batchId: {}", items.size(), batchId);
 
@@ -1181,6 +1168,37 @@ public class BulkLoanUploadService {
                 .summary(BulkLoanBatchResponse.BatchSummary.fromEntity(summary))
                 .items(items)
                 .build();
+    }
+
+    /**
+     * Soft delete one or more bulk loan requests by setting isDeleted to true.
+     *
+     * @param requestIds List of UUIDs of the bulk loan requests to delete
+     * @return The number of requests successfully deleted
+     * @throws BadRequestException if no valid request IDs are provided
+     */
+    public int deleteBulkLoanRequests(List<UUID> requestIds) {
+        if (requestIds == null || requestIds.isEmpty()) {
+            throw new BadRequestException("No request IDs provided for deletion");
+        }
+
+        log.info("Soft deleting {} bulk loan request(s)", requestIds.size());
+
+        List<BulkLoanRequestModel> requests = bulkLoanRequestRepository.findByRequestIdIn(requestIds);
+
+        if (requests.isEmpty()) {
+            throw new BadRequestException("No bulk loan requests found with the provided IDs");
+        }
+
+        for (BulkLoanRequestModel request : requests) {
+            request.setIsDeleted(true);
+        }
+
+        bulkLoanRequestRepository.saveAll(requests);
+
+        log.info("Successfully soft deleted {} bulk loan request(s)", requests.size());
+
+        return requests.size();
     }
 }
 

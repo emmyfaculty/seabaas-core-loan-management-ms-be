@@ -1,5 +1,5 @@
 -- Create bulk upload summary table to track batch upload statistics
-CREATE TABLE lm_loan_bulk_upload_summary (
+CREATE TABLE lm_bulk_loan_upload_summary (
     lm_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lm_batch_id VARCHAR(100) NOT NULL UNIQUE,
     lm_total_count INTEGER DEFAULT 0,
@@ -17,9 +17,9 @@ CREATE TABLE lm_loan_bulk_upload_summary (
     lm_date_updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_lm_loan_bulk_upload_summary_batch_id ON lm_loan_bulk_upload_summary (lm_batch_id);
-CREATE INDEX idx_lm_loan_bulk_upload_summary_status ON lm_loan_bulk_upload_summary (lm_status);
-CREATE INDEX idx_lm_lm_loan_bulk_upload_summary_date_created_at ON lm_loan_bulk_upload_summary (lm_date_created_at);
+CREATE INDEX idx_lm_bulk_loan_upload_summary_batch_id ON lm_bulk_loan_upload_summary (lm_batch_id);
+CREATE INDEX idx_lm_bulk_loan_upload_summary_status ON lm_bulk_loan_upload_summary (lm_status);
+CREATE INDEX idx_lm_bulk_loan_upload_summary_date_created_at ON lm_bulk_loan_upload_summary (lm_date_created_at);
 
 -- Add batch_id and upload_file_name columns to lm_loan_upload table
 ALTER TABLE lm_loan_upload ADD COLUMN lm_batch_id VARCHAR(100) DEFAULT NULL;
