@@ -16,7 +16,7 @@ public interface BulkLoanRequestRepository extends JpaRepository<BulkLoanRequest
 
     List<BulkLoanRequestModel> findByBatchId(String batchId);
 
-    List<BulkLoanRequestModel> findByBatchIdAndValidationStatus(String batchId, String validationStatus);
+    List<BulkLoanRequestModel> findByBatchIdAndIsDeleted(String batchId, Boolean isDeleted);
 
     List<BulkLoanRequestModel> findByBatchIdAndStatus(String batchId, LoanStatus status);
 
@@ -26,5 +26,6 @@ public interface BulkLoanRequestRepository extends JpaRepository<BulkLoanRequest
 
     Page<BulkLoanRequestModel> findByStatusOrderByDateCreatedDesc(LoanStatus status, Pageable pageable);
 
-    Page<BulkLoanRequestModel> findByValidationStatusOrderByDateCreatedDesc(String validationStatus, Pageable pageable);
+    List<BulkLoanRequestModel> findByRequestIdIn(List<UUID> requestIds);
+
 }

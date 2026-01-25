@@ -2,7 +2,7 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
-import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
+import co.peerless.seabaas.dto.request.DeleteBulkLoanRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -10,7 +10,6 @@ import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
-import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.ExcelProcessingException;
@@ -29,11 +28,10 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,7 +41,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -118,7 +115,7 @@ public class BulkLoanController {
             List<BulkLoanRequestModel> failedRecords = new ArrayList<>();
 
             for (BulkLoanRequestModel loan : bulkLoanRequests) {
-                if ("FAILED".equals(loan.getValidationStatus())) {
+                if ("FAILED".equals(loan.getStatus().name())) {
                     failedRecords.add(loan);
                 } else {
                     successfulRecords.add(loan);
@@ -283,17 +280,14 @@ public class BulkLoanController {
     }
 
     @Operation(
-            summary = "List bulk loan requests with pagination and search",
-            description = "Retrieves a paginated list of bulk loan requests with optional search criteria. " +
-                    "Supports filtering by batch ID, status, validation status, customer ID, account number, " +
-                    "product name, loan type, date range, and general search term. " +
-                    "When filtering by batchId, the response includes the batch summary.",
+            summary = "List bulk upload summaries with pagination",
+            description = "Retrieves a paginated list of bulk upload summaries ordered by creation date.",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Bulk loan requests retrieved successfully",
+                    description = "Bulk upload summaries retrieved successfully",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ResponseBodyWrapperDto.class)
@@ -315,54 +309,16 @@ public class BulkLoanController {
             @Parameter(description = "Page number (0-based)", example = "0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size", example = "20")
-            @RequestParam(defaultValue = "20") int size,
-            @Parameter(description = "Sort field", example = "dateCreated")
-            @RequestParam(defaultValue = "dateCreated") String sortBy,
-            @Parameter(description = "Sort direction (ASC or DESC)", example = "DESC")
-            @RequestParam(defaultValue = "DESC") String sortDirection,
-            @Parameter(description = "Batch ID to filter by (when provided, includes batch summary in response)")
-            @RequestParam(required = false) String batchId,
-            @Parameter(description = "Validation status (PENDING, FAILED, APPROVED)")
-            @RequestParam(required = false) String validationStatus,
-            @Parameter(description = "Loan status")
-            @RequestParam(required = false) LoanStatus status,
-            @Parameter(description = "Customer ID to filter by")
-            @RequestParam(required = false) String customerId,
-            @Parameter(description = "Account number to filter by")
-            @RequestParam(required = false) String accountNumber,
-            @Parameter(description = "Product name to filter by")
-            @RequestParam(required = false) String productName,
-            @Parameter(description = "Loan type name to filter by")
-            @RequestParam(required = false) String loanTypeName,
-            @Parameter(description = "Created date from (inclusive)")
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @Parameter(description = "Created date to (inclusive)")
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
-            @Parameter(description = "Search term for general text search")
-            @RequestParam(required = false) String searchTerm) {
+            @RequestParam(defaultValue = "20") int size) {
         try {
-            Sort sort = Sort.by(Sort.Direction.fromString(sortDirection), sortBy);
-            Pageable pageable = PageRequest.of(page, size, sort);
+            Pageable pageable = PageRequest.of(page, size);
 
-            BulkLoanSearchCriteria criteria = BulkLoanSearchCriteria.builder()
-                    .batchId(batchId)
-                    .validationStatus(validationStatus)
-                    .status(status)
-                    .customerId(customerId)
-                    .accountNumber(accountNumber)
-                    .productName(productName)
-                    .loanTypeName(loanTypeName)
-                    .dateFrom(dateFrom)
-                    .dateTo(dateTo)
-                    .searchTerm(searchTerm)
-                    .build();
-
-            BulkLoanPageResponse results = bulkLoanUploadService.searchBulkLoanRequests(criteria, pageable);
+            BulkLoanPageResponse results = bulkLoanUploadService.searchBulkLoanRequests(null, pageable);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), results));
         } catch (Exception e) {
-            log.error("Error listing bulk loan requests: {}", e.getMessage(), e);
-            throw new BadRequestException("Error retrieving bulk loan requests: " + e.getMessage());
+            log.error("Error listing bulk upload summaries: {}", e.getMessage(), e);
+            throw new BadRequestException("Error retrieving bulk upload summaries: " + e.getMessage());
         }
     }
 
@@ -410,9 +366,50 @@ public class BulkLoanController {
     }
 
     @Operation(
+            summary = "Delete bulk loan requests",
+            description = "Soft deletes one or more bulk loan requests by setting isDeleted to true.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk loan requests deleted successfully",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "One or more bulk loan requests not found",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @DeleteMapping
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLoanRequests(
+            @RequestBody DeleteBulkLoanRequest request) {
+        try {
+            log.info("Deleting {} bulk loan request(s)", request.getRequestIds().size());
+
+            int deletedCount = bulkLoanUploadService.deleteBulkLoanRequests(request.getRequestIds());
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), 
+                    String.format("%d loan request(s) deleted successfully", deletedCount)));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error deleting bulk loan requests: {}", e.getMessage(), e);
+            throw new BadRequestException("Error deleting bulk loan requests: " + e.getMessage());
+        }
+    }
+
+    @Operation(
             summary = "Get batch details by batch ID",
             description = "Retrieves the batch summary and all bulk loan requests in the batch. " +
-                    "Returns comprehensive information including upload status, file details, and all loan items.",
+                    "Returns comprehensive information including upload status, file details, and all loan items. " +
+                    "By default, only non-deleted items are returned. Set includeDeleted=true to include deleted items.",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
@@ -438,11 +435,13 @@ public class BulkLoanController {
     @GetMapping("/batch/{batchId}")
     public ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> getBatchByBatchId(
             @Parameter(description = "Batch ID to retrieve", required = true, example = "batch-123-456")
-            @PathVariable String batchId) {
+            @PathVariable String batchId,
+            @Parameter(description = "Include deleted items in the response", example = "false")
+            @RequestParam(defaultValue = "false") boolean includeDeleted) {
         try {
-            log.info("Retrieving batch details for batchId: {}", batchId);
+            log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
 
-            BulkLoanBatchResponse batchResponse = bulkLoanUploadService.getBatchByBatchId(batchId);
+            BulkLoanBatchResponse batchResponse = bulkLoanUploadService.getBatchByBatchId(batchId, includeDeleted);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), batchResponse));
         } catch (BadRequestException e) {

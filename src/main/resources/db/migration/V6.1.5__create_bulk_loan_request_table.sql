@@ -4,7 +4,6 @@ CREATE TABLE lm_bulk_loan_management_request (
 
     -- Bulk upload tracking fields
     lm_batch_id VARCHAR(100),
-    lm_validation_status VARCHAR(50),
     lm_failure_reason VARCHAR(2000),
 
     -- Standard loan request fields
@@ -130,7 +129,8 @@ CREATE TABLE lm_bulk_loan_management_request (
     lm_originating_branch VARCHAR(255),
     lm_is_slab BOOLEAN DEFAULT FALSE,
     lm_custom_date_range JSONB,
-    lm_penal_interest NUMERIC(19, 4)
+    lm_penal_interest NUMERIC(19, 4),
+    lm_is_deleted BOOLEAN DEFAULT FALSE,
 );
 
 -- Create indexes for better query performance

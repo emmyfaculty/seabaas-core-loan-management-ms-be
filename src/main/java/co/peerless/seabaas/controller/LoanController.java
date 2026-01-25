@@ -5,7 +5,6 @@ import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
-import co.peerless.seabaas.dto.request.RepaymentRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;

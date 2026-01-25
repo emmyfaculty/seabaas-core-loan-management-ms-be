@@ -2,7 +2,7 @@ package co.peerless.seabaas.enums;
 
 public enum BulkUploadStatus {
     PENDING,
-    PROCESSING,
+    VALIDATING,
     VALIDATED,
     FAILED
 }

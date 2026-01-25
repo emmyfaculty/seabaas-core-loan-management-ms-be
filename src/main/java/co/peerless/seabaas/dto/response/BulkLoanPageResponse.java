@@ -1,6 +1,6 @@
 package co.peerless.seabaas.dto.response;
 
-import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
+import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,12 +12,9 @@ import org.springframework.data.domain.Page;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Paginated response containing optional batch summary and bulk loan requests")
+@Schema(description = "Paginated response containing bulk upload summaries")
 public class BulkLoanPageResponse {
 
-    @Schema(description = "Batch summary information (only present when filtering by batchId)")
-    private BulkLoanBatchResponse.BatchSummary summary;
-
-    @Schema(description = "Paginated list of bulk loan requests")
-    private Page<BulkLoanRequestModel> items;
+    @Schema(description = "Paginated list of bulk upload summaries")
+    private Page<BulkUploadSummaryModel> items;
 }

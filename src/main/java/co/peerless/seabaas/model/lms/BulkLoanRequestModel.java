@@ -68,11 +68,11 @@ public class BulkLoanRequestModel implements Serializable {
     @Column(name = "lm_batch_id")
     private String batchId;
 
-    @Column(name = "lm_validation_status")
-    private String validationStatus;
-
     @Column(name = "lm_failure_reason", length = 2000)
     private String failureReason;
+
+    @Column(name = "lm_is_deleted")
+    private Boolean isDeleted = false;
 
     // Standard loan request fields
     @Column(name = "lm_customer_name")
