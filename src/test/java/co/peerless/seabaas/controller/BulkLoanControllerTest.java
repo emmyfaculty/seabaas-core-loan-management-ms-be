@@ -266,7 +266,7 @@ class BulkLoanControllerTest {
                     .message("Processed 5 bulk loan requests: 5 approved, 0 failed")
                     .build();
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-123", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-123", "APPROVE", null))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
@@ -282,7 +282,7 @@ class BulkLoanControllerTest {
             assertEquals(5, data.getApprovedCount());
             assertEquals(0, data.getFailedCount());
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("batch-123", "APPROVE");
+            verify(bulkLoanUploadService).processBulkLoanApproval("batch-123", "APPROVE", null);
         }
 
         @Test
@@ -300,7 +300,7 @@ class BulkLoanControllerTest {
                     .message("Processed 3 bulk loan requests: 0 approved, 3 failed")
                     .build();
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-456", "REJECT"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-456", "REJECT", null))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
@@ -311,7 +311,7 @@ class BulkLoanControllerTest {
             assertEquals(0, data.getApprovedCount());
             assertEquals(3, data.getFailedCount());
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("batch-456", "REJECT");
+            verify(bulkLoanUploadService).processBulkLoanApproval("batch-456", "REJECT", null);
         }
 
         @Test
@@ -321,12 +321,12 @@ class BulkLoanControllerTest {
             request.setBatchId("invalid-batch");
             request.setStatus("APPROVE");
 
-            when(bulkLoanUploadService.processBulkLoanApproval("invalid-batch", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("invalid-batch", "APPROVE", null))
                     .thenThrow(new BadRequestException("Batch not found with ID: invalid-batch"));
 
             assertThrows(BadRequestException.class, () -> bulkLoanController.bulkApprove(request));
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("invalid-batch", "APPROVE");
+            verify(bulkLoanUploadService).processBulkLoanApproval("invalid-batch", "APPROVE", null);
         }
 
         @Test
@@ -336,7 +336,7 @@ class BulkLoanControllerTest {
             request.setBatchId("batch-789");
             request.setStatus("APPROVE");
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-789", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-789", "APPROVE", null))
                     .thenThrow(new RuntimeException("Database connection failed"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,

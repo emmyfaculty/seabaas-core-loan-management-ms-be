@@ -401,32 +401,32 @@ public class BulkLoanProcessorAsync {
             loanModel.setLoanId(UUID.randomUUID());
             
             // Generate unique loan account number using bulk loan request data
-            String loanAccountNumber  = commonUtil.generateUniqueLoanAccountNumber(bulkLoanRequest, loanRepository);
+            String loanAccountNumber  = commonUtil.generateUniqueLoanAccountNumber(loanModel, loanRepository);
 
             loanModel.setLoanAccount(loanAccountNumber);
             log.info("Generated loan account number: {} for Bulk Loan Request ID: {}", loanAccountNumber, bulkLoanRequest.getRequestId());
 
             // Set loan model properties
             loanModel.setStatus(LoanStatus.DISBURSED);
+            loanModel.setRequestId(bulkLoanRequest.getRequestId());
             loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
             loanModel.setIsLoanRecord(true);
             loanModel.setIsLoanRequest(false);
             loanModel.setIsGraceReq(false);
-            loanModel.setReviewedBy(bulkLoanRequest.getCreatedBy());
-            loanModel.setReviewedById(bulkLoanRequest.getCreatedById());
+            loanModel.setReviewedBy(loanModel.getCreatedBy());
+            loanModel.setReviewedById(loanModel.getCreatedById());
             loanModel.setReviewedDate(getCurrentTimestamp());
-            loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(bulkLoanRequest.getCustomerBranch()));
+            loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(loanModel.getCustomerBranch()));
             loanModel.setReviewerComment(comment != null && !comment.trim().isEmpty() 
                     ? comment : "Bulk loan upload approved");
-            loanModel.setLastModifiedBy(bulkLoanRequest.getCreatedBy());
-            loanModel.setLastModifiedById(bulkLoanRequest.getCreatedById());
+            loanModel.setLastModifiedBy(loanModel.getCreatedBy());
+            loanModel.setLastModifiedById(loanModel.getCreatedById());
             loanModel.setLastModifiedDate(getCurrentTimestamp());
-            
+
             log.info("Preparing loan record for Bulk Loan Request ID: {}", bulkLoanRequest.getRequestId());
 
             // Generate repayment schedule (using temporary loan model)
-            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels =
-                    generateRepaymentSchedule(userProfile, loanModel);
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
 
             LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
 
@@ -447,7 +447,7 @@ public class BulkLoanProcessorAsync {
             auditMetaInfoDto.setLoanAmount(bulkLoanRequest.getPrincipal().toString());
             auditMetaInfoDto.setLoanProductName(bulkLoanRequest.getProductName());
 
-            disburseBulkLoan(loanModel, bulkLoanRequest, loanMap, auditMetaInfoDto);
+            disburseBulkLoan(loanModel, loanMap, auditMetaInfoDto);
             LoanModel createdLoan = loanRepository.save(loanModel);
             log.info("Successfully saved loan record with Loan ID: {} for Bulk Loan Request ID: {}", 
                     createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
@@ -475,26 +475,6 @@ public class BulkLoanProcessorAsync {
             throw new RuntimeException("Failed to process loan approval: " + e.getMessage(), e);
         }
     }
-
-    private void openInternalAccount(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
-        try {
-            String accessToken = systemUserAuthenticationService.getSystemUserToken();
-            AccountOpeningRequestDto accountOpeningRequestDto = commonUtil.formulateAccountOpeningRequest(loanRequestModel, propConfigs);
-
-            log.info("BulkLoanProcessorAsync | openInternalAccount | Opening internal account for Loan Request ID: {}",
-                    loanRequestModel.getRequestId());
-
-            AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(accountOpeningRequestDto, accessToken).getBody();
-
-            log.info("BulkLoanProcessorAsync | openInternalAccount | Successfully opened internal account for Loan Request ID: {}, Response: {}",
-                    loanRequestModel.getRequestId(), accountOpeningResponse != null ? "Success" : "Null response");
-        } catch (Exception e) {
-            log.error("BulkLoanProcessorAsync | openInternalAccount | Error opening internal account for Loan Request ID: {}: {}",
-                    loanRequestModel.getRequestId(), e.getMessage(), e);
-            throw new RuntimeException("Failed to open internal account: " + e.getMessage(), e);
-        }
-    }
-
 
     /**
      * Opens internal account for bulk loan using LoanModel directly
@@ -543,31 +523,25 @@ public class BulkLoanProcessorAsync {
      * which handles charges, taxes, tranches, and journal entries.
      * 
      * @param loanModel The loan model to disburse
-     * @param bulkLoanRequest The bulk loan request containing disbursement details
      * @param loanMap Map to store loan-related information
      * @param auditMetaInfoDto Audit metadata for the disbursement transaction
      */
-    private void disburseBulkLoan(LoanModel loanModel, BulkLoanRequestModel bulkLoanRequest, 
+    private void disburseBulkLoan(LoanModel loanModel,
                                   Map<String, String> loanMap, AuditMetaInfoDto auditMetaInfoDto) {
         try {
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Starting disbursement for Loan Account: {} with principal: {}",
                     loanModel.getLoanAccount(), loanModel.getPrincipal());
             LoanRequestModel tempLoanRequest = new LoanRequestModel();
-            BeanUtils.copyProperties(bulkLoanRequest, tempLoanRequest);
+            BeanUtils.copyProperties(loanModel, tempLoanRequest);
             tempLoanRequest.setLoanId(loanModel.getLoanId());
             tempLoanRequest.setLoanAccount(loanModel.getLoanAccount());
             tempLoanRequest.setStatus(LoanStatus.APPROVED);
             tempLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
             tempLoanRequest.setIsLoanRequest(true);
             tempLoanRequest.setIsLoanRecord(false);
-            
-            // Set flag to apply default product fees
-            // The disbursement service will automatically derive and apply charges from product configuration
             tempLoanRequest.setApplyDefaultProductFees(true);
-            
-            // Create a single default tranch for full principal disbursement
-            Collection<LoanTranchModel> tranches = createDefaultTranchForBulkLoan(bulkLoanRequest, loanModel.getLoanId());
-            
+            Collection<LoanTranchModel> tranches = new ArrayList<>();
+
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Delegating to existing disbursement service with {} tranch(es). " +
                     "Charges will be automatically derived from product configuration.", tranches.size());
             loanDisbursementService.disburseLoanToCustomer(tempLoanRequest, tranches, loanMap, auditMetaInfoDto);
@@ -591,18 +565,20 @@ public class BulkLoanProcessorAsync {
      * @param loanId The loan ID
      * @return Collection containing a single default tranch
      */
-    private Collection<LoanTranchModel> createDefaultTranchForBulkLoan(BulkLoanRequestModel bulkLoanRequest, UUID loanId) {
+    private Collection<LoanTranchModel> createDefaultTranchForBulkLoan(LoanModel bulkLoanRequest, UUID loanId) {
         LoanTranchModel defaultTranch = new LoanTranchModel();
         defaultTranch.setLoanId(loanId);
         defaultTranch.setTranchId(1);
         defaultTranch.setAmount(bulkLoanRequest.getPrincipal());
+        defaultTranch.setApplicableTranchMethod(bulkLoanRequest.getApplicableTranchMethod());
+        defaultTranch.setDisburseMethod(bulkLoanRequest.getDisburseMethod());
         defaultTranch.setTranchStatus(LoanStatus.APPROVED);
         defaultTranch.setDisbursementStatus(DisbursementStatusEnum.PENDING);
         defaultTranch.setScheduledDisbursementDate(LocalDateTime.now());
         defaultTranch.setCreatedBy(bulkLoanRequest.getCreatedBy());
         defaultTranch.setCreatedById(bulkLoanRequest.getCreatedById());
         defaultTranch.setDateCreated(LocalDateTime.now());
-        
+        defaultTranch.setRequestId(bulkLoanRequest.getRequestId());
         List<LoanTranchModel> tranches = new ArrayList<>();
         tranches.add(defaultTranch);
         

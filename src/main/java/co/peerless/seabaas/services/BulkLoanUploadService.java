@@ -1064,11 +1064,9 @@ public class BulkLoanUploadService {
 
             // Update summary status
             if (failedCount == 0) {
-                summary.setStatus(BulkUploadStatus.VALIDATED.name());
+                summary.setStatus(BulkUploadStatus.APPROVED.name());
             } else if (approvedCount == 0) {
                 summary.setStatus(BulkUploadStatus.FAILED.name());
-            } else {
-                summary.setStatus("PARTIALLY_VALIDATED");
             }
         } else if ("REJECT".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
@@ -1078,7 +1076,7 @@ public class BulkLoanUploadService {
                 bulkLoanRequestRepository.save(bulkLoanRequest);
                 failedCount++;
             }
-            summary.setStatus(BulkUploadStatus.FAILED.name());
+            summary.setStatus(BulkUploadStatus.REJECTED.name());
         } else {
             throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
         }

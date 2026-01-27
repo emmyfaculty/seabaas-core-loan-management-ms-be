@@ -1,5 +1,8 @@
 package co.peerless.seabaas.controller;
 
+import co.peerless.seabaas.dto.mapper.DocumentUploadMapper;
+import co.peerless.seabaas.dto.request.DocumentSearchRequest;
+import co.peerless.seabaas.dto.response.DocumentUploadResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.DocumentUploadModel;
@@ -12,12 +15,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.sql.Timestamp;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +38,9 @@ class DocumentUploadControllerTest {
 
     @Mock
     private DocumentUploadService documentUploadService;
+
+    @Mock
+    private DocumentUploadMapper documentUploadMapper;
 
     @InjectMocks
     private DocumentUploadController documentUploadController;
@@ -53,8 +64,25 @@ class DocumentUploadControllerTest {
         @Test
         @DisplayName("Should successfully upload document with upload type")
         void uploadDocument_Success() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel savedDocument = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("81318176-6841-4d92-8ce2-75ccbfb8a6ed")
+                    .key("mandate/b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
+                    .fileName("b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
+                    .originalFilename("Bulk Loan Booking Template.csv")
+                    .documentType("Others")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .providerName("AWS_S3")
+                    .serviceName("loan management")
+                    .url("https://develop-document-management.core.bepeerless.co/api/v1/docs/view/81318176-6841-4d92-8ce2-75ccbfb8a6ed")
+                    .success(true)
+                    .message("File uploaded successfully")
+                    .dateCreated(new Timestamp(System.currentTimeMillis()))
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("81318176-6841-4d92-8ce2-75ccbfb8a6ed")
                     .key("mandate/b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
                     .fileName("b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
@@ -71,8 +99,9 @@ class DocumentUploadControllerTest {
 
             when(documentUploadService.uploadAndSaveDocument(any(), any(), any(), any(), any(), any()))
                     .thenReturn(savedDocument);
+            when(documentUploadMapper.toDto(savedDocument)).thenReturn(responseDto);
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.uploadDocument(
                             templateFile,
                             "AWS_S3",
@@ -86,7 +115,7 @@ class DocumentUploadControllerTest {
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getData());
 
-            DocumentUploadModel data = response.getBody().getData();
+            DocumentUploadResponseDto data = response.getBody().getData();
             assertTrue(data.getSuccess());
             assertEquals("File uploaded successfully", data.getMessage());
             assertEquals("81318176-6841-4d92-8ce2-75ccbfb8a6ed", data.getDocumentId());
@@ -102,13 +131,22 @@ class DocumentUploadControllerTest {
                     eq(null),
                     eq("BULK_LOAN_TEMPLATE")
             );
+            verify(documentUploadMapper).toDto(savedDocument);
         }
 
         @Test
         @DisplayName("Should successfully upload document with base64String")
         void uploadDocument_WithBase64String() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel savedDocument = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("test-id")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .success(true)
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("test-id")
                     .uploadType("BULK_LOAN_TEMPLATE")
                     .success(true)
@@ -116,10 +154,11 @@ class DocumentUploadControllerTest {
 
             when(documentUploadService.uploadAndSaveDocument(any(), any(), any(), any(), any(), any()))
                     .thenReturn(savedDocument);
+            when(documentUploadMapper.toDto(savedDocument)).thenReturn(responseDto);
 
             String base64String = "SGVsbG8gV29ybGQ=";
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.uploadDocument(
                             templateFile,
                             "AWS_S3",
@@ -139,6 +178,7 @@ class DocumentUploadControllerTest {
                     eq(base64String),
                     eq("BULK_LOAN_TEMPLATE")
             );
+            verify(documentUploadMapper).toDto(savedDocument);
         }
 
         @Test
@@ -184,16 +224,24 @@ class DocumentUploadControllerTest {
         @Test
         @DisplayName("Should return correct response status")
         void uploadDocument_CorrectResponseStatus() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel savedDocument = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("test-id")
+                    .success(true)
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("test-id")
                     .success(true)
                     .build();
 
             when(documentUploadService.uploadAndSaveDocument(any(), any(), any(), any(), any(), any()))
                     .thenReturn(savedDocument);
+            when(documentUploadMapper.toDto(savedDocument)).thenReturn(responseDto);
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.uploadDocument(
                             templateFile,
                             "AWS_S3",
@@ -212,8 +260,16 @@ class DocumentUploadControllerTest {
         @Test
         @DisplayName("Should successfully upload document with different upload type")
         void uploadDocument_DifferentUploadType() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel savedDocument = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("doc-id")
+                    .uploadType("SUPPORTING_DOCUMENT")
+                    .success(true)
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("doc-id")
                     .uploadType("SUPPORTING_DOCUMENT")
                     .success(true)
@@ -221,8 +277,9 @@ class DocumentUploadControllerTest {
 
             when(documentUploadService.uploadAndSaveDocument(any(), any(), any(), any(), any(), any()))
                     .thenReturn(savedDocument);
+            when(documentUploadMapper.toDto(savedDocument)).thenReturn(responseDto);
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.uploadDocument(
                             templateFile,
                             "AWS_S3",
@@ -243,6 +300,7 @@ class DocumentUploadControllerTest {
                     eq(null),
                     eq("SUPPORTING_DOCUMENT")
             );
+            verify(documentUploadMapper).toDto(savedDocument);
         }
     }
 
@@ -253,8 +311,25 @@ class DocumentUploadControllerTest {
         @Test
         @DisplayName("Should successfully get latest bulk loan template")
         void getLatestBulkLoanTemplate_Success() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel latestTemplate = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("latest-doc-id")
+                    .key("mandate/latest-template.csv")
+                    .fileName("latest-template.csv")
+                    .originalFilename("Bulk Loan Booking Template.csv")
+                    .documentType("Others")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .providerName("AWS_S3")
+                    .serviceName("loan management")
+                    .url("https://example.com/docs/view/latest-doc-id")
+                    .success(true)
+                    .message("File uploaded successfully")
+                    .dateCreated(new Timestamp(System.currentTimeMillis()))
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("latest-doc-id")
                     .key("mandate/latest-template.csv")
                     .fileName("latest-template.csv")
@@ -271,20 +346,22 @@ class DocumentUploadControllerTest {
 
             when(documentUploadService.getLatestBulkLoanTemplate())
                     .thenReturn(latestTemplate);
+            when(documentUploadMapper.toDto(latestTemplate)).thenReturn(responseDto);
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.getLatestBulkLoanTemplate();
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getData());
 
-            DocumentUploadModel data = response.getBody().getData();
+            DocumentUploadResponseDto data = response.getBody().getData();
             assertEquals("latest-doc-id", data.getDocumentId());
             assertEquals("BULK_LOAN_TEMPLATE", data.getUploadType());
             assertEquals("Bulk Loan Booking Template.csv", data.getOriginalFilename());
 
             verify(documentUploadService).getLatestBulkLoanTemplate();
+            verify(documentUploadMapper).toDto(latestTemplate);
         }
 
         @Test
@@ -315,8 +392,16 @@ class DocumentUploadControllerTest {
         @Test
         @DisplayName("Should return correct response status")
         void getLatestBulkLoanTemplate_CorrectResponseStatus() {
+            UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel latestTemplate = DocumentUploadModel.builder()
-                    .id(UUID.randomUUID())
+                    .id(documentUuid)
+                    .documentId("test-id")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .success(true)
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
                     .documentId("test-id")
                     .uploadType("BULK_LOAN_TEMPLATE")
                     .success(true)
@@ -324,14 +409,403 @@ class DocumentUploadControllerTest {
 
             when(documentUploadService.getLatestBulkLoanTemplate())
                     .thenReturn(latestTemplate);
+            when(documentUploadMapper.toDto(latestTemplate)).thenReturn(responseDto);
 
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadModel>> response =
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
                     documentUploadController.getLatestBulkLoanTemplate();
 
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
             assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+        }
+    }
+
+    @Nested
+    @DisplayName("Search Documents Endpoint Tests")
+    class SearchDocumentsTests {
+
+        @Test
+        @DisplayName("Should successfully search documents with all criteria")
+        void searchDocuments_WithAllCriteria() {
+            UUID doc1Id = UUID.randomUUID();
+            UUID doc2Id = UUID.randomUUID();
+
+            DocumentUploadResponseDto dto1 = DocumentUploadResponseDto.builder()
+                    .id(doc1Id)
+                    .documentId("doc-id-1")
+                    .fileName("template1.csv")
+                    .originalFilename("Template1.csv")
+                    .documentType("Others")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .providerName("AWS_S3")
+                    .serviceName("loan management")
+                    .success(true)
+                    .dateCreated(new Timestamp(System.currentTimeMillis()))
+                    .build();
+
+            DocumentUploadResponseDto dto2 = DocumentUploadResponseDto.builder()
+                    .id(doc2Id)
+                    .documentId("doc-id-2")
+                    .fileName("template2.csv")
+                    .originalFilename("Template2.csv")
+                    .documentType("Others")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .providerName("AWS_S3")
+                    .serviceName("loan management")
+                    .success(true)
+                    .dateCreated(new Timestamp(System.currentTimeMillis()))
+                    .build();
+
+            List<DocumentUploadResponseDto> dtoList = Arrays.asList(dto1, dto2);
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(dtoList);
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            "doc-id-1",
+                            "template",
+                            "Template",
+                            "Others",
+                            "BULK_LOAN_TEMPLATE",
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertNotNull(response.getBody().getData());
+            assertEquals(2, response.getBody().getData().getContent().size());
+
+            verify(documentUploadService).searchDocuments(any(DocumentSearchRequest.class));
+        }
+
+        @Test
+        @DisplayName("Should successfully search documents with uploadType only")
+        void searchDocuments_WithUploadTypeOnly() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("doc-id")
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .success(true)
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            "BULK_LOAN_TEMPLATE",
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(1, response.getBody().getData().getContent().size());
+        }
+
+        @Test
+        @DisplayName("Should successfully search documents with documentType only")
+        void searchDocuments_WithDocumentTypeOnly() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("doc-id")
+                    .documentType("PDF")
+                    .success(true)
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            "PDF",
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(1, response.getBody().getData().getContent().size());
+            assertEquals("PDF", response.getBody().getData().getContent().get(0).getDocumentType());
+        }
+
+        @Test
+        @DisplayName("Should successfully search documents with fileName only")
+        void searchDocuments_WithFileNameOnly() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("doc-id")
+                    .fileName("template.csv")
+                    .success(true)
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            "template",
+                            null,
+                            null,
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(1, response.getBody().getData().getContent().size());
+        }
+
+        @Test
+        @DisplayName("Should return empty page when no documents match")
+        void searchDocuments_NoResults() {
+            Page<DocumentUploadResponseDto> emptyPage = new PageImpl<>(Collections.emptyList());
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(emptyPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            "NON_EXISTENT_TYPE",
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(0, response.getBody().getData().getContent().size());
+            assertEquals(0, response.getBody().getData().getTotalElements());
+        }
+
+        @Test
+        @DisplayName("Should handle pagination correctly")
+        void searchDocuments_WithPagination() {
+            List<DocumentUploadResponseDto> dtoList = Arrays.asList(
+                    DocumentUploadResponseDto.builder().id(UUID.randomUUID()).documentId("doc-1").build(),
+                    DocumentUploadResponseDto.builder().id(UUID.randomUUID()).documentId("doc-2").build()
+            );
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(dtoList);
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            "BULK_LOAN_TEMPLATE",
+                            1,
+                            10,
+                            "dateCreated",
+                            "ASC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(2, response.getBody().getData().getContent().size());
+        }
+
+        @Test
+        @DisplayName("Should handle different sort directions")
+        void searchDocuments_WithDifferentSortDirections() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("doc-id")
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            0,
+                            20,
+                            "fileName",
+                            "ASC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            verify(documentUploadService).searchDocuments(any(DocumentSearchRequest.class));
+        }
+
+        @Test
+        @DisplayName("Should throw BadRequestException when service fails")
+        void searchDocuments_ServiceFailure() {
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            "BULK_LOAN_TEMPLATE",
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    ));
+
+            assertTrue(thrown.getMessage().contains("Error searching documents"));
+        }
+
+        @Test
+        @DisplayName("Should propagate BadRequestException from service")
+        void searchDocuments_ServiceBadRequest() {
+            BadRequestException exception = new BadRequestException("Invalid search criteria");
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenThrow(exception);
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    ));
+
+            assertEquals("Invalid search criteria", thrown.getMessage());
+        }
+
+        @Test
+        @DisplayName("Should return correct response status")
+        void searchDocuments_CorrectResponseStatus() {
+            Page<DocumentUploadResponseDto> emptyPage = new PageImpl<>(Collections.emptyList());
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(emptyPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertNotNull(response.getBody());
+            assertNotNull(response.getBody().getStatus());
+            assertEquals("0", response.getBody().getStatus().getStatusCode());
+            assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+        }
+
+        @Test
+        @DisplayName("Should search by documentId")
+        void searchDocuments_ByDocumentId() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("specific-doc-id")
+                    .fileName("document.pdf")
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            "specific-doc-id",
+                            null,
+                            null,
+                            null,
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(1, response.getBody().getData().getContent().size());
+            assertEquals("specific-doc-id", response.getBody().getData().getContent().get(0).getDocumentId());
+        }
+
+        @Test
+        @DisplayName("Should search by originalFilename")
+        void searchDocuments_ByOriginalFilename() {
+            DocumentUploadResponseDto dto = DocumentUploadResponseDto.builder()
+                    .id(UUID.randomUUID())
+                    .documentId("doc-id")
+                    .originalFilename("MyOriginalFile.xlsx")
+                    .build();
+
+            Page<DocumentUploadResponseDto> expectedPage = new PageImpl<>(Collections.singletonList(dto));
+
+            when(documentUploadService.searchDocuments(any(DocumentSearchRequest.class)))
+                    .thenReturn(expectedPage);
+
+            ResponseEntity<ResponseBodyWrapperDto<Page<DocumentUploadResponseDto>>> response =
+                    documentUploadController.searchDocuments(
+                            null,
+                            null,
+                            "MyOriginalFile",
+                            null,
+                            null,
+                            0,
+                            20,
+                            "dateCreated",
+                            "DESC"
+                    );
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals(1, response.getBody().getData().getContent().size());
         }
     }
 }
