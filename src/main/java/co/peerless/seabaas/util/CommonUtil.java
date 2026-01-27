@@ -47,6 +47,7 @@ import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.exceptions.*;
 import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
+import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.model.lms.ConsumedPortfolioModel;
 import co.peerless.seabaas.model.lms.CustomerObligorLimitModel;
 import co.peerless.seabaas.model.lms.EmailNotification;
@@ -1117,7 +1118,78 @@ public class CommonUtil {
         }
     }
 
+    /**
+     * Overloaded method to generate unique loan account number for bulk loan requests
+     */
+    public String generateUniqueLoanAccountNumber(BulkLoanRequestModel bulkLoanRequest,
+            LoanRepository loanRepository) {
+        while (true) {
+            String loanAccountNumber = LoanAccountNumberGenerator
+                    .generateLoanAccountNumber(bulkLoanRequest.getDateCreated(),
+                            bulkLoanRequest.getCustomerId(),
+                            bulkLoanRequest.getPrincipal(),
+                            bulkLoanRequest.getCurrency(),
+                            bulkLoanRequest.getProductId(), bulkLoanRequest.getRequestId());
+
+            loanAccountNumber = String.format("%s%s", "LM", loanAccountNumber);
+
+            Optional<LoanModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
+            if (loanModelOptional.isEmpty()) {
+                return loanAccountNumber; // Unique loan account number found
+            }
+            // If loan account number already exists, generate a new one and loop again
+        }
+    }
+
     public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
+            PropConfigs propConfigs) {
+
+        String branchCode = loanModel.getCustomerBranch();
+        log.info("Branch code of customer account now being used as branchCode: {}", branchCode);
+
+        AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
+        accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
+        accountOpeningRequestDto.setCustomerId(loanModel.getCustomerId());
+        accountOpeningRequestDto
+                .setAccountName(String.format("%s - %s", loanModel.getCustomerName(), loanModel.getLoanAccount()));
+        accountOpeningRequestDto.setAccountDescription("LOAN ACCOUNT");
+        accountOpeningRequestDto.setAccountType(propConfigs.getAccountType());
+        accountOpeningRequestDto.setBranchCode(branchCode);
+        accountOpeningRequestDto.setCurrencyCode(loanModel.getCurrency());
+        accountOpeningRequestDto.setPostedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setCreditBalanceUpdateFrequency(propConfigs.getCreditBalUpdateFreq());
+        accountOpeningRequestDto.setDebitBalanceUpdateFrequency(propConfigs.getDebitBalUpdateFreq());
+        accountOpeningRequestDto.setCreatedBy(loanModel.getCreatedBy());
+        accountOpeningRequestDto.setApprovedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setBranchCodeOfInitiator(loanModel.getInitiatorBranch());
+        accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
+        accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
+        accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto
+                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
+        accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
+        accountOpeningRequestDto
+                .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
+        accountOpeningRequestDto.setPrimaryRelationshipManager(loanModel.getRelationshipOfficerCode());
+
+        populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
+
+        return accountOpeningRequestDto;
+    }
+
+    /**
+     * Overloaded method for LoanModel (used in bulk loan processing)
+     * Formulates account opening request DTO from loan model details
+     * 
+     * @param loanModel The loan model (not loan request)
+     * @param propConfigs Property configurations
+     * @return AccountOpeningRequestDto with all required fields populated
+     */
+    public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanModel loanModel,
             PropConfigs propConfigs) {
 
         String branchCode = loanModel.getCustomerBranch();
@@ -1194,6 +1266,8 @@ public class CommonUtil {
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
                     HttpStatus.BAD_REQUEST);
+        }  catch (BadRequestException e) {
+            throw  e;
         } catch (HttpServerErrorException e) {
             throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
                     HttpStatus.EXPECTATION_FAILED);
@@ -1211,8 +1285,24 @@ public class CommonUtil {
 
     private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel,
             AccountOpeningRequestDto accountOpeningRequestDto) {
+        populateAccountParentAndSubLedgerIdsInternal(loanModel.getProductId(), accountOpeningRequestDto);
+    }
+
+    /**
+     * Overloaded method for LoanModel
+     */
+    private void populateAccountParentAndSubLedgerIds(LoanModel loanModel,
+            AccountOpeningRequestDto accountOpeningRequestDto) {
+        populateAccountParentAndSubLedgerIdsInternal(loanModel.getProductId(), accountOpeningRequestDto);
+    }
+
+    /**
+     * Internal method to populate account parent and sub-ledger IDs from product ID
+     */
+    private void populateAccountParentAndSubLedgerIdsInternal(UUID productId,
+            AccountOpeningRequestDto accountOpeningRequestDto) {
         try {
-            ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
+            ProductResponseDto product = productDetails.retrieveProductDetails(productId);
 
             if (product != null && product.getResponseData() != null) {
                 accountOpeningRequestDto.setProductCode(product.getResponseData().getCode());
@@ -2632,6 +2722,79 @@ public class CommonUtil {
 
     public static BigDecimal safeDecimal(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * Resolves the branch code with a safe default fallback.
+     * Returns "HQ" if the provided branch code is null or empty.
+     * 
+     * @param branchCode The branch code to validate
+     * @return The branch code if valid, otherwise "HQ"
+     */
+    public static String resolveBranchCodeWithDefault(String branchCode) {
+        return (branchCode != null && !branchCode.trim().isEmpty()) ? branchCode : "HQ";
+    }
+
+    /**
+     * Resolves the branch code for an account with proper fallback handling.
+     * Attempts to fetch the branch code from the account table, with multiple fallback levels:
+     * 1. Fetches from account table using the account number and branch code
+     * 2. Falls back to the branch code from account value if fetch fails
+     * 3. Defaults to "HQ" if branch code is null or empty
+     * 
+     * @param accountNumber The account number
+     * @param accountValue The account value containing branch information
+     * @param commonUtil Instance of CommonUtil for account table lookup
+     * @param loggerUtil Logger instance for logging (can be LoggerUtil or org.slf4j.Logger)
+     * @return The resolved branch code, defaults to "HQ" if not found
+     */
+    public static String resolveBranchCodeFromAccount(
+            String accountNumber, 
+            AccountRetrieverResponseDto.AccountValue accountValue,
+            CommonUtil commonUtil,
+            Object loggerUtil) {
+        
+        String branchCode = accountValue != null ? accountValue.getBranchCode() : null;
+        
+        // Return default if branch code is null or empty
+        if (branchCode == null || branchCode.trim().isEmpty()) {
+            logWarn(loggerUtil, "Branch code is null or empty for Account No: {}. Defaulting to 'HQ'", accountNumber);
+            return "HQ";
+        }
+        
+        // Try to fetch from account table, fallback to account value on error
+        try {
+            Optional<String> resolvedBranch = commonUtil.getAccountNumberFromAccountTable(accountNumber, branchCode);
+            String result = resolvedBranch.orElse(branchCode);
+            logInfo(loggerUtil, "Branch code resolved for Account No {}: {}", accountNumber, result);
+            return result;
+        } catch (Exception e) {
+            logWarn(loggerUtil, "Error fetching branch code from account table for Account No {}: {}. Using branch code from account value: {}", 
+                    accountNumber, e.getMessage(), branchCode);
+            return branchCode;
+        }
+    }
+
+    /**
+     * Helper method to log info messages with different logger types
+     */
+    private static void logInfo(Object logger, String message, Object... args) {
+        if (logger instanceof LoggerUtil) {
+            ((LoggerUtil) logger).info(message, args);
+        } else if (logger instanceof org.slf4j.Logger) {
+            ((org.slf4j.Logger) logger).info(message, args);
+        }
+    }
+
+    /**
+     * Helper method to log warn messages with different logger types
+     */
+    private static void logWarn(Object logger, String message, Object... args) {
+        if (logger instanceof LoggerUtil) {
+            ((LoggerUtil) logger).warn(message, args);
+        } else if (logger instanceof org.slf4j.Logger) {
+            ((org.slf4j.Logger) logger).warn(message, args);
+        }
     }
 
 }

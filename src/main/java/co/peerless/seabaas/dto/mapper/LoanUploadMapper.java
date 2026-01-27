@@ -45,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import static co.peerless.seabaas.util.LoanUploadUtil.getCellValue;
 import static co.peerless.seabaas.util.LoanUploadUtil.parseBoolean;
@@ -56,7 +57,14 @@ import static co.peerless.seabaas.util.LoanUploadUtil.parseUUID;
 @Component
 public class LoanUploadMapper {
 
+
+    private final CommonUtil commonUtil;
+
     DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+    public LoanUploadMapper(CommonUtil commonUtil) {
+        this.commonUtil = commonUtil;
+    }
 
     public Map<String, Integer> createHeaderMap(Row headerRow) {
         Map<String, Integer> headerMap = new HashMap<>();
@@ -248,7 +256,8 @@ public class LoanUploadMapper {
             
             CustomerEnquiriesProfileResponseDto.CustomerProfileDetailDto profileDetail = customerProfileResponseDto.getCustomer_profiles().get(0);
             loanRequestModel.setCurrency(accountValue.getCurrencyCode());
-            loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
+            Optional<String> branchCode =  commonUtil.getAccountNumberFromAccountTable(loanRequestModel.getAcctNo(), accountValue.getBranchCode());
+            loanRequestModel.setCustomerBranch(branchCode.orElseGet(accountValue::getBranchCode));
             
             // Set customer name based on account group
             if (accountValue.getAccountGroup() != null && accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
