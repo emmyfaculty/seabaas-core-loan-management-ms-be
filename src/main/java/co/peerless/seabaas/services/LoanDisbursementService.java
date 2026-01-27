@@ -1501,4 +1501,74 @@ public class LoanDisbursementService {
 
         return timestamp == null ? null : timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
+
+
+    public JournalResponseStatus disburseLoanToCustomer(LoanModel loanModel, TransactionJournalDto transactionJournalDto ) {
+        try {
+            JournalResponseStatus  journalStatusResponse = postJournalEntry(transactionJournalDto);
+
+            // Save/update LoanTranchModel with disbursement details
+            List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanModel.getLoanId());
+            
+            if (tranches != null && !tranches.isEmpty()) {
+                // Update existing tranches
+                String journalRequestJson = objectMapper.writeValueAsString(transactionJournalDto);
+                String journalResponseJson = journalStatusResponse != null ? journalStatusResponse.getJournal_response_body() : null;
+                
+                tranches.forEach(tranch -> {
+                    tranch.setJournal_request_body(journalRequestJson);
+                    tranch.setJournal_response_body(journalResponseJson);
+                    tranch.setDisbursementStatus(journalStatusResponse != null && journalStatusResponse.is_posting_success() 
+                            ? DisbursementStatusEnum.DISBURSED 
+                            : DisbursementStatusEnum.PENDING);
+                    tranch.setDisbursed(journalStatusResponse != null && journalStatusResponse.is_posting_success());
+                    tranch.setDisbursedDate(LocalDateTime.now());
+                    tranch.setTranchStatus(LoanStatus.DISBURSED);
+                    loanTranchRepository.save(tranch);
+                });
+                
+                log.info("Updated {} tranch(es) for loan ID: {} with disbursement status: {}", 
+                        tranches.size(), loanModel.getLoanId(), 
+                        journalStatusResponse != null && journalStatusResponse.is_posting_success() ? "DISBURSED" : "PENDING");
+            } else {
+                // Create default tranch if none exists
+                LoanTranchModel defaultTranch = new LoanTranchModel();
+                defaultTranch.setLoanId(loanModel.getLoanId());
+                defaultTranch.setRequestId(loanModel.getRequestId());
+                defaultTranch.setTranchId(1);
+                defaultTranch.setPercentage(100);
+                defaultTranch.setAmount(loanModel.getPrincipal());
+                defaultTranch.setDisburseMethod(loanModel.getDisburseMethod());
+                defaultTranch.setScheduledDisbursementDate(LocalDateTime.now());
+                defaultTranch.setDisbursedDate(LocalDateTime.now());
+                defaultTranch.setTranchStatus(LoanStatus.DISBURSED);
+                defaultTranch.setDisbursementStatus(journalStatusResponse != null && journalStatusResponse.is_posting_success() 
+                        ? DisbursementStatusEnum.DISBURSED 
+                        : DisbursementStatusEnum.PENDING);
+                defaultTranch.setApplicableTranchMethod(loanModel.getApplicableTranchMethod());
+                // defaultTranch.setTranchFrequency(loanModel.getTranchFrequency());
+                // defaultTranch.setTranchTenorValue(loanModel.getTranchTenorValue());
+                // defaultTranch.setTranchTenorPeriod(loanModel.getTranchTenorPeriod());
+                // defaultTranch.setCustomTranchIntervalValue(loanModel.getCustomTranchIntervalValue());
+                // defaultTranch.setCustomTranchIntervalPeriod(loanModel.getCustomTranchIntervalPeriod());
+                defaultTranch.setCreatedById(loanModel.getCreatedById());
+                defaultTranch.setCreatedBy(loanModel.getCreatedBy());
+                defaultTranch.setDateCreated(LocalDateTime.now());
+                defaultTranch.setJournal_request_body(objectMapper.writeValueAsString(transactionJournalDto));
+                defaultTranch.setJournal_response_body(journalStatusResponse != null ? journalStatusResponse.getJournal_response_body() : null);
+                defaultTranch.setDisbursed(journalStatusResponse != null && journalStatusResponse.is_posting_success());
+                
+                loanTranchRepository.save(defaultTranch);
+                
+                log.info("Created default tranch for loan ID: {} with disbursement status: {}", 
+                        loanModel.getLoanId(), 
+                        journalStatusResponse != null && journalStatusResponse.is_posting_success() ? "DISBURSED" : "PENDING");
+            }
+
+            return journalStatusResponse;
+        } catch (Exception e) {
+            log.error("An error occurred while disbursing loan to customer: Exception details: {}", e.getLocalizedMessage());
+            return null;
+        }
+    }
 }

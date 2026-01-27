@@ -16,7 +16,9 @@ import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
+import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
+import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
@@ -77,7 +79,12 @@ import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_WEEK;
 import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_YEAR;
 import static co.peerless.seabaas.util.CommonUtil.HOURS_IN_DAY;
 import static co.peerless.seabaas.util.CommonUtil.getActualMonthAverageDays;
+import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
+import static co.peerless.seabaas.util.Constants.TRANSACTION_CATEGORY;
+import static co.peerless.seabaas.util.Constants.TRANSACTION_SOURCE;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
+import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class BulkLoanProcessorAsync {
@@ -103,6 +110,7 @@ public class BulkLoanProcessorAsync {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final AccountOpeningClient accountOpeningClient;
     private final PropConfigs propConfigs;
+    private final LoanUploadMapper loanUploadMapper;
 
 
     public BulkLoanProcessorAsync(RetrieveUserDetailsService retrieveUserDetailsService,
@@ -119,7 +127,8 @@ public class BulkLoanProcessorAsync {
                                   LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
                                   LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                   AccountOpeningClient accountOpeningClient,
-                                  PropConfigs propConfigs) {
+                                  PropConfigs propConfigs,
+                                  LoanUploadMapper loanUploadMapper) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.camsService = camsService;
@@ -138,6 +147,7 @@ public class BulkLoanProcessorAsync {
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.accountOpeningClient = accountOpeningClient;
         this.propConfigs = propConfigs;
+        this.loanUploadMapper = loanUploadMapper;
     }
 
     /**
@@ -389,74 +399,27 @@ public class BulkLoanProcessorAsync {
         return loanDto;
     }
 
-    public void processBulkLoanApproval(BulkLoanRequestModel bulkLoanRequest, UserProfileDto userProfile, String comment) {
+    public void processBulkLoanApproval(BulkLoanRequestModel bulkLoanRequest, UserProfileDto userProfile, String comment, LocalDate businessDate) {
         try {
             log.info("Processing bulk loan approval for Bulk Loan Request ID: {}, Comment: {}", bulkLoanRequest.getRequestId(), comment);
 
-            // Create LoanModel directly from bulk loan request (no LoanRequestModel for bulk uploads)
-            LoanModel loanModel = new LoanModel();
-            BeanUtils.copyProperties(bulkLoanRequest, loanModel);
-            
-            // Generate a temporary loan ID for relationship purposes (will be replaced on save)
-            loanModel.setLoanId(UUID.randomUUID());
-            
-            // Generate unique loan account number using bulk loan request data
-            String loanAccountNumber  = commonUtil.generateUniqueLoanAccountNumber(loanModel, loanRepository);
-
-            loanModel.setLoanAccount(loanAccountNumber);
+            String loanAccountNumber = commonUtil.generateUniqueLoanAccountNumber(bulkLoanRequest, loanRepository);
             log.info("Generated loan account number: {} for Bulk Loan Request ID: {}", loanAccountNumber, bulkLoanRequest.getRequestId());
 
-            // Set loan model properties
-            loanModel.setStatus(LoanStatus.DISBURSED);
-            loanModel.setRequestId(bulkLoanRequest.getRequestId());
-            loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
-            loanModel.setIsLoanRecord(true);
-            loanModel.setIsLoanRequest(false);
-            loanModel.setIsGraceReq(false);
-            loanModel.setReviewedBy(loanModel.getCreatedBy());
-            loanModel.setReviewedById(loanModel.getCreatedById());
-            loanModel.setReviewedDate(getCurrentTimestamp());
-            loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(loanModel.getCustomerBranch()));
-            loanModel.setReviewerComment(comment != null && !comment.trim().isEmpty() 
-                    ? comment : "Bulk loan upload approved");
-            loanModel.setLastModifiedBy(loanModel.getCreatedBy());
-            loanModel.setLastModifiedById(loanModel.getCreatedById());
-            loanModel.setLastModifiedDate(getCurrentTimestamp());
-
+            LoanModel loanModel = loanUploadMapper.mapBulkLoanRequestToLoanModel(bulkLoanRequest, loanAccountNumber, comment);
             log.info("Preparing loan record for Bulk Loan Request ID: {}", bulkLoanRequest.getRequestId());
-
-            // Generate repayment schedule (using temporary loan model)
-            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
-
-            LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
-
-            // Set maturity date and disburse date on loan model
-            loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
-            loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-            loanModel.setTransactionSubSource(4);
-
-
-            // Open internal account for the loan
-            openInternalAccountForBulkLoan(loanModel, userProfile);
-
-            // Process loan disbursement directly using bulk loan request data
-            Map<String, String> loanMap = new HashMap<>();
-            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
-            auditMetaInfoDto.setCustomerName(bulkLoanRequest.getCustomerName());
-            auditMetaInfoDto.setAccountNumber(bulkLoanRequest.getAcctNo());
-            auditMetaInfoDto.setLoanAmount(bulkLoanRequest.getPrincipal().toString());
-            auditMetaInfoDto.setLoanProductName(bulkLoanRequest.getProductName());
-
-            disburseBulkLoan(loanModel, loanMap, auditMetaInfoDto);
             LoanModel createdLoan = loanRepository.save(loanModel);
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
+            LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
+            openInternalAccountForBulkLoan(loanModel, userProfile);
+            disburseBulkLoan(loanModel, businessDate);
+
             log.info("Successfully saved loan record with Loan ID: {} for Bulk Loan Request ID: {}", 
                     createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
-
-            // Update repayment schedules with the actual loan ID
-            updateRepaymentSchedulesWithLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
-
-            // Update bulk loan request with loan ID and status
+            loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+            loanModel.setStatus(LoanStatus.DISBURSED);
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
+            updateRepaymentSchedulesWithLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
             bulkLoanRequest.setLoanAccount(createdLoan.getLoanAccount());
             bulkLoanRequest.setLoanMaturityDate(createdLoan.getLoanMaturityDate());
             bulkLoanRequest.setStatus(LoanStatus.APPROVED);
@@ -464,6 +427,15 @@ public class BulkLoanProcessorAsync {
 
             log.info("Successfully processed bulk loan approval and disbursement for Bulk Loan Request ID: {}, Loan ID: {}",
                     bulkLoanRequest.getRequestId(), createdLoan.getLoanId());
+
+
+            AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
+            auditMetaInfoDto.setCustomerName(bulkLoanRequest.getCustomerName());
+            auditMetaInfoDto.setAccountNumber(bulkLoanRequest.getAcctNo());
+            auditMetaInfoDto.setLoanAmount(bulkLoanRequest.getPrincipal().toString());
+            auditMetaInfoDto.setLoanProductName(bulkLoanRequest.getProductName());
+
+
 
         } catch (Exception e) {
             log.error("Error processing bulk loan approval for Bulk Loan Request ID: {}: {}",
@@ -501,12 +473,13 @@ public class BulkLoanProcessorAsync {
             AccountOpeningResponseDto accountOpeningResponse = accountOpeningClient.openInternalAccount(
                     accountOpeningRequestDto, accessToken).getBody();
 
+            log.info("BulkLoanProcessorAsync | openInternalAccountForBulkLoan | Successfully opened internal account for Loan Account: {}",
+                    loanModel.getLoanAccount());
+
             if (accountOpeningResponse == null) {
                 throw new RuntimeException("Received null response from account opening service");
             }
 
-            log.info("BulkLoanProcessorAsync | openInternalAccountForBulkLoan | Successfully opened internal account for Loan Account: {}",
-                    loanModel.getLoanAccount());
         } catch (Exception e) {
             log.error("BulkLoanProcessorAsync | openInternalAccountForBulkLoan | Error opening internal account for Loan Account: {}: {}",
                     loanModel.getLoanAccount(), e.getMessage(), e);
@@ -523,11 +496,8 @@ public class BulkLoanProcessorAsync {
      * which handles charges, taxes, tranches, and journal entries.
      * 
      * @param loanModel The loan model to disburse
-     * @param loanMap Map to store loan-related information
-     * @param auditMetaInfoDto Audit metadata for the disbursement transaction
      */
-    private void disburseBulkLoan(LoanModel loanModel,
-                                  Map<String, String> loanMap, AuditMetaInfoDto auditMetaInfoDto) {
+    private void disburseBulkLoan(LoanModel loanModel, LocalDate businessDate) {
         try {
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Starting disbursement for Loan Account: {} with principal: {}",
                     loanModel.getLoanAccount(), loanModel.getPrincipal());
@@ -544,7 +514,34 @@ public class BulkLoanProcessorAsync {
 
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Delegating to existing disbursement service with {} tranch(es). " +
                     "Charges will be automatically derived from product configuration.", tranches.size());
-            loanDisbursementService.disburseLoanToCustomer(tempLoanRequest, tranches, loanMap, auditMetaInfoDto);
+
+
+            TransactionJournalDto transactionJournalDto = buildJournalDtoRequest(loanModel, businessDate.toString());
+            List<TransactionJournalDto.CreditEntries> creditEntries =  new ArrayList<>();
+            List<TransactionJournalDto.DebitEntries> debitEntries = new ArrayList<>();
+
+
+
+            TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
+                    .creditAmount(roundBigDecimalAmount(loanModel.getPrincipal()))
+                    .creditAccountNumber(loanModel.getDisburseAcct())
+                    .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s ", loanModel.getDisburseMethod(), loanModel.getProductName(), loanModel.getLoanAccount()))
+                    .build();
+
+            TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
+                    .debitAmount(roundBigDecimalAmount(loanModel.getPrincipal()))
+                    .debitAccountNumber(loanModel.getLoanAccount())
+                    .debitNarration(String.format("%s - Loan: %s - Loan Ref: %s ", loanModel.getDisburseMethod(), loanModel.getProductName(), loanModel.getLoanAccount()))
+                    .build();
+
+            creditEntries.add(creditEntry);
+            debitEntries.add(debitEntry);
+
+            transactionJournalDto.setCreditEntries(creditEntries);
+            transactionJournalDto.setDebitEntries(debitEntries);
+
+
+            loanDisbursementService.disburseLoanToCustomer(loanModel, transactionJournalDto);
             loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
             
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Bulk loan disbursement completed successfully for Loan Account: {}", 
@@ -555,6 +552,32 @@ public class BulkLoanProcessorAsync {
                     loanModel.getLoanAccount(), e.getMessage(), e);
             throw new RuntimeException("Failed to disburse loan: " + e.getMessage(), e);
         }
+    }
+
+    private  TransactionJournalDto  buildJournalDtoRequest(LoanModel loanModel, String txnValueDate) {
+
+
+
+
+       return TransactionJournalDto.builder()
+                .requestId(UUID.randomUUID().toString())
+                .initiatedBy(loanModel.getCreatedBy())
+                .approvedBy(loanModel.getReviewedBy())
+                .transactionCategory(TRANSACTION_CATEGORY)
+                .transactionSource(TRANSACTION_SOURCE)
+                .transactionSubSource(loanModel.getTransactionSubSource())
+                .initiatedByBranchCode(loanModel.getInitiatorBranch())
+                .approvedByBranchCode(loanModel.getReviewerBranch())
+                .thirdPartySource(SYSTEM_NAME)
+                .initiatedDate(getUTCDateTimeStamp())
+                .currencyCode(loanModel.getCurrency())
+                .approvedDate(getUTCDateTimeStamp())
+                .valueDate(txnValueDate)
+                .loanContractId(loanModel.getLoanAccount())
+                .isFuture(false)
+                .isCrossCurrency(false)
+                .daoCode(loanModel.getRelationshipOfficerCode())
+                .build();
     }
 
     /**

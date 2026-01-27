@@ -26,6 +26,7 @@ import co.peerless.seabaas.enums.MoratoriumTypeEnum;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
+import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.util.CommonUtil;
@@ -385,6 +386,53 @@ public class LoanUploadMapper {
     private Cell getCell(Row row, Map<String, Integer> headerMap, String headerName) {
         Integer columnIndex = headerMap.get(headerName);
         return columnIndex != null ? row.getCell(columnIndex) : null;
+    }
+
+    /**
+     * Maps BulkLoanRequestModel to LoanModel for bulk loan approval processing
+     * 
+     * @param bulkLoanRequest The bulk loan request to map
+     * @param loanAccountNumber The generated unique loan account number
+     * @param comment Optional reviewer comment
+     * @return Populated LoanModel ready for saving
+     */
+    public LoanModel mapBulkLoanRequestToLoanModel(
+            co.peerless.seabaas.model.lms.BulkLoanRequestModel bulkLoanRequest,
+            String loanAccountNumber,
+            String comment) {
+        
+        LoanModel loanModel = new LoanModel();
+        org.springframework.beans.BeanUtils.copyProperties(bulkLoanRequest, loanModel);
+        
+        // Set loan account number
+        loanModel.setLoanAccount(loanAccountNumber);
+        
+        // Set loan status and type flags
+        loanModel.setStatus(LoanStatus.PENDING);
+        loanModel.setRequestId(bulkLoanRequest.getRequestId());
+        loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setIsLoanRecord(true);
+        loanModel.setIsLoanRequest(false);
+        loanModel.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+
+        // Set reviewer details
+        loanModel.setReviewedBy(loanModel.getCreatedBy());
+        loanModel.setReviewedById(loanModel.getCreatedById());
+        loanModel.setBookingDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
+        loanModel.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(loanModel.getCustomerBranch()));
+        loanModel.setReviewerComment(comment != null && !comment.trim().isEmpty() 
+                ? comment : "Bulk loan upload approved");
+        
+        // Set last modified details
+        loanModel.setLastModifiedBy(loanModel.getCreatedBy());
+        loanModel.setLastModifiedById(loanModel.getCreatedById());
+        loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setTransactionSubSource(4);
+        
+        return loanModel;
     }
 
 
