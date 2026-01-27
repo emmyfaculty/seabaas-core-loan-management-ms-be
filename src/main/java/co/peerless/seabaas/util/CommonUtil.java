@@ -1121,7 +1121,7 @@ public class CommonUtil {
     /**
      * Overloaded method to generate unique loan account number for bulk loan requests
      */
-    public String generateUniqueLoanAccountNumber(LoanModel bulkLoanRequest,
+    public String generateUniqueLoanAccountNumber(BulkLoanRequestModel bulkLoanRequest,
             LoanRepository loanRepository) {
         while (true) {
             String loanAccountNumber = LoanAccountNumberGenerator

@@ -11,6 +11,7 @@ import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
@@ -50,6 +51,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,6 +74,7 @@ public class BulkLoanUploadService {
     private final SystemUserAuthenticationService systemUserAuthenticationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
+    private final CamsService camsService;
 
     public BulkLoanUploadService(LoanUploadRepository repository,
                                  BulkUploadProperties bulkUploadProperties,
@@ -80,7 +83,7 @@ public class BulkLoanUploadService {
                                  BulkLoanProcessorAsync bulkLoanProcessorAsync,
                                  SystemUserAuthenticationService systemUserAuthenticationService,
                                  RetrieveUserDetailsService retrieveUserDetailsService,
-                                 BulkLoanRequestRepository bulkLoanRequestRepository) {
+                                 BulkLoanRequestRepository bulkLoanRequestRepository, CamsService camsService) {
         this.repository = repository;
         this.bulkUploadProperties = bulkUploadProperties;
         this.bulkUploadSummaryRepository = bulkUploadSummaryRepository;
@@ -89,32 +92,7 @@ public class BulkLoanUploadService {
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
-    }
-
-    public List<LoanUploadModel> processBulkUploadFile(MultipartFile file, LoanTypesEnum loanType) {
-        validateRequest(file);
-
-        // Upload the file to document management service before processing
-        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(file);
-        String fileId = null;
-        String fileUrl = null;
-        String uploadFileName = null;
-        if (uploadResponse != null && uploadResponse.getData() != null) {
-            fileId = uploadResponse.getData().getId();
-            fileUrl = uploadResponse.getData().getUrl();
-            uploadFileName= uploadResponse.getData().getFileName();
-            log.info("File uploaded to document service: fileId={}, fileUrl={}", fileId, fileUrl);
-        }
-
-        File tempFile = FileUtil.createTempFile(file, "bulk_loan_upload_", ".csv");
-        List<LoanUploadModel> loanRequests = parseBulkUploadCsv(tempFile, loanType);
-        log.info("Bulk loan upload requests count: {}", loanRequests.size());
-        if (loanRequests.isEmpty()) {
-            log.info("No valid loan upload requests found to save.");
-            throw new BadRequestException("No valid loan upload requests found to process.");
-        }
-        String fileName = file.getOriginalFilename();
-        return batchSave(loanRequests, loanType, fileName, fileId, fileUrl, uploadFileName);
+        this.camsService = camsService;
     }
 
     /**
@@ -1049,11 +1027,15 @@ public class BulkLoanUploadService {
 
         int approvedCount = 0;
         int failedCount = 0;
-
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        LocalDate businesDate = LocalDate.parse(businessData.getDate());
         if ("APPROVE".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
                 try {
-                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment);
+                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment, businesDate);
                     approvedCount++;
                     log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
                 } catch (Exception e) {
