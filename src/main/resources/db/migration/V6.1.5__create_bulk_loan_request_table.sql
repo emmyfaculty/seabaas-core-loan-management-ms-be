@@ -130,12 +130,11 @@ CREATE TABLE lm_bulk_loan_management_request (
     lm_is_slab BOOLEAN DEFAULT FALSE,
     lm_custom_date_range JSONB,
     lm_penal_interest NUMERIC(19, 4),
-    lm_is_deleted BOOLEAN DEFAULT FALSE,
+    lm_is_deleted BOOLEAN DEFAULT FALSE
 );
 
 -- Create indexes for better query performance
 CREATE INDEX idx_lm_bulk_loan_request_batch_id ON lm_bulk_loan_management_request (lm_batch_id);
-CREATE INDEX idx_lm_bulk_loan_request_validation_status ON lm_bulk_loan_management_request (lm_validation_status);
 CREATE INDEX idx_lm_bulk_loan_request_status ON lm_bulk_loan_management_request (lm_status);
 CREATE INDEX idx_lm_bulk_loan_request_date_created ON lm_bulk_loan_management_request (lm_date_created);
 CREATE INDEX idx_lm_bulk_loan_request_customer_id ON lm_bulk_loan_management_request (lm_customer_id);

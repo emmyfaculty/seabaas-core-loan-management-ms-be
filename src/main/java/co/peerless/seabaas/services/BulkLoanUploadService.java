@@ -15,6 +15,7 @@ import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
+import co.peerless.seabaas.util.TokenContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
@@ -67,7 +68,6 @@ public class BulkLoanUploadService {
     private final BulkUploadProperties bulkUploadProperties;
     private final BulkUploadSummaryRepository bulkUploadSummaryRepository;
     private final DocumentUploadClient documentUploadClient;
-    private final LoanRequestRepository loanRequestRepository;
     private final BulkLoanProcessorAsync bulkLoanProcessorAsync;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
@@ -77,7 +77,6 @@ public class BulkLoanUploadService {
                                  BulkUploadProperties bulkUploadProperties,
                                  BulkUploadSummaryRepository bulkUploadSummaryRepository,
                                  DocumentUploadClient documentUploadClient,
-                                 LoanRequestRepository loanRequestRepository,
                                  BulkLoanProcessorAsync bulkLoanProcessorAsync,
                                  SystemUserAuthenticationService systemUserAuthenticationService,
                                  RetrieveUserDetailsService retrieveUserDetailsService,
@@ -86,7 +85,6 @@ public class BulkLoanUploadService {
         this.bulkUploadProperties = bulkUploadProperties;
         this.bulkUploadSummaryRepository = bulkUploadSummaryRepository;
         this.documentUploadClient = documentUploadClient;
-        this.loanRequestRepository = loanRequestRepository;
         this.bulkLoanProcessorAsync = bulkLoanProcessorAsync;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
@@ -220,9 +218,8 @@ public class BulkLoanUploadService {
             bulkLoan.setAcctNo(acctNo.trim());
         }
 
-        // Customer id -> customer_id
-        String customerIdStr = getValueByHeader(values, headerMap, "Customer id");
-        bulkLoan.setCustomerId(customerIdStr);
+        // Customer id will be populated from account details in the processing stage
+        // Removed: Customer id -> customer_id from CSV
 
         // Loan product id -> product_id
         String loanProductId = getValueByHeader(values, headerMap, "Loan product id");
@@ -379,9 +376,6 @@ public class BulkLoanUploadService {
 
         if (loan.getAcctNo() == null || loan.getAcctNo().trim().isEmpty()) {
             errors.add("Account number is required and must be numeric");
-        }
-        if (loan.getCustomerId() == null || loan.getCustomerId().trim().isEmpty()) {
-            errors.add("Customer id is required");
         }
         if (loan.getProductId() == null) {
             errors.add("Loan product id is required and must be a valid UUID");
@@ -721,7 +715,7 @@ public class BulkLoanUploadService {
     private void validateBulkUploadHeaders(Map<String, Integer> headerMap, String[] providedHeaders) {
         // Exact headers as expected (case-insensitive matching)
         String[] requiredHeaders = {
-                "Account number", "Customer id", "Loan product id", "Loan purpose", "Principal amount",
+                "Account number", "Loan product id", "Loan purpose", "Principal amount",
                 "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
                 "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
         };
@@ -774,10 +768,6 @@ public class BulkLoanUploadService {
         if (acctNo != null && !acctNo.trim().isEmpty() && acctNo.trim().matches("\\d+")) {
             loan.setAcctNo(acctNo.trim());
         }
-
-        // Customer id -> customer_id
-        String customerIdStr = getValueByHeader(values, headerMap, "Customer id");
-        loan.setCustomerId(LoanUploadUtil.parseUUID(customerIdStr));
 
         // Loan product -> product_id (will need to be resolved later, for now set as null)
         String loanProduct = getValueByHeader(values, headerMap, "Loan product id");
@@ -1029,15 +1019,15 @@ public class BulkLoanUploadService {
         return email.trim().matches(emailRegex);
     }
 
-    public BulkLoanApprovalResponse processBulkLoanApproval(String batchId, String status) {
-        log.info("Processing bulk loan approval for batchId: {}, status: {}", batchId, status);
+    public BulkLoanApprovalResponse processBulkLoanApproval(String batchId, String status, String comment) {
+        log.info("Processing bulk loan approval for batchId: {}, status: {}, comment: {}", batchId, status, comment);
 
         // Validate batch exists
         BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
         // Get bulk loan requests by batch ID with PENDING_APPROVAL status
-        List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
+        List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
 
         if (bulkLoanRequests.isEmpty()) {
             log.info("No pending bulk loan requests found for batchId: {}", batchId);
@@ -1052,6 +1042,7 @@ public class BulkLoanUploadService {
 
         // Get user profile for approval
         String accessToken = systemUserAuthenticationService.getSystemUserToken();
+        TokenContextHolder.setSystemToken(accessToken);
         DecodeDto decodeDto = new DecodeDto();
         decodeDto.setToken(accessToken);
         UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
@@ -1062,7 +1053,7 @@ public class BulkLoanUploadService {
         if ("APPROVE".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
                 try {
-                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile);
+                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment);
                     approvedCount++;
                     log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
                 } catch (Exception e) {
@@ -1073,19 +1064,19 @@ public class BulkLoanUploadService {
 
             // Update summary status
             if (failedCount == 0) {
-                summary.setStatus(BulkUploadStatus.VALIDATED.name());
+                summary.setStatus(BulkUploadStatus.APPROVED.name());
             } else if (approvedCount == 0) {
                 summary.setStatus(BulkUploadStatus.FAILED.name());
-            } else {
-                summary.setStatus("PARTIALLY_VALIDATED");
             }
         } else if ("REJECT".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
                 bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+                bulkLoanRequest.setFailureReason(comment != null && !comment.trim().isEmpty() 
+                        ? comment : "Bulk loan request rejected");
                 bulkLoanRequestRepository.save(bulkLoanRequest);
                 failedCount++;
             }
-            summary.setStatus(BulkUploadStatus.FAILED.name());
+            summary.setStatus(BulkUploadStatus.REJECTED.name());
         } else {
             throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
         }

@@ -393,8 +393,8 @@ public class LoanService {
 
                     if (request.getLoan().getAcctNo() != null) {
                         AccountRetrieverResponseDto.AccountValue accountValue  = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
-                        log.info("Customer branch code: {}", accountValue.getBranchCode());
-                        loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
+                        loanRequestModel.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
+                                request.getLoan().getAcctNo(), accountValue, commonUtil, log));
                     }
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);

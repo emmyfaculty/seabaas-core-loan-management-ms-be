@@ -21,4 +21,7 @@ public class BulkLoanApprovalRequest {
     @NotBlank(message = "Status is required")
     @Schema(description = "The approval status (APPROVE or REJECT)", requiredMode = Schema.RequiredMode.REQUIRED)
     private String status;
+
+    @Schema(description = "Optional reviewer comment for the approval/rejection decision", example = "All documentation verified and approved")
+    private String comment;
 }

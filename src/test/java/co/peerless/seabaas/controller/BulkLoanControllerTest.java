@@ -1,11 +1,9 @@
 package co.peerless.seabaas.controller;
 
-import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
-import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -49,9 +47,6 @@ class BulkLoanControllerTest {
 
     @Mock
     private BulkLoanProcessorAsync bulkLoanProcessorAsync;
-
-    @Mock
-    private DocumentUploadClient documentUploadClient;
 
     @InjectMocks
     private BulkLoanController bulkLoanController;
@@ -253,175 +248,6 @@ class BulkLoanControllerTest {
     }
 
     @Nested
-    @DisplayName("Template Upload Endpoint Tests")
-    class TemplateUploadTests {
-
-        private MultipartFile templateFile;
-
-        @BeforeEach
-        void setUp() {
-            templateFile = new MockMultipartFile(
-                    "file",
-                    "Bulk Loan Booking Template.csv",
-                    "text/csv",
-                    "Account number,Customer id,Loan product id".getBytes()
-            );
-        }
-
-        @Test
-        @DisplayName("Should successfully upload template to document management service")
-        void uploadTemplate_Success() {
-            DocumentUploadResponse.DocumentData documentData = DocumentUploadResponse.DocumentData.builder()
-                    .id("81318176-6841-4d92-8ce2-75ccbfb8a6ed")
-                    .key("mandate/b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
-                    .fileName("b6fd9f8e-0933-4edb-8dde-3a7c73b87a31.csv")
-                    .originalFilename("Bulk Loan Booking Template.csv")
-                    .documentType("Others")
-                    .providerName("AWS_S3")
-                    .serviceName("loan management")
-                    .url("https://develop-document-management.core.bepeerless.co/api/v1/docs/view/81318176-6841-4d92-8ce2-75ccbfb8a6ed")
-                    .build();
-
-            DocumentUploadResponse mockResponse = DocumentUploadResponse.builder()
-                    .success(true)
-                    .message("File uploaded successfully")
-                    .data(documentData)
-                    .build();
-
-            when(documentUploadClient.uploadDocument(any(), any(), any(), any(), any()))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponse>> response =
-                    bulkLoanController.uploadTemplate(
-                            templateFile,
-                            "AWS_S3",
-                            "Others",
-                            "loan management",
-                            null
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertNotNull(response.getBody());
-            assertNotNull(response.getBody().getData());
-
-            DocumentUploadResponse data = response.getBody().getData();
-            assertTrue(data.isSuccess());
-            assertEquals("File uploaded successfully", data.getMessage());
-            assertNotNull(data.getData());
-            assertEquals("81318176-6841-4d92-8ce2-75ccbfb8a6ed", data.getData().getId());
-            assertEquals("Bulk Loan Booking Template.csv", data.getData().getOriginalFilename());
-            assertEquals("AWS_S3", data.getData().getProviderName());
-
-            verify(documentUploadClient).uploadDocument(
-                    eq(templateFile),
-                    eq("AWS_S3"),
-                    eq("Others"),
-                    eq("loan management"),
-                    eq("")
-            );
-        }
-
-        @Test
-        @DisplayName("Should successfully upload template with base64String")
-        void uploadTemplate_WithBase64String() {
-            DocumentUploadResponse mockResponse = DocumentUploadResponse.builder()
-                    .success(true)
-                    .message("File uploaded successfully")
-                    .data(DocumentUploadResponse.DocumentData.builder()
-                            .id("test-id")
-                            .build())
-                    .build();
-
-            when(documentUploadClient.uploadDocument(any(), any(), any(), any(), any()))
-                    .thenReturn(mockResponse);
-
-            String base64String = "SGVsbG8gV29ybGQ=";
-
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponse>> response =
-                    bulkLoanController.uploadTemplate(
-                            templateFile,
-                            "AWS_S3",
-                            "Others",
-                            "loan management",
-                            base64String
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-
-            verify(documentUploadClient).uploadDocument(
-                    eq(templateFile),
-                    eq("AWS_S3"),
-                    eq("Others"),
-                    eq("loan management"),
-                    eq(base64String)
-            );
-        }
-
-        @Test
-        @DisplayName("Should throw BadRequestException when document upload fails")
-        void uploadTemplate_DocumentUploadFailure() {
-            when(documentUploadClient.uploadDocument(any(), any(), any(), any(), any()))
-                    .thenThrow(new RuntimeException("Connection refused"));
-
-            BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.uploadTemplate(
-                            templateFile,
-                            "AWS_S3",
-                            "Others",
-                            "loan management",
-                            null
-                    ));
-
-            assertTrue(thrown.getMessage().contains("Error uploading document"));
-            verify(documentUploadClient).uploadDocument(any(), any(), any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("Should propagate BadRequestException from feign client")
-        void uploadTemplate_FeignBadRequest() {
-            BadRequestException exception = new BadRequestException("Invalid document type");
-            when(documentUploadClient.uploadDocument(any(), any(), any(), any(), any()))
-                    .thenThrow(exception);
-
-            assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.uploadTemplate(
-                            templateFile,
-                            "AWS_S3",
-                            "InvalidType",
-                            "loan management",
-                            null
-                    ));
-        }
-
-        @Test
-        @DisplayName("Should handle null response data gracefully")
-        void uploadTemplate_NullResponseData() {
-            DocumentUploadResponse mockResponse = DocumentUploadResponse.builder()
-                    .success(true)
-                    .message("File uploaded successfully")
-                    .data(null)
-                    .build();
-
-            when(documentUploadClient.uploadDocument(any(), any(), any(), any(), any()))
-                    .thenReturn(mockResponse);
-
-            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponse>> response =
-                    bulkLoanController.uploadTemplate(
-                            templateFile,
-                            "AWS_S3",
-                            "Others",
-                            "loan management",
-                            null
-                    );
-
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertNotNull(response.getBody());
-            assertTrue(response.getBody().getData().isSuccess());
-            assertNull(response.getBody().getData().getData());
-        }
-    }
-
-    @Nested
     @DisplayName("Bulk Approve Endpoint Tests")
     class BulkApproveTests {
 
@@ -440,7 +266,7 @@ class BulkLoanControllerTest {
                     .message("Processed 5 bulk loan requests: 5 approved, 0 failed")
                     .build();
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-123", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-123", "APPROVE", null))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
@@ -456,7 +282,7 @@ class BulkLoanControllerTest {
             assertEquals(5, data.getApprovedCount());
             assertEquals(0, data.getFailedCount());
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("batch-123", "APPROVE");
+            verify(bulkLoanUploadService).processBulkLoanApproval("batch-123", "APPROVE", null);
         }
 
         @Test
@@ -474,7 +300,7 @@ class BulkLoanControllerTest {
                     .message("Processed 3 bulk loan requests: 0 approved, 3 failed")
                     .build();
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-456", "REJECT"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-456", "REJECT", null))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
@@ -485,7 +311,7 @@ class BulkLoanControllerTest {
             assertEquals(0, data.getApprovedCount());
             assertEquals(3, data.getFailedCount());
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("batch-456", "REJECT");
+            verify(bulkLoanUploadService).processBulkLoanApproval("batch-456", "REJECT", null);
         }
 
         @Test
@@ -495,12 +321,12 @@ class BulkLoanControllerTest {
             request.setBatchId("invalid-batch");
             request.setStatus("APPROVE");
 
-            when(bulkLoanUploadService.processBulkLoanApproval("invalid-batch", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("invalid-batch", "APPROVE", null))
                     .thenThrow(new BadRequestException("Batch not found with ID: invalid-batch"));
 
             assertThrows(BadRequestException.class, () -> bulkLoanController.bulkApprove(request));
 
-            verify(bulkLoanUploadService).processBulkLoanApproval("invalid-batch", "APPROVE");
+            verify(bulkLoanUploadService).processBulkLoanApproval("invalid-batch", "APPROVE", null);
         }
 
         @Test
@@ -510,7 +336,7 @@ class BulkLoanControllerTest {
             request.setBatchId("batch-789");
             request.setStatus("APPROVE");
 
-            when(bulkLoanUploadService.processBulkLoanApproval("batch-789", "APPROVE"))
+            when(bulkLoanUploadService.processBulkLoanApproval("batch-789", "APPROVE", null))
                     .thenThrow(new RuntimeException("Database connection failed"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,

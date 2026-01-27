@@ -343,7 +343,8 @@ public class CorporateLoanService {
 
                     if (request.getLoan().getAcctNo() != null) {
                         AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), loanRequestModel.getCustomerId());
-                        loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
+                        loanRequestModel.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
+                                request.getLoan().getAcctNo(), accountValue, commonUtil, log));
                         loanRequestModel.setBvn(accountValue.getBvn());
                     }
 
