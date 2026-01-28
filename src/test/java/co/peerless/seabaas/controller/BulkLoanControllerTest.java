@@ -83,6 +83,7 @@ class BulkLoanControllerTest {
             assertNotNull(response.getBody().getData());
 
             LoanUploadResponse data = response.getBody().getData();
+            assertNotNull(data.getBatchId());
             assertEquals(3, data.getTotalCount());
             assertEquals(3, data.getSuccessCount());
             assertEquals(0, data.getFailedCount());
@@ -97,9 +98,13 @@ class BulkLoanControllerTest {
         void bulkUploadFile_PartialSuccess() {
             List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
 
+            String batchId = "test-batch-001";
             BulkLoanRequestModel successLoan1 = createMockBulkLoanRequestModel("PENDING");
+            successLoan1.setBatchId(batchId);
             BulkLoanRequestModel successLoan2 = createMockBulkLoanRequestModel("PENDING");
+            successLoan2.setBatchId(batchId);
             BulkLoanRequestModel failedLoan = createMockBulkLoanRequestModel("FAILED");
+            failedLoan.setBatchId(batchId);
             failedLoan.setAcctNo("ACC001");
             failedLoan.setCustomerId("cust-123");
             failedLoan.setFailureReason("Invalid account number");
@@ -119,6 +124,7 @@ class BulkLoanControllerTest {
             assertNotNull(response.getBody());
 
             LoanUploadResponse data = response.getBody().getData();
+            assertEquals("test-batch-001", data.getBatchId());
             assertEquals(3, data.getTotalCount());
             assertEquals(2, data.getSuccessCount());
             assertEquals(1, data.getFailedCount());
@@ -240,6 +246,7 @@ class BulkLoanControllerTest {
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             LoanUploadResponse data = response.getBody().getData();
+            assertNull(data.getBatchId());
             assertEquals(0, data.getTotalCount());
             assertEquals(0, data.getSuccessCount());
             assertEquals(0, data.getFailedCount());
@@ -686,8 +693,11 @@ class BulkLoanControllerTest {
 
     private List<BulkLoanRequestModel> createMockBulkLoanRequestModels(int count) {
         List<BulkLoanRequestModel> models = new ArrayList<>();
+        String batchId = "batch-" + UUID.randomUUID().toString().substring(0, 8);
         for (int i = 0; i < count; i++) {
-            models.add(createMockBulkLoanRequestModel("PENDING"));
+            BulkLoanRequestModel model = createMockBulkLoanRequestModel("PENDING");
+            model.setBatchId(batchId);
+            models.add(model);
         }
         return models;
     }
@@ -701,6 +711,7 @@ class BulkLoanControllerTest {
         model.setInterestRate(BigDecimal.valueOf(5.5));
         model.setTenorValue(12);
         model.setCustomerId("customer-" + UUID.randomUUID().toString().substring(0, 8));
+        model.setBatchId("batch-" + UUID.randomUUID().toString().substring(0, 8));
         return model;
     }
 }
