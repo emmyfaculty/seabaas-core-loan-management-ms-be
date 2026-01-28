@@ -129,6 +129,9 @@ public class BulkLoanController {
             String message = String.format("Processed %d bulk loan requests: %d successful, %d failed. Processing pending requests asynchronously in the background.",
                     bulkLoanRequests.size(), successfulRecords.size(), failedRecords.size());
 
+            // Get batchId from the first record (all records in a batch share the same batchId)
+            String batchId = !bulkLoanRequests.isEmpty() ? bulkLoanRequests.get(0).getBatchId() : null;
+
             // Trigger async processing - this will not block the response
             // The processing happens in the background while the response is returned immediately
             try {
@@ -140,6 +143,7 @@ public class BulkLoanController {
             }
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                    .batchId(batchId)
                     .totalCount(bulkLoanRequests.size())
                     .successCount(successfulRecords.size())
                     .failedCount(failedRecords.size())

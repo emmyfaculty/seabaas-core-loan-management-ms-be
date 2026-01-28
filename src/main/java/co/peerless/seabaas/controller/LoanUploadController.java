@@ -80,6 +80,7 @@ public class LoanUploadController {
             List<LoanUploadModel> loanRequests = service.processFileAsync(file);
             service.processLoanRequests(loanRequests);
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                    .batchId(null)
                     .totalCount(loanRequests.size())
                     .successCount(loanRequests.size())
                     .failedCount(0)
