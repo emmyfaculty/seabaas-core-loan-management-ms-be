@@ -21,6 +21,7 @@ import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanBookingChannel;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -113,9 +114,10 @@ public class LoanController {
         })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    @DuplicatePrevention(useTimeBasedPrevention = true)
+    @DuplicatePrevention(useTimeBasedPrevention = true, conditionalParam = "loan.loanBookingChannel", conditionalValue = "SMART_ADAPTER")
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@Valid @RequestBody RequestBodyWrapperDto request,
-                                                                              BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+                                                                              BindingResult result,
+                                                                              @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         if (result != null && result.hasErrors()) {
             // Handle validation errors

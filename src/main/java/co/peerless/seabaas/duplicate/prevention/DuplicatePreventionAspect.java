@@ -15,6 +15,8 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import org.aspectj.lang.reflect.MethodSignature;
+
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.UUID;
@@ -29,7 +31,7 @@ public class DuplicatePreventionAspect {
     private final RedisTemplate<String, Object> redisTemplate;
     private Cache duplicatePreventionCache;
 
-    @Value("${duplicate-prevention.loan-creation-wait-time-in-minutes:5}")
+    @Value("${duplicate-prevention.loan-creation-wait-time-in-minutes}")
     private int defaultWaitTimeInMinutes;
 
     public DuplicatePreventionAspect(CacheManager lmRedisCacheManager, ObjectMapper objectMapper, 
@@ -55,6 +57,16 @@ public class DuplicatePreventionAspect {
             return joinPoint.proceed();
         }
 
+        // Check conditional parameter if specified
+        String conditionalParam = duplicatePrevention.conditionalParam();
+        String conditionalValue = duplicatePrevention.conditionalValue();
+        if (!conditionalParam.isEmpty() && !conditionalValue.isEmpty()) {
+            if (!shouldApplyDuplicatePrevention(joinPoint, conditionalParam, conditionalValue)) {
+                log.debug("Conditional parameter {} does not match value {}, skipping duplicate prevention", conditionalParam, conditionalValue);
+                return joinPoint.proceed();
+            }
+        }
+
         try {
             // Get request body from method arguments
             Object[] args = joinPoint.getArgs();
@@ -75,6 +87,25 @@ public class DuplicatePreventionAspect {
 
             // Generate hash from request body
             String jsonString = objectMapper.writeValueAsString(requestObj);
+            
+            // Include additional parameters in the hash if specified
+            String[] includeParams = duplicatePrevention.includeParams();
+            if (includeParams.length > 0) {
+                StringBuilder signatureBuilder = new StringBuilder(jsonString);
+                MethodSignature methodSignature = (MethodSignature) joinPoint.getSignature();
+                String[] parameterNames = methodSignature.getParameterNames();
+                
+                for (String paramName : includeParams) {
+                    for (int i = 0; i < parameterNames.length; i++) {
+                        if (parameterNames[i].equals(paramName) && args[i] != null) {
+                            signatureBuilder.append(":").append(paramName).append("=").append(args[i]);
+                            break;
+                        }
+                    }
+                }
+                jsonString = signatureBuilder.toString();
+            }
+            
             String requestSignature = String.valueOf(jsonString.hashCode());
             
             // Determine wait time
@@ -173,5 +204,79 @@ public class DuplicatePreventionAspect {
                clazz == Long.class || 
                clazz == Float.class || 
                clazz == Double.class;
+    }
+    
+    private boolean shouldApplyDuplicatePrevention(ProceedingJoinPoint joinPoint, String conditionalParam, String conditionalValue) {
+        try {
+            Object[] args = joinPoint.getArgs();
+            MethodSignature methodSignature = (MethodSignature) joinPoint.getSignature();
+            String[] parameterNames = methodSignature.getParameterNames();
+
+            // First check method parameters
+            for (int i = 0; i < parameterNames.length; i++) {
+                if (parameterNames[i].equals(conditionalParam)) {
+                    Object paramValue = args[i];
+                    if (paramValue != null) {
+                        // Handle enum values by comparing their name
+                        String valueStr = paramValue instanceof Enum ? ((Enum<?>) paramValue).name() : paramValue.toString();
+                        return conditionalValue.equals(valueStr);
+                    }
+                    // Method parameter is null, continue to check request body
+                    break;
+                }
+            }
+
+            // If not found in method parameters or parameter is null, check inside request body
+            for (Object arg : args) {
+                if (arg != null && !isPrimitiveOrWrapper(arg.getClass()) && !(arg instanceof String)) {
+                    Object fieldValue = getFieldValue(arg, conditionalParam);
+                    if (fieldValue != null) {
+                        String valueStr = fieldValue instanceof Enum ? ((Enum<?>) fieldValue).name() : fieldValue.toString();
+                        return conditionalValue.equals(valueStr);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Error checking conditional parameter for duplicate prevention", e);
+        }
+        return false;
+    }
+
+    private Object getFieldValue(Object obj, String fieldPath) {
+        try {
+            // Handle nested field paths like "loan.loanBookingChannel"
+            String[] parts = fieldPath.split("\\.");
+            Object current = obj;
+
+            for (String part : parts) {
+                if (current == null) {
+                    return null;
+                }
+
+                Class<?> clazz = current.getClass();
+                Field field = null;
+
+                // Try to find the field in the class hierarchy
+                while (clazz != null && field == null) {
+                    try {
+                        field = clazz.getDeclaredField(part);
+                    } catch (NoSuchFieldException e) {
+                        clazz = clazz.getSuperclass();
+                    }
+                }
+
+                if (field != null) {
+                    field.setAccessible(true);
+                    current = field.get(current);
+                } else {
+                    return null;
+                }
+            }
+
+            return current;
+        } catch (Exception e) {
+            log.debug("Could not get field value for path: {}", fieldPath, e);
+            return null;
+        }
     }
 }
