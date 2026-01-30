@@ -33,6 +33,6 @@ server:
         whitelabel:
             enabled: false
 duplicate-prevention:
-    loan-creation-wait-time-in-minutes: ${LOAN_CREATION_DUPLICATE_WAIT_TIME_MINUTES:5}
+    loan-creation-wait-time-in-minutes: ${LOAN_CREATION_DUPLICATE_WAIT_TIME_MINUTES:3}
 bulk-upload:
     batch-size: ${BULK_UPLOAD_BATCH_SIZE:100}

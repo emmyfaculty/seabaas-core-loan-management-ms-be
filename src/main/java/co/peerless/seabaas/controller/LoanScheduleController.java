@@ -152,7 +152,7 @@ public class LoanScheduleController {
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success");
-        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(request, true, false, false, false));
+        response.put("data", loanRepaymentScheduleServiceV1.generateLoanRepaymentSchedule(request, true, true, false, false));
 
         return ResponseEntity.ok(response);
     }

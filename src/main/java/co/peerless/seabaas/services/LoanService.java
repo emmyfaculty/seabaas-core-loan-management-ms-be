@@ -392,7 +392,7 @@ public class LoanService {
                         loanRequestModel.setApplyDefaultProductFees(true);
 
                     if (request.getLoan().getAcctNo() != null) {
-                        AccountRetrieverResponseDto.AccountValue accountValue  = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
+                        AccountRetrieverResponseDto.AccountValue accountValue = commonUtil.getCustomerBranchCodeAndValidateAccountNumber(request.getLoan().getDisbursementAccountSource(), request.getLoan().getAcctNo(), request.getLoan().getCustomerId());
                         loanRequestModel.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
                                 request.getLoan().getAcctNo(), accountValue, commonUtil, log));
                     }
@@ -1329,11 +1329,9 @@ public class LoanService {
 //            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
             boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
-
+//            boolean isInterestRateChanged = isInterestRateValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
-
-            boolean interestOnlyChange = isInterestOnlyChange(
-                    loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
+//            boolean interestOnlyChange = isInterestOnlyChange(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
             //Cache original loan term values
             LoanTermsDto originalLoanTermValues = new LoanTermsDto();
@@ -1365,16 +1363,17 @@ public class LoanService {
             LoanModel updatedLoanModel = loanRepository.save(loanRecordToBeModified);
             loanRequestRepository.save(loanRequestModel);
 
+//            if (interestOnlyChange) {
+//                BigDecimal previousInterestRate = originalLoanTermValues.getInterestRate();
+//                log.info("Interest-only loan modification detected for loan ID: {}. " +
+//                                "Recalculating schedule interest only. Old rate: {} New rate: {}",
+//                        updatedLoanModel.getLoanId(),
+//                        previousInterestRate,
+//                        updatedLoanModel.getInterestRate());
+//                legacyRepaymentSchedule.recalculateInterestForExistingSchedule(updatedLoanModel, previousInterestRate);
+//            } else
 
-            if (interestOnlyChange) {
-                BigDecimal previousInterestRate = originalLoanTermValues.getInterestRate();
-                log.info("Interest-only loan modification detected for loan ID: {}. " +
-                                "Recalculating schedule interest only. Old rate: {} New rate: {}",
-                        updatedLoanModel.getLoanId(),
-                        previousInterestRate,
-                        updatedLoanModel.getInterestRate());
-                legacyRepaymentSchedule.recalculateInterestForExistingSchedule(updatedLoanModel, previousInterestRate);
-            } else if (shouldGenerateNewSchedule) {
+            if (shouldGenerateNewSchedule) {
                 log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
                         updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
                 //Get a copy of LoanModel for generating repayment schedule
@@ -1472,6 +1471,14 @@ public class LoanService {
 
         }
 
+    }
+
+    private boolean isInterestRateValueChanged(LoanRequestModel loanRequestModel,
+                                                 LoanModel existingLoan) {
+
+        return loanRequestModel.getInterestRate() != null
+                && existingLoan.getInterestRate() != null
+                && loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
     }
 
     private boolean isInterestOnlyChange(LoanRequestModel loanRequestModel,
@@ -2839,16 +2846,19 @@ public class LoanService {
 
 
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
-        LoanModel loanModel = loanRepository.findByLoanId(loanId)
-                .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
-        if (loanModel.getStatus() == LoanStatus.EXPIRED) {
-            throw new BadRequestException("Expired loan cannot be " + activity);
+        LoanModel loan = loanRepository.findByLoanId(loanId)
+                .orElseThrow(() -> new LoanLiquidationException(
+                        "Loan with loan id: " + loanId + " does not exist",
+                        HttpStatus.BAD_REQUEST));
+
+        if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+            throw new LoanLiquidationException(
+                    "Loan is neither disbursed nor expired and cannot be" + activity + ". Current loan status: " + loan.getStatus(),
+                    HttpStatus.BAD_REQUEST);
         }
 
-        if (loanModel.getStatus() != LoanStatus.DISBURSED) {
-            throw new BadRequestException("Loan has not been disbursed and as such cannot be " + activity + " using this means");
-        }
-        return loanModel;
+        return loan;
+
     }
 
     private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
