@@ -2846,16 +2846,19 @@ public class LoanService {
 
 
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
-        LoanModel loanModel = loanRepository.findByLoanId(loanId)
-                .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
-        if (loanModel.getStatus() == LoanStatus.EXPIRED) {
-            throw new BadRequestException("Expired loan cannot be " + activity);
+        LoanModel loan = loanRepository.findByLoanId(loanId)
+                .orElseThrow(() -> new LoanLiquidationException(
+                        "Loan with loan id: " + loanId + " does not exist",
+                        HttpStatus.BAD_REQUEST));
+
+        if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+            throw new LoanLiquidationException(
+                    "Loan is neither disbursed nor expired and cannot be" + activity + ". Current loan status: " + loan.getStatus(),
+                    HttpStatus.BAD_REQUEST);
         }
 
-        if (loanModel.getStatus() != LoanStatus.DISBURSED) {
-            throw new BadRequestException("Loan has not been disbursed and as such cannot be " + activity + " using this means");
-        }
-        return loanModel;
+        return loan;
+
     }
 
     private void validateNewPrincipalAndUpdateLoanRequest(BigDecimal newPrincipal, BigDecimal systemCalcOutstandingPrincipal, LoanRequestModel loanRequestModel) {
