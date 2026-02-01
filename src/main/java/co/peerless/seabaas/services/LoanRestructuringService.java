@@ -940,7 +940,7 @@ public class LoanRestructuringService {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
-
+        principalOwed = principalOwed.subtract(oldLoan.getPrincipal());
 
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
 
