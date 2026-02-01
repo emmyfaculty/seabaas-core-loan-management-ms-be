@@ -21,6 +21,7 @@ import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
+import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -127,6 +128,9 @@ public class LoanRepaymentScheduleServiceV1 {
             log.info("Loan ID: {}", loanId);
             loanOptional = Optional.of(loanRepository.findById(loanId)).orElseThrow(() -> new BadRequestException("Loan not found"));
         }
+
+
+        isLoanModification = reqOptional.get().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) || isLoanModification;
 
         if (!(loanOptional == null) && loanOptional.isPresent()) {
 
