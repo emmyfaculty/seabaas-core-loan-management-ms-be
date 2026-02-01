@@ -692,14 +692,17 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
+            loanRequestModel.setBookingDate(loan.getBookingDate());
+            loanRequestModel.setDisburseDate(loan.getDisburseDate());
+            loanRequestModel.setInterestValueScheduledDate(loan.getInterestValueScheduledDate());
+            loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate()
+                    != null ? request.getLoan().getInterestValueScheduledDate()
+                    :Timestamp.valueOf(startDate.atStartOfDay()));
             if(request.getLoan().getGenerateAccount()) {
                 loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
                 loanRequestModel.setDisburseDate(Timestamp.valueOf(startDate.atStartOfDay()));
-            } else  {
-                loanRequestModel.setBookingDate(loan.getBookingDate());
-                loanRequestModel.setDisburseDate(loan.getDisburseDate());
+
             }
-            loanRequestModel.setInterestValueScheduledDate(Timestamp.valueOf(startDate.atStartOfDay()));
             BigDecimal difference = request.getLoan().getPrincipal().subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
             if (difference.compareTo(BigDecimal.ZERO) <= 0) {
                 loanRequestModel.setInitiateDisbursement(false);
