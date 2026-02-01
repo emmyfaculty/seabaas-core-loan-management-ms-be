@@ -993,19 +993,19 @@ public class LoanRestructuringService {
 //            repaidAmountsDto.setRepaidInterest(interestAccrued);
         }
 
-//        if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
-//            totalDebitAmount = totalDebitAmount.add(principalOwed);
-//
-//
-//            TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
-//                    .creditAccountNumber(oldLoan.getLoanAccount())
-//                    .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-//                    .creditAmount(roundBigDecimalAmount(principalOwed.subtract(totalDebitAmount)))
-//                    .build();
-//            creditEntries.add(creditEntry);
-//
-////            repaidAmountsDto.setRepaidPrincipal(principalOwed);
-//        }
+        if (principalOwed.compareTo(BigDecimal.ZERO) > 0) {
+            totalDebitAmount = totalDebitAmount.add(principalOwed);
+
+
+            TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
+                    .creditAccountNumber(oldLoan.getLoanAccount())
+                    .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
+                    .creditAmount(roundBigDecimalAmount(totalDebitAmount))
+                    .build();
+            creditEntries.add(creditEntry);
+
+//            repaidAmountsDto.setRepaidPrincipal(principalOwed);
+        }
 
 
         auditMetaInfoDto.setDebitAccountLedgers(newLoanAccountNumber);
