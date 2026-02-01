@@ -118,33 +118,33 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanRequest,
                                                                         Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
-        Optional<LoanModel> loanOptional = Optional.empty();
-        Optional<LoanRequestModel> reqOptional = Optional.empty();
+        LoanModel loanOptional = null;
+        LoanRequestModel reqOptional = null;;
 
         if (isLoanRequest) {
             log.info("Loan Request ID: {}", loanId);
-            reqOptional = Optional.of(loanRequestRepository.findById(loanId)).orElseThrow(() -> new BadRequestException("Loan request not found"));
+            reqOptional = loanRequestRepository.findById(loanId).orElseThrow(() -> new BadRequestException("Loan request not found"));
+
         } else {
             log.info("Loan ID: {}", loanId);
-            loanOptional = Optional.of(loanRepository.findById(loanId)).orElseThrow(() -> new BadRequestException("Loan not found"));
+            loanOptional = loanRepository.findById(loanId).orElseThrow(() -> new BadRequestException("Loan not found"));
         }
 
 
-        isLoanModification = reqOptional.get().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) || isLoanModification;
 
-        if (!(loanOptional == null) && loanOptional.isPresent()) {
+        if (!(loanOptional == null)) {
+            isLoanModification = loanOptional.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) || isLoanModification;
 
-            LoanModel loanDetails = loanOptional.get();
-            if (loanDetails.isCreditLine()) {
+            if (loanOptional.isCreditLine()) {
                 // credit line does not have a repayment schedule, so return an empty schedule.
                 return List.of(new LoanRepaymentScheduleDto[0]);
             }
-            if (loanDetails.getRepaymentPattern() == null || loanDetails.getRepaymentFrequency() == null
-                    || loanDetails.getTenorValue() == 0 || loanDetails.getTenorPeriod() == null) {
+            if (loanOptional.getRepaymentPattern() == null || loanOptional.getRepaymentFrequency() == null
+                    || loanOptional.getTenorValue() == 0 || loanOptional.getTenorPeriod() == null) {
                 throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
             }
 
-            if (loanDetails.isTranchedDisbursementEnabled()) {
+            if (loanOptional.isTranchedDisbursementEnabled()) {
 
                 List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanId);
 
@@ -160,21 +160,22 @@ public class LoanRepaymentScheduleServiceV1 {
                     });
                     // TODO: generate schedule based on tranche usage
 
-                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
+                    return generateLoanRepaymentSchedule(loanOptional, isLoanRequest, isLoanModification,
                             isPartialLiquidation, moveAccrualsToNewSchedule, totalDisbursedAmount[0]);
                 }
 
             } else {
-                return generateLoanRepaymentSchedule(loanDetails, isLoanRequest,
+                return generateLoanRepaymentSchedule(loanOptional, isLoanRequest,
                         isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, BigDecimal.ZERO);
             }
 
-        } else if (!(reqOptional == null) && reqOptional.isPresent()) {
-            LoanModel loanDetails = new LoanModel();
-            LoanRequestModel loanRequest = reqOptional.get();
+        } else if (!(reqOptional == null)) {
+            isLoanModification = reqOptional.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING) || isLoanModification;
 
-            BeanUtils.copyProperties(loanRequest, loanDetails);
-            loanDetails.setRequestId(loanRequest.getRequestId());
+            LoanModel loanDetails = new LoanModel();
+
+            BeanUtils.copyProperties(reqOptional, loanDetails);
+            loanDetails.setRequestId(reqOptional.getRequestId());
 
             if (loanDetails.isCreditLine()) {
                 // credit line does not have a repayment schedule, so return an empty schedule.
