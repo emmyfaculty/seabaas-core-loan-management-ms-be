@@ -997,15 +997,66 @@ public class BulkLoanUploadService {
         return email.trim().matches(emailRegex);
     }
 
+    /**
+     * Process bulk loan review - updates the status to PENDING_APPROVAL for all VALIDATED loans in the batch.
+     * This method is non-blocking and triggers async processing in the background.
+     *
+     * @param batchId The batch ID to review
+     * @param comment Optional reviewer comment
+     * @return BulkLoanApprovalResponse with review initiation status
+     */
+    public BulkLoanApprovalResponse processBulkLoanReview(String batchId, String comment) {
+        log.info("Initiating bulk loan review for batchId: {}", batchId);
+
+        bulkUploadSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.VALIDATED.name())
+                .orElseThrow(() -> new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: " + batchId));
+
+        long validatedCount = bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
+
+        if (validatedCount == 0) {
+            log.error("No validated bulk loan requests found for batchId: {}", batchId);
+            throw new BadRequestException("No validated bulk loan requests found for this batch. Batch ID: " + batchId);
+        }
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String reviewer = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        String reviewerBranch = userProfile.getBranch();
+        boolean isSuperUser = Boolean.TRUE.equals(userProfile.getIs_superuser());
+        try {
+            bulkLoanProcessorAsync.processBulkLoanReviewAsync(
+                    batchId,
+                    comment,
+                    reviewer,
+                    reviewerBranch,
+                    userProfile.getId(),
+                    isSuperUser
+            );
+            log.info("Async review processing initiated for batchId: {} with {} validated loans, isSuperUser: {}", batchId, validatedCount, isSuperUser);
+        } catch (Exception e) {
+            log.error("Failed to initiate async review processing for batchId {}: {}", batchId, e.getMessage(), e);
+            throw new BadRequestException("Failed to initiate review processing: " + e.getMessage());
+        }
+
+        String message = String.format("Review initiated for %d bulk loan requests. Processing in background.", validatedCount);
+
+        log.info("Bulk loan review initiated for batchId {}: {}", batchId, message);
+
+        return BulkLoanApprovalResponse.builder()
+                .batchId(batchId)
+                .totalCount((int) validatedCount)
+                .approvedCount(0)
+                .failedCount(0)
+                .message(message)
+                .build();
+    }
+
     public BulkLoanApprovalResponse processBulkLoanApproval(String batchId, String status, String comment) {
         log.info("Processing bulk loan approval for batchId: {}, status: {}, comment: {}", batchId, status, comment);
 
-        // Validate batch exists
-        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
-                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.PENDING_APPROVAL.name())
+                .orElseThrow(() -> new BadRequestException("Batch not found or not in PENDING_APPROVAL status. Batch ID: " + batchId));
 
-        // Get bulk loan requests by batch ID with PENDING_APPROVAL status
-        List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+        List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
 
         if (bulkLoanRequests.isEmpty()) {
             log.info("No pending bulk loan requests found for batchId: {}", batchId);

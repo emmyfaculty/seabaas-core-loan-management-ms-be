@@ -15,5 +15,7 @@ public interface BulkUploadSummaryRepository extends JpaRepository<BulkUploadSum
 
     Optional<BulkUploadSummaryModel> findByBatchId(String batchId);
 
+    Optional<BulkUploadSummaryModel> findByBatchIdAndStatus(String batchId, String status);
+
     Page<BulkUploadSummaryModel> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

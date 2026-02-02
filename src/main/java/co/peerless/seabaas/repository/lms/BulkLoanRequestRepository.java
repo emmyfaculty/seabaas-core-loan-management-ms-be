@@ -20,6 +20,8 @@ public interface BulkLoanRequestRepository extends JpaRepository<BulkLoanRequest
 
     List<BulkLoanRequestModel> findByBatchIdAndStatus(String batchId, LoanStatus status);
 
+    long countByBatchIdAndStatus(String batchId, LoanStatus status);
+
     Page<BulkLoanRequestModel> findAllByOrderByDateCreatedDesc(Pageable pageable);
 
     Page<BulkLoanRequestModel> findByBatchIdOrderByDateCreatedDesc(String batchId, Pageable pageable);
