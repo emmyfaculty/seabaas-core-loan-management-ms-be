@@ -1,6 +1,7 @@
 package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.DeleteBulkLoanRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
@@ -8,6 +9,7 @@ import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.ExcelProcessingException;
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -190,6 +193,7 @@ public class BulkLoanController {
             )
     })
     @PostMapping("/approve")
+    @DuplicatePrevention(cacheKey = "batchId")
     public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkApprove(
             @Valid @RequestBody BulkLoanApprovalRequest request) {
         try {
@@ -210,6 +214,69 @@ public class BulkLoanController {
             throw new BadRequestException("Error processing bulk approval: " + e.getMessage());
         }
     }
+
+
+
+    @Operation(
+            summary = "Review bulk uploaded loans",
+            description = "Process review for all loans in a bulk upload batch. " +
+                    "Takes a batch ID and updates all VALIDATED loans to PENDING_APPROVAL status. " +
+                    "This is typically done by a reviewer before the final approval step.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk review processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BulkLoanApprovalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or no validated loans found",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Batch not found",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PutMapping("/review")
+    @DuplicatePrevention(cacheKey = "batchId")
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkReview(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Review request containing batch ID and optional comment",
+                    required = true,
+                    content = @Content(schema = @Schema(implementation = BulkLoanReviewRequest.class))
+            )
+            @Valid @RequestBody BulkLoanReviewRequest request) {
+        try {
+            log.info("Processing bulk loan review for batchId: {}, comment: {}",
+                    request.getBatchId(), request.getComment());
+
+            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanReview(
+                    request.getBatchId(),
+                    request.getComment()
+            );
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error processing bulk loan review: {}", e.getMessage(), e);
+            throw new BadRequestException("Error processing bulk review: " + e.getMessage());
+        }
+    }
+
+
 
     @Operation(
             summary = "List bulk upload summaries with pagination",

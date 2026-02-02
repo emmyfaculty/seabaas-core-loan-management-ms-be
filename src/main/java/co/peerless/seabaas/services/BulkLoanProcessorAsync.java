@@ -20,6 +20,7 @@ import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
@@ -301,7 +302,7 @@ public class BulkLoanProcessorAsync {
                     bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
                     bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     bulkLoan.setProductName(product.getResponseData().getName());
-                    bulkLoan.setStatus(LoanStatus.VALIDATED);
+                    bulkLoan.setStatus(LoanStatus.SUCCESSFUL);
                     bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
                     bulkLoan.setPreviousPrincipal(bulkLoan.getPrincipal());
                     bulkLoan.setIsSlab(false);
@@ -399,6 +400,123 @@ public class BulkLoanProcessorAsync {
         return loanDto;
     }
 
+    /**
+     * Process bulk loan review asynchronously - updates the status to PENDING_APPROVAL for all VALIDATED loans in the batch.
+     * If the user is a super user, auto-approves the loans after review.
+     *
+     * @param batchId The batch ID to review
+     * @param comment Optional reviewer comment
+     * @param reviewer Full name of the reviewer
+     * @param reviewerBranch Branch of the reviewer
+     * @param reviewedById UUID of the reviewer
+     * @param isSuperUser Whether the user is a super user (triggers auto-approve)
+     */
+    @Async
+    public void processBulkLoanReviewAsync(String batchId, String comment, String reviewer, String reviewerBranch, UUID reviewedById, boolean isSuperUser) {
+        try {
+            log.info("Starting async bulk loan review for batchId: {}, isSuperUser: {}", batchId, isSuperUser);
+
+            List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
+
+            if (bulkLoanRequests.isEmpty()) {
+                log.info("No validated bulk loan requests found for batchId: {}", batchId);
+                return;
+            }
+
+            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+            String trimmedComment = (comment != null && !comment.trim().isEmpty()) ? comment.trim() : null;
+
+            bulkLoanRequests.forEach(bulkLoanRequest -> {
+                bulkLoanRequest.setStatus(LoanStatus.PENDING_APPROVAL);
+                bulkLoanRequest.setReviewer(reviewer);
+                bulkLoanRequest.setReviewerBranch(reviewerBranch);
+                bulkLoanRequest.setReviewedById(reviewedById);
+                bulkLoanRequest.setReviewedDate(now);
+                if (trimmedComment != null) {
+                    bulkLoanRequest.setReviewerComment(trimmedComment);
+                }
+                bulkLoanRequest.setLastModifiedDate(now);
+            });
+
+            bulkLoanRequestRepository.saveAll(bulkLoanRequests);
+            log.info("Successfully reviewed {} bulk loan requests for batchId: {}", bulkLoanRequests.size(), batchId);
+
+            bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+                summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+                summary.setUpdatedAt(now);
+                bulkUploadSummaryRepository.save(summary);
+                log.info("Updated bulk upload summary status to PENDING_APPROVAL for batchId: {}", batchId);
+            });
+
+            if (isSuperUser) {
+                log.info("Super user detected - initiating auto-approve for batchId: {}", batchId);
+                autoApproveBulkLoans(batchId, trimmedComment);
+            }
+
+            log.info("Async bulk loan review completed for batchId: {}", batchId);
+        } catch (Exception e) {
+            log.error("Error processing async bulk loan review for batchId {}: {}", batchId, e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Auto-approve bulk loans for super users after review.
+     */
+    private void autoApproveBulkLoans(String batchId, String comment) {
+        try {
+            // Get system user token for approval
+            String accessToken = systemUserAuthenticationService.getSystemUserToken();
+            TokenContextHolder.setSystemToken(accessToken);
+
+            DecodeDto decodeDto = new DecodeDto();
+            decodeDto.setToken(accessToken);
+            UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                log.error("Error retrieving business date for auto-approve");
+                return;
+            }
+            LocalDate businessDate = LocalDate.parse(businessData.getDate());
+
+            // Get loans in PENDING_APPROVAL status
+            List<BulkLoanRequestModel> loansToApprove = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
+
+            int approvedCount = 0;
+            int failedCount = 0;
+
+            for (BulkLoanRequestModel bulkLoanRequest : loansToApprove) {
+                try {
+                    processBulkLoanApproval(bulkLoanRequest, userProfile, comment, businessDate);
+                    approvedCount++;
+                    log.info("Auto-approved bulk loan request: {}", bulkLoanRequest.getRequestId());
+                } catch (Exception e) {
+                    failedCount++;
+                    log.error("Failed to auto-approve bulk loan request {}: {}", bulkLoanRequest.getRequestId(), e.getMessage(), e);
+                }
+            }
+
+            // Update summary status
+            final int finalApprovedCount = approvedCount;
+            final int finalFailedCount = failedCount;
+            bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+                if (finalFailedCount == 0) {
+                    summary.setStatus(BulkUploadStatus.APPROVED.name());
+                }
+                summary.setSuccessfulCount(finalApprovedCount);
+                summary.setFailedCount(finalFailedCount);
+                summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+                bulkUploadSummaryRepository.save(summary);
+            });
+
+            log.info("Auto-approve completed for batchId {}: {} approved, {} failed", batchId, approvedCount, failedCount);
+        } catch (Exception e) {
+            log.error("Error during auto-approve for batchId {}: {}", batchId, e.getMessage(), e);
+        } finally {
+            TokenContextHolder.clear();
+        }
+    }
+
     public void processBulkLoanApproval(BulkLoanRequestModel bulkLoanRequest, UserProfileDto userProfile, String comment, LocalDate businessDate) {
         try {
             log.info("Processing bulk loan approval for Bulk Loan Request ID: {}, Comment: {}", bulkLoanRequest.getRequestId(), comment);
@@ -418,7 +536,10 @@ public class BulkLoanProcessorAsync {
                     createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
+            loanModel.setApplicationStage(LoanActivityState.APPROVED);
+            loanRepository.save(loanModel);
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
+            bulkLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
             updateRepaymentSchedulesWithLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
             bulkLoanRequest.setLoanAccount(createdLoan.getLoanAccount());
             bulkLoanRequest.setLoanMaturityDate(createdLoan.getLoanMaturityDate());

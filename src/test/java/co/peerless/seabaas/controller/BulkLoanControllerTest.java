@@ -1,6 +1,7 @@
 package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -350,6 +351,147 @@ class BulkLoanControllerTest {
                     () -> bulkLoanController.bulkApprove(request));
 
             assertTrue(thrown.getMessage().contains("Error processing bulk approval"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Bulk Review Endpoint Tests")
+    class BulkReviewTests {
+
+        @Test
+        @DisplayName("Should successfully initiate bulk loan review")
+        void bulkReview_Success() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("batch-123")
+                    .comment("All documents verified")
+                    .build();
+
+            BulkLoanApprovalResponse mockResponse = BulkLoanApprovalResponse.builder()
+                    .batchId("batch-123")
+                    .totalCount(5)
+                    .approvedCount(0)
+                    .failedCount(0)
+                    .message("Review initiated for 5 bulk loan requests. Processing in background.")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("batch-123", "All documents verified"))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
+                    bulkLoanController.bulkReview(request);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertNotNull(response.getBody().getData());
+
+            BulkLoanApprovalResponse data = response.getBody().getData();
+            assertEquals("batch-123", data.getBatchId());
+            assertEquals(5, data.getTotalCount());
+            assertTrue(data.getMessage().contains("Review initiated"));
+
+            verify(bulkLoanUploadService).processBulkLoanReview("batch-123", "All documents verified");
+        }
+
+        @Test
+        @DisplayName("Should successfully review without comment")
+        void bulkReview_WithoutComment() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("batch-456")
+                    .build();
+
+            BulkLoanApprovalResponse mockResponse = BulkLoanApprovalResponse.builder()
+                    .batchId("batch-456")
+                    .totalCount(3)
+                    .approvedCount(0)
+                    .failedCount(0)
+                    .message("Review initiated for 3 bulk loan requests. Processing in background.")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("batch-456", null))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
+                    bulkLoanController.bulkReview(request);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("batch-456", response.getBody().getData().getBatchId());
+
+            verify(bulkLoanUploadService).processBulkLoanReview("batch-456", null);
+        }
+
+        @Test
+        @DisplayName("Should throw BadRequestException when batch not found")
+        void bulkReview_BatchNotFound() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("invalid-batch")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("invalid-batch", null))
+                    .thenThrow(new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: invalid-batch"));
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> bulkLoanController.bulkReview(request));
+
+            assertTrue(thrown.getMessage().contains("Batch not found"));
+            verify(bulkLoanUploadService).processBulkLoanReview("invalid-batch", null);
+        }
+
+        @Test
+        @DisplayName("Should throw BadRequestException when no validated loans found")
+        void bulkReview_NoValidatedLoans() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("batch-no-validated")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("batch-no-validated", null))
+                    .thenThrow(new BadRequestException("No validated bulk loan requests found for this batch. Batch ID: batch-no-validated"));
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> bulkLoanController.bulkReview(request));
+
+            assertTrue(thrown.getMessage().contains("No validated bulk loan requests found"));
+        }
+
+        @Test
+        @DisplayName("Should handle unexpected errors")
+        void bulkReview_UnexpectedError() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("batch-error")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("batch-error", null))
+                    .thenThrow(new RuntimeException("Database connection failed"));
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> bulkLoanController.bulkReview(request));
+
+            assertTrue(thrown.getMessage().contains("Error processing bulk review"));
+        }
+
+        @Test
+        @DisplayName("Should return correct response status")
+        void bulkReview_CorrectResponseStatus() {
+            BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                    .batchId("batch-status-test")
+                    .build();
+
+            BulkLoanApprovalResponse mockResponse = BulkLoanApprovalResponse.builder()
+                    .batchId("batch-status-test")
+                    .totalCount(1)
+                    .approvedCount(0)
+                    .failedCount(0)
+                    .message("Review initiated")
+                    .build();
+
+            when(bulkLoanUploadService.processBulkLoanReview("batch-status-test", null))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
+                    bulkLoanController.bulkReview(request);
+
+            assertNotNull(response.getBody().getStatus());
+            assertEquals("0", response.getBody().getStatus().getStatusCode());
+            assertEquals("Success", response.getBody().getStatus().getStatusDesc());
         }
     }
 
