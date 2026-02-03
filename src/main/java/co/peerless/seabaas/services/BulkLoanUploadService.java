@@ -10,6 +10,7 @@ import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
+import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
@@ -1236,6 +1237,41 @@ public class BulkLoanUploadService {
         log.info("Successfully soft deleted {} bulk loan request(s)", requests.size());
 
         return requests.size();
+    }
+
+    /**
+     * Get statistics for bulk upload summaries.
+     *
+     * @return BulkUploadStatsResponse containing statistics for all batches
+     */
+    public BulkUploadStatsResponse getBulkUploadStats() {
+        log.info("Retrieving bulk upload statistics");
+
+        long totalBatches = bulkUploadSummaryRepository.count();
+        long approvedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
+        long pendingApprovalBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+        long rejectedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
+        long failedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
+        long validatedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
+        long validatingBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
+
+
+
+
+        BulkUploadStatsResponse stats = BulkUploadStatsResponse.builder()
+                .totalBatches(totalBatches)
+                .approvedBatches(approvedBatches)
+                .pendingApprovalBatches(pendingApprovalBatches)
+                .rejectedBatches(rejectedBatches)
+                .failedBatches(failedBatches)
+                .validatedBatches(validatedBatches)
+                .validatingBatches(validatingBatches)
+                .build();
+
+        log.info("Bulk upload statistics: {} total batches, {} approved, {} pending approval, {} rejected",
+                totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
+
+        return stats;
     }
 }
 

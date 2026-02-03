@@ -5,6 +5,7 @@ import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
+import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -836,6 +837,108 @@ class BulkLoanControllerTest {
             assertEquals(5, response.getBody().getData().getItems().size());
 
             verify(bulkLoanUploadService).getBatchByBatchId(batchId, true);
+        }
+    }
+
+    @Nested
+    @DisplayName("Get Bulk Upload Stats Endpoint Tests")
+    class GetBulkUploadStatsTests {
+
+        @Test
+        @DisplayName("Should successfully retrieve bulk upload statistics")
+        void getBulkUploadStats_Success() {
+            BulkUploadStatsResponse mockStats = BulkUploadStatsResponse.builder()
+                    .totalBatches(100L)
+                    .approvedBatches(60L)
+                    .pendingApprovalBatches(20L)
+                    .rejectedBatches(10L)
+                    .failedBatches(5L)
+                    .validatedBatches(3L)
+                    .validatingBatches(2L)
+                    .build();
+
+            when(bulkLoanUploadService.getBulkUploadStats()).thenReturn(mockStats);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
+                    bulkLoanController.getBulkUploadStats();
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertNotNull(response.getBody().getData());
+
+            BulkUploadStatsResponse data = response.getBody().getData();
+            assertEquals(100L, data.getTotalBatches());
+            assertEquals(60L, data.getApprovedBatches());
+            assertEquals(20L, data.getPendingApprovalBatches());
+            assertEquals(10L, data.getRejectedBatches());
+            assertEquals(5L, data.getFailedBatches());
+            assertEquals(3L, data.getValidatedBatches());
+            assertEquals(2L, data.getValidatingBatches());
+
+            verify(bulkLoanUploadService).getBulkUploadStats();
+        }
+
+        @Test
+        @DisplayName("Should return zero counts when no batches exist")
+        void getBulkUploadStats_NoBatches() {
+            BulkUploadStatsResponse mockStats = BulkUploadStatsResponse.builder()
+                    .totalBatches(0L)
+                    .approvedBatches(0L)
+                    .pendingApprovalBatches(0L)
+                    .rejectedBatches(0L)
+                    .failedBatches(0L)
+                    .validatedBatches(0L)
+                    .validatingBatches(0L)
+                    .build();
+
+            when(bulkLoanUploadService.getBulkUploadStats()).thenReturn(mockStats);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
+                    bulkLoanController.getBulkUploadStats();
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            BulkUploadStatsResponse data = response.getBody().getData();
+            assertEquals(0L, data.getTotalBatches());
+            assertEquals(0L, data.getApprovedBatches());
+            assertEquals(0L, data.getPendingApprovalBatches());
+        }
+
+        @Test
+        @DisplayName("Should handle service exceptions")
+        void getBulkUploadStats_ServiceException() {
+            when(bulkLoanUploadService.getBulkUploadStats())
+                    .thenThrow(new RuntimeException("Database connection error"));
+
+            BadRequestException exception = assertThrows(BadRequestException.class,
+                    () -> bulkLoanController.getBulkUploadStats());
+
+            assertTrue(exception.getMessage().contains("Error retrieving bulk upload statistics"));
+
+            verify(bulkLoanUploadService).getBulkUploadStats();
+        }
+
+        @Test
+        @DisplayName("Should return correct response structure")
+        void getBulkUploadStats_ResponseStructure() {
+            BulkUploadStatsResponse mockStats = BulkUploadStatsResponse.builder()
+                    .totalBatches(50L)
+                    .approvedBatches(30L)
+                    .pendingApprovalBatches(15L)
+                    .rejectedBatches(5L)
+                    .failedBatches(0L)
+                    .validatedBatches(0L)
+                    .validatingBatches(0L)
+                    .build();
+
+            when(bulkLoanUploadService.getBulkUploadStats()).thenReturn(mockStats);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
+                    bulkLoanController.getBulkUploadStats();
+
+            assertNotNull(response.getBody().getStatus());
+            assertEquals("0", response.getBody().getStatus().getStatusCode());
+            assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+            assertNotNull(response.getBody().getData());
         }
     }
 

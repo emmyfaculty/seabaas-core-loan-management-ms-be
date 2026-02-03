@@ -9,6 +9,7 @@ import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
+import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -562,6 +563,87 @@ class BulkLoanUploadServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("Get Bulk Upload Stats Tests")
+    class GetBulkUploadStatsTests {
+
+        @Test
+        @DisplayName("Should successfully retrieve bulk upload statistics")
+        void getBulkUploadStats_Success() {
+            // Mock repository count methods
+            when(bulkUploadSummaryRepository.count()).thenReturn(100L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(60L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(20L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(10L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(5L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(3L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(2L);
+
+            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+
+            assertNotNull(stats);
+            assertEquals(100L, stats.getTotalBatches());
+            assertEquals(60L, stats.getApprovedBatches());
+            assertEquals(20L, stats.getPendingApprovalBatches());
+            assertEquals(10L, stats.getRejectedBatches());
+            assertEquals(5L, stats.getFailedBatches());
+            assertEquals(3L, stats.getValidatedBatches());
+            assertEquals(2L, stats.getValidatingBatches());
+
+            verify(bulkUploadSummaryRepository).count();
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.APPROVED.name());
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.REJECTED.name());
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.FAILED.name());
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.VALIDATED.name());
+            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.VALIDATING.name());
+        }
+
+        @Test
+        @DisplayName("Should return zero counts when no batches exist")
+        void getBulkUploadStats_NoBatches() {
+            when(bulkUploadSummaryRepository.count()).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+
+            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+
+            assertNotNull(stats);
+            assertEquals(0L, stats.getTotalBatches());
+            assertEquals(0L, stats.getApprovedBatches());
+            assertEquals(0L, stats.getPendingApprovalBatches());
+            assertEquals(0L, stats.getRejectedBatches());
+            assertEquals(0L, stats.getFailedBatches());
+            assertEquals(0L, stats.getValidatedBatches());
+            assertEquals(0L, stats.getValidatingBatches());
+        }
+
+        @Test
+        @DisplayName("Should handle mixed status counts")
+        void getBulkUploadStats_MixedStatuses() {
+            when(bulkUploadSummaryRepository.count()).thenReturn(10L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(4L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(3L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(2L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(1L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
+            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+
+            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+
+            assertNotNull(stats);
+            assertEquals(10L, stats.getTotalBatches());
+            assertEquals(4L, stats.getApprovedBatches());
+            assertEquals(3L, stats.getPendingApprovalBatches());
+            assertEquals(2L, stats.getRejectedBatches());
+            assertEquals(1L, stats.getFailedBatches());
+        }
+    }
+
     // Helper methods
 
     private BulkUploadSummaryModel createMockBulkUploadSummary(String batchId, String status) {
@@ -578,6 +660,12 @@ class BulkLoanUploadServiceTest {
         summary.setCreatedBy("Test User");
         summary.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
         summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+        return summary;
+    }
+
+    private BulkUploadSummaryModel createMockBulkUploadSummaryWithAmount(String batchId, String status, BigDecimal amount) {
+        BulkUploadSummaryModel summary = createMockBulkUploadSummary(batchId, status);
+        summary.setTotalAmount(amount);
         return summary;
     }
 
