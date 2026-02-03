@@ -221,6 +221,10 @@ public class LoanRestructuringService {
         loanDto.setBulletType(request.getBulletType());
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
+        loanDto.setDisburseDate(oldLoan.getDisburseDate());
+        if(request.getGenerateAccount()) {
+            loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        }
         LocalDate businessDate = CommonUtil.businessDate(camsService);
         if (request.getCustomStartDate() != null) {
             loanDto.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
@@ -237,7 +241,7 @@ public class LoanRestructuringService {
         }
 
         loanDto.setLoanRequestType(LoanRequestType.RESTRUCTURING);
-        loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+
         loanDto.setDisburseAmount(oldLoan.getDisburseAmount());
         loanDto.setIsSlab(request.getIsSlab());
         loanDto.setRepaymentDateRange(request.getRepaymentDateRange());
