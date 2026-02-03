@@ -1,12 +1,17 @@
 package co.peerless.seabaas.model.lms;
 
+import co.peerless.seabaas.enums.LoanBookingType;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
 import lombok.Data;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -52,6 +57,10 @@ public class BulkUploadSummaryModel {
     @Column(name = "lm_loan_type")
     private String loanType;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_loan_booking_type")
+    private LoanBookingType loanBookingType;
+
     @Column(name = "lm_file_name")
     private String fileName;
 
@@ -72,4 +81,28 @@ public class BulkUploadSummaryModel {
 
     @Column(name = "lm_date_updated_at")
     private Timestamp updatedAt;
+
+    @Lob
+    @Column(name = "lm_last_modified_by_id")
+    private UUID lastModifiedById;
+
+    @Column(name = "lm_last_modified_by")
+    private String lastModifiedBy;
+
+    @Column(name = "lm_last_modified_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp lastModifiedDate;
+
+    @Column(name = "lm_reviewed_by")
+    private String reviewedBy;
+
+    @Column(name = "lm_reviewer_branch")
+    private String reviewerBranch;
+
+    @Lob
+    @Column(name = "lm_reviewed_by_id")
+    private UUID reviewedById;
+
+    @Column(name = "lm_reviewed_date")
+    private Timestamp reviewedDate;
 }

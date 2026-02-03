@@ -220,69 +220,84 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should successfully approve bulk loans")
         void processBulkLoanApproval_ApproveSuccess() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
-            List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(3, LoanStatus.PENDING_APPROVAL);
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
-                    .thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
-                    .thenReturn(bulkLoanRequests);
-            when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-            when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                    .thenReturn(mockUserProfile);
+                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(3, LoanStatus.PENDING_APPROVAL);
 
-            EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
-            businessData.setDate(LocalDate.now().toString());
-            when(camsService.eocDate()).thenReturn(businessData);
+                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                        .thenReturn(Optional.of(summary));
+                when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
+                        .thenReturn(bulkLoanRequests);
+                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
+                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
+                        .thenReturn(mockUserProfile);
 
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanApproval(
-                    any(BulkLoanRequestModel.class), any(UserProfileDto.class), anyString(), any(LocalDate.class));
-            when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
+                EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
+                businessData.setDate(LocalDate.now().toString());
+                when(camsService.eocDate()).thenReturn(businessData);
 
-            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", "Approved");
+                doNothing().when(bulkLoanProcessorAsync).processBulkLoanApproval(
+                        any(BulkLoanRequestModel.class), any(UserProfileDto.class), anyString(), any(LocalDate.class));
+                when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
 
-            assertNotNull(response);
-            assertEquals(testBatchId, response.getBatchId());
-            assertEquals(3, response.getTotalCount());
-            assertEquals(3, response.getApprovedCount());
-            assertEquals(0, response.getFailedCount());
+                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", "Approved");
 
-            verify(bulkLoanProcessorAsync, times(3)).processBulkLoanApproval(
-                    any(BulkLoanRequestModel.class), any(UserProfileDto.class), eq("Approved"), any(LocalDate.class));
+                assertNotNull(response);
+                assertEquals(testBatchId, response.getBatchId());
+                assertEquals(3, response.getTotalCount());
+                assertEquals(3, response.getApprovedCount());
+                assertEquals(0, response.getFailedCount());
+                assertNotNull(response.getReviewedBy());
+                assertNotNull(response.getReviewedById());
+                assertNotNull(response.getReviewedDate());
+                assertEquals("Test User", response.getReviewedBy());
+
+                verify(bulkLoanProcessorAsync, times(3)).processBulkLoanApproval(
+                        any(BulkLoanRequestModel.class), any(UserProfileDto.class), eq("Approved"), any(LocalDate.class));
+            }
         }
 
         @Test
         @DisplayName("Should successfully reject bulk loans")
         void processBulkLoanApproval_RejectSuccess() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
-            List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(2, LoanStatus.PENDING_APPROVAL);
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
-                    .thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
-                    .thenReturn(bulkLoanRequests);
-            when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-            when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                    .thenReturn(mockUserProfile);
+                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(2, LoanStatus.PENDING_APPROVAL);
 
-            EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
-            businessData.setDate(LocalDate.now().toString());
-            when(camsService.eocDate()).thenReturn(businessData);
+                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                        .thenReturn(Optional.of(summary));
+                when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
+                        .thenReturn(bulkLoanRequests);
+                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
+                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
+                        .thenReturn(mockUserProfile);
 
-            when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class))).thenAnswer(i -> i.getArgument(0));
-            when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
+                EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
+                businessData.setDate(LocalDate.now().toString());
+                when(camsService.eocDate()).thenReturn(businessData);
 
-            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "REJECT", "Rejected due to policy");
+                when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class))).thenAnswer(i -> i.getArgument(0));
+                when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
 
-            assertNotNull(response);
-            assertEquals(testBatchId, response.getBatchId());
-            assertEquals(2, response.getTotalCount());
-            assertEquals(0, response.getApprovedCount());
-            assertEquals(2, response.getFailedCount());
+                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "REJECT", "Rejected due to policy");
 
-            verify(bulkLoanRequestRepository, times(2)).save(any(BulkLoanRequestModel.class));
-            verify(bulkLoanProcessorAsync, never()).processBulkLoanApproval(
-                    any(BulkLoanRequestModel.class), any(UserProfileDto.class), anyString(), any(LocalDate.class));
+                assertNotNull(response);
+                assertEquals(testBatchId, response.getBatchId());
+                assertEquals(2, response.getTotalCount());
+                assertEquals(0, response.getApprovedCount());
+                assertEquals(2, response.getFailedCount());
+                assertNotNull(response.getReviewedBy());
+                assertNotNull(response.getReviewedById());
+                assertNotNull(response.getReviewedDate());
+
+                verify(bulkLoanRequestRepository, times(2)).save(any(BulkLoanRequestModel.class));
+                verify(bulkLoanProcessorAsync, never()).processBulkLoanApproval(
+                        any(BulkLoanRequestModel.class), any(UserProfileDto.class), anyString(), any(LocalDate.class));
+            }
         }
 
         @Test
@@ -317,46 +332,54 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException for invalid status")
         void processBulkLoanApproval_InvalidStatus() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
-            List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
-                    .thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
-                    .thenReturn(bulkLoanRequests);
-            when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-            when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                    .thenReturn(mockUserProfile);
+                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
 
-            EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
-            businessData.setDate(LocalDate.now().toString());
-            when(camsService.eocDate()).thenReturn(businessData);
+                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                        .thenReturn(Optional.of(summary));
+                when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
+                        .thenReturn(bulkLoanRequests);
+                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
+                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
+                        .thenReturn(mockUserProfile);
 
-            BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "INVALID", null));
+                EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
+                businessData.setDate(LocalDate.now().toString());
+                when(camsService.eocDate()).thenReturn(businessData);
 
-            assertTrue(exception.getMessage().contains("Invalid status"));
+                BadRequestException exception = assertThrows(BadRequestException.class,
+                        () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "INVALID", null));
+
+                assertTrue(exception.getMessage().contains("Invalid status"));
+            }
         }
 
         @Test
         @DisplayName("Should throw BadRequestException when business date not available")
         void processBulkLoanApproval_NoBusinessDate() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
-            List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
-                    .thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
-                    .thenReturn(bulkLoanRequests);
-            when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-            when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                    .thenReturn(mockUserProfile);
-            when(camsService.eocDate()).thenReturn(null);
+                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
 
-            BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", null));
+                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                        .thenReturn(Optional.of(summary));
+                when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
+                        .thenReturn(bulkLoanRequests);
+                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
+                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
+                        .thenReturn(mockUserProfile);
+                when(camsService.eocDate()).thenReturn(null);
 
-            assertTrue(exception.getMessage().contains("Error retrieving business date"));
+                BadRequestException exception = assertThrows(BadRequestException.class,
+                        () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", null));
+
+                assertTrue(exception.getMessage().contains("Error retrieving business date"));
+            }
         }
     }
 
