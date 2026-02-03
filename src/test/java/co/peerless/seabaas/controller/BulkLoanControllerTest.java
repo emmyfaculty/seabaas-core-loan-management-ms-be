@@ -272,6 +272,9 @@ class BulkLoanControllerTest {
                     .approvedCount(5)
                     .failedCount(0)
                     .message("Processed 5 bulk loan requests: 5 approved, 0 failed")
+                    .reviewedBy("Test User")
+                    .reviewedById(UUID.randomUUID())
+                    .reviewedDate(new Timestamp(System.currentTimeMillis()))
                     .build();
 
             when(bulkLoanUploadService.processBulkLoanApproval("batch-123", "APPROVE", null))
@@ -306,6 +309,9 @@ class BulkLoanControllerTest {
                     .approvedCount(0)
                     .failedCount(3)
                     .message("Processed 3 bulk loan requests: 0 approved, 3 failed")
+                    .reviewedBy("Test User")
+                    .reviewedById(UUID.randomUUID())
+                    .reviewedDate(new Timestamp(System.currentTimeMillis()))
                     .build();
 
             when(bulkLoanUploadService.processBulkLoanApproval("batch-456", "REJECT", null))

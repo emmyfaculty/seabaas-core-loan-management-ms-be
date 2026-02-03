@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 import static co.peerless.seabaas.util.LoanUploadUtil.getCellValue;
 import static co.peerless.seabaas.util.LoanUploadUtil.parseBoolean;
@@ -409,6 +410,8 @@ public class LoanUploadMapper {
         
         // Set loan status and type flags
         loanModel.setStatus(LoanStatus.PENDING);
+        loanModel.setBatchId(bulkLoanRequest.getBatchId());
+        loanModel.setLoanBookingType("BULK");
         loanModel.setRequestId(bulkLoanRequest.getRequestId());
         loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setIsLoanRecord(true);

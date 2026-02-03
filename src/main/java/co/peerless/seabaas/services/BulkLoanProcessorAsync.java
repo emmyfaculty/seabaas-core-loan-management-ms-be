@@ -443,6 +443,10 @@ public class BulkLoanProcessorAsync {
 
             bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
                 summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+                summary.setReviewedBy(reviewer);
+                summary.setReviewerBranch(reviewerBranch);
+                summary.setReviewedById(reviewedById);
+                summary.setReviewedDate(now);
                 summary.setUpdatedAt(now);
                 bulkUploadSummaryRepository.save(summary);
                 log.info("Updated bulk upload summary status to PENDING_APPROVAL for batchId: {}", batchId);
@@ -471,6 +475,10 @@ public class BulkLoanProcessorAsync {
             DecodeDto decodeDto = new DecodeDto();
             decodeDto.setToken(accessToken);
             UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+
+            // Get reviewer information from system user profile
+            final String reviewerName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+            final UUID reviewerId = userProfile.getId();
 
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
@@ -503,6 +511,9 @@ public class BulkLoanProcessorAsync {
                 if (finalFailedCount == 0) {
                     summary.setStatus(BulkUploadStatus.APPROVED.name());
                 }
+                summary.setReviewedBy(reviewerName);
+                summary.setReviewedById(reviewerId);
+                summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
                 summary.setSuccessfulCount(finalApprovedCount);
                 summary.setFailedCount(finalFailedCount);
                 summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));

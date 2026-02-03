@@ -13,6 +13,7 @@ import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
+import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
@@ -453,6 +454,7 @@ public class BulkLoanUploadService {
 
         BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
         summary.setBatchId(batchId);
+        summary.setLoanBookingType(LoanBookingType.BOOKING);
         summary.setTotalCount(totalCount);
         summary.setSuccessfulCount(successfulCount);
         summary.setFailedCount(failedCount);
@@ -1076,17 +1078,24 @@ public class BulkLoanUploadService {
         decodeDto.setToken(accessToken);
         UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
 
+        // Get current user profile for reviewer information
+        UserProfileDto currentUserProfile = CommonUtil.getCurrentUserProfile();
+        String reviewerName = String.format("%s %s", currentUserProfile.getFirstname(), currentUserProfile.getLastname());
+
         int approvedCount = 0;
         int failedCount = 0;
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
         }
-        LocalDate businesDate = LocalDate.parse(businessData.getDate());
+        LocalDate businessDate = LocalDate.parse(businessData.getDate());
+        summary.setReviewedBy(reviewerName);
+        summary.setReviewedById(currentUserProfile.getId());
+        summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
         if ("APPROVE".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
                 try {
-                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment, businesDate);
+                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment, businessDate);
                     approvedCount++;
                     log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
                 } catch (Exception e) {
@@ -1101,6 +1110,7 @@ public class BulkLoanUploadService {
             } else if (approvedCount == 0) {
                 summary.setStatus(BulkUploadStatus.FAILED.name());
             }
+
         } else if ("REJECT".equalsIgnoreCase(status)) {
             for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
                 bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
@@ -1130,6 +1140,9 @@ public class BulkLoanUploadService {
                 .approvedCount(approvedCount)
                 .failedCount(failedCount)
                 .message(message)
+                .reviewedBy(summary.getReviewedBy())
+                .reviewedById(summary.getReviewedById())
+                .reviewedDate(summary.getReviewedDate())
                 .build();
     }
 

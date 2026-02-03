@@ -1,5 +1,6 @@
 package co.peerless.seabaas.dto.response;
 
+import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,6 +12,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -74,6 +76,27 @@ public class BulkLoanBatchResponse {
         @Schema(description = "Timestamp when the batch was last updated")
         private Timestamp updatedAt;
 
+        @Schema(description = "Type of loan booking", example = "BOOKING")
+        private LoanBookingType loanBookingType;
+
+        @Schema(description = "UUID of the user who last modified the batch")
+        private UUID lastModifiedById;
+
+        @Schema(description = "Name of the user who last modified the batch")
+        private String lastModifiedBy;
+
+        @Schema(description = "Timestamp when the batch was last modified")
+        private Timestamp lastModifiedDate;
+
+        @Schema(description = "Name of the user who reviewed/approved the batch")
+        private String reviewedBy;
+
+        @Schema(description = "UUID of the user who reviewed/approved the batch")
+        private UUID reviewedById;
+
+        @Schema(description = "Timestamp when the batch was reviewed/approved")
+        private Timestamp reviewedDate;
+
         /**
          * Create BatchSummary from BulkUploadSummaryModel entity.
          */
@@ -96,6 +119,13 @@ public class BulkLoanBatchResponse {
                     .createdBy(entity.getCreatedBy())
                     .createdAt(entity.getCreatedAt())
                     .updatedAt(entity.getUpdatedAt())
+                    .loanBookingType(entity.getLoanBookingType())
+                    .lastModifiedById(entity.getLastModifiedById())
+                    .lastModifiedBy(entity.getLastModifiedBy())
+                    .lastModifiedDate(entity.getLastModifiedDate())
+                    .reviewedBy(entity.getReviewedBy())
+                    .reviewedById(entity.getReviewedById())
+                    .reviewedDate(entity.getReviewedDate())
                     .build();
         }
     }
