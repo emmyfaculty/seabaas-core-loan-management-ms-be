@@ -6,6 +6,7 @@ import co.peerless.seabaas.dto.request.DeleteBulkLoanRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
+import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
@@ -448,6 +449,46 @@ public class BulkLoanController {
         } catch (Exception e) {
             log.error("Error retrieving batch details: {}", e.getMessage(), e);
             throw new BadRequestException("Error retrieving batch details: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Get bulk upload statistics",
+            description = "Retrieves statistics for all bulk upload batches including counts by status and total amounts. " +
+                    "Provides an overview of all bulk uploads (approved, pending, rejected, failed, etc.).",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Statistics retrieved successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @GetMapping("/stats")
+    public ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> getBulkUploadStats() {
+        try {
+            log.info("Retrieving bulk upload statistics");
+
+            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), stats));
+        } catch (Exception e) {
+            log.error("Error retrieving bulk upload statistics: {}", e.getMessage(), e);
+            throw new BadRequestException("Error retrieving bulk upload statistics: " + e.getMessage());
         }
     }
 
