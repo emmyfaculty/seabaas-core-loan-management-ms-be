@@ -489,8 +489,6 @@ public class LoanRestructuringService {
         loanRequestModel.setReviewedDate(getCurrentTimestamp());
         loanRequestModel.setReviewer(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewerBranch(branchCode);
-        loanRequestModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
-
         String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
 
