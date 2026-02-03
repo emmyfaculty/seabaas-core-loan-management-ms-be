@@ -383,6 +383,7 @@ public class LoanRestructuringService {
                     loan.setApplicationStage(LoanActivityState.INITIATED);
                     loan.setStatus(LoanStatus.DISBURSED);
                     loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+                    loan.setDisburseDate(new Timestamp(System.currentTimeMillis()));
                     loanRepository.save(loan);
                 } else {
                     processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
