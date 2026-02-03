@@ -223,7 +223,7 @@ public class LoanRestructuringService {
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setDisburseDate(oldLoan.getDisburseDate());
         if(request.getGenerateAccount()) {
-            loanDto.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+            loanDto.setDisburseDate(new Timestamp(System.currentTimeMillis()));
         }
         LocalDate businessDate = CommonUtil.businessDate(camsService);
         if (request.getCustomStartDate() != null) {
