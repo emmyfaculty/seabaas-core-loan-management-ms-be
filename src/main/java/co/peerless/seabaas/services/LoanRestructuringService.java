@@ -808,18 +808,19 @@ public class LoanRestructuringService {
                 transactionJournalDto = buildCustomerJournalDtoAndGenerateNewAccount(totalPenalty, interestAccrued, principalOwed,
                         newLoanAccountNumber, oldLoan, newLoanRequest, auditMetaInfoDto, productResponseDto);
             }else {
-                transactionJournalDto = buildCustomerJournalDto(totalPenalty, interestAccrued, principalOwed,
+                transactionJournalDto = buildCustomerJournalDto(loanRestructuring, totalPenalty, interestAccrued, principalOwed,
                         newLoanAccountNumber, oldLoan, newLoanRequest, auditMetaInfoDto, productResponseDto);
             }
             log.info("LoanRestructuringService | Processing loan restructuring outstanding payments for Approver branch [{}]",
                     oldLoan.getReviewerBranch());
 
-            journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
-
-            if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
-                successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
+            if(!transactionJournalDto.getCreditEntries().isEmpty() && !transactionJournalDto.getDebitEntries().isEmpty()) {
+                journalResponseStatus = loanDisbursementService.postJournalEntry(transactionJournalDto);
+                if (journalResponseStatus != null && journalResponseStatus.is_posting_success()) {
+                    successfulJournalTransactionIds.add(journalResponseStatus.getTransactionId());
+                }
+                log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
             }
-            log.info("LoanRestructuringService | processed loan restructuring journal posting successfully | {}", journalResponseStatus == null ? "" : journalResponseStatus.getJournal_response_body());
         } catch (Exception e) {
             log.error("LoanRestructuringService | Error processing loan restructuring journal posting", e);
             throw e;
@@ -938,13 +939,13 @@ public class LoanRestructuringService {
 
 
 
-    private TransactionJournalDto buildCustomerJournalDto(BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, String newLoanAccountNumber,
+    private TransactionJournalDto buildCustomerJournalDto(LoanRestructuring loanRestructuring, BigDecimal totalPenalty, BigDecimal interestAccrued, BigDecimal principalOwed, String newLoanAccountNumber,
                                                           LoanModel oldLoan, LoanRequestModel newLoanRequest, AuditMetaInfoDto auditMetaInfoDto,
                                                           ProductResponseDto productResponseDto) {
 
         List<TransactionJournalDto.CreditEntries> creditEntries = new ArrayList<>();
         BigDecimal totalDebitAmount = BigDecimal.ZERO;
-        principalOwed = principalOwed.subtract(oldLoan.getPrincipal());
+        principalOwed = principalOwed.subtract(loanRestructuring.getOldPrincipal());
 
         if (totalPenalty.compareTo(BigDecimal.ZERO) > 0) {
 
