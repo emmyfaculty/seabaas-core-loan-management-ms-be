@@ -895,7 +895,7 @@ public class LoanRestructuringService {
             TransactionJournalDto.CreditEntries creditEntry = TransactionJournalDto.CreditEntries.builder()
                     .creditAccountNumber(oldLoan.getLoanAccount())
                     .creditNarration(String.format("%s - Loan: %s - Loan Ref: %s", AccountEventEnum.PrincipalRepayment, oldLoan.getProductName(), oldLoan.getLoanAccount()))
-                    .creditAmount(roundBigDecimalAmount(principalOwed.subtract(totalDebitAmount)))
+                    .creditAmount(roundBigDecimalAmount(principalOwed))
                     .build();
             creditEntries.add(creditEntry);
 
