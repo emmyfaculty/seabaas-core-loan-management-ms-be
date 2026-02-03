@@ -700,8 +700,6 @@ public class LoanService {
                     :Timestamp.valueOf(startDate.atStartOfDay()));
             if(request.getLoan().getGenerateAccount()) {
                 loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
-                loanRequestModel.setDisburseDate(Timestamp.valueOf(startDate.atStartOfDay()));
-
             }
             BigDecimal difference = request.getLoan().getPrincipal().subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
             if (difference.compareTo(BigDecimal.ZERO) <= 0) {

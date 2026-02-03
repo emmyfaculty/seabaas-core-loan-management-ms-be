@@ -399,8 +399,9 @@ public class LoanRestructuringService {
                     } else {
                         loanModel.setDisburseAmount(oldLoan.getDisburseAmount());
                     }
+                    loanModel.setDisburseDate(oldLoan.getDisburseDate());
+                    loanModel.setInterestValueScheduledDate(oldLoan.getInterestValueScheduledDate());
                     loanRepository.save(loanModel);
-                    loanRepository.save(oldLoan);
                 }
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
                 loanRestructuring.setLoanId(loanResponse.getLoanId());
@@ -533,7 +534,7 @@ public class LoanRestructuringService {
                     model.setPrincipalPaid(obpps.getPrincipalPaid());
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     model.setDateFullyPaid(LocalDate.now());
-                    model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                     BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                     model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
@@ -543,7 +544,7 @@ public class LoanRestructuringService {
                     BigDecimal currentInterestPaid2 = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
                     BigDecimal obppsInterestPaid2 = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid2.add(obppsInterestPaid2));
-                    model.setPaymentStatus(LoanRepaymentStatus.PAID);
+                    model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     model.setInterestAccrued(BigDecimal.ZERO);
                     model.setPenalty(BigDecimal.ZERO);
                     model.setDeleted(true);
