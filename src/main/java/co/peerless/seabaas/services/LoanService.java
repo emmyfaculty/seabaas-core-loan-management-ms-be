@@ -850,6 +850,7 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
+            loanRequestModel.setBookingDate(loan.getBookingDate());
 
 
             validateNewPrincipalAndUpdateLoanRequest(request.getLoan().getPrincipal(), loanOutstandingBalanceDto.getTotalPrincipalOwed(), loanRequestModel);
