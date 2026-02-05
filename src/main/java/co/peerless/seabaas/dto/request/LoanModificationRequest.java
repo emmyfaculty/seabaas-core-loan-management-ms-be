@@ -1,6 +1,7 @@
 package co.peerless.seabaas.dto.request;
 
 import co.peerless.seabaas.dto.LoanDto;
+import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import co.peerless.seabaas.model.lms.LoanAssetModel;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -19,4 +20,5 @@ public class LoanModificationRequest {
     private LoanDto loan;
     private List<LoanAssetModel> collateral;
     private WaiverRequest waiverRequest;
+    private AdditionalFacilityDetailsModel additionalFacilityDetails;
 }
