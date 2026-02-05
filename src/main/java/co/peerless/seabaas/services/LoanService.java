@@ -26,6 +26,7 @@ import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
+import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
@@ -1340,9 +1341,9 @@ public class LoanService {
             totalRepaymentAmountForOldLoan = loanRecordToBeModified.getPrincipal()
                     .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
 
-            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanRecordToBeModified);
+            boolean isTenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanOutstandingBalanceDto);
 //            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
-            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanRecordToBeModified);
+            boolean isTenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 //            boolean isInterestRateChanged = isInterestRateValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
@@ -1501,9 +1502,9 @@ public class LoanService {
                                          LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
 
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanOutstandingBalanceDto);
 //        boolean tenorValueChanged        = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
         boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
         boolean repaymentPatternChanged = isRepaymentPatternChanged(loanRequestModel, existingLoan);
 
@@ -2663,10 +2664,10 @@ public class LoanService {
     private boolean atLeastOneLoanTermChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 
-        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, loanOutstandingBalanceDto);
 
 //        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
-        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, loanOutstandingBalanceDto);
 
         boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
                 existingLoan.getInterestRate() != null &&
@@ -2681,24 +2682,12 @@ public class LoanService {
                 interestRateChanged || repaymentFrequencyChanged || repaymentPatternChanged;
     }
 
-    private boolean isTenorPeriodChanged(LoanRequestModel loanRequestModel) {
-        return !Objects.equals(loanRequestModel.getTenorPeriod(), LoanTenorPeriod.DAYS);
+
+    private boolean isTenorPeriodChanged(LoanRequestModel request, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        return !Objects.equals(request.getTenorPeriod(), LoanTenorPeriod.DAYS);
     }
-
-    private boolean isTenorValueChanged(LoanRequestModel loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
-        //In case it took days before the loan modification was approved.
-        int daysBetweenRequestDateAndNow = (int) ChronoUnit.DAYS.between(loanRequestModel.getDateCreated().toLocalDateTime().toLocalDate(), LocalDate.now());
-        int remainingTenorInDays = daysBetweenRequestDateAndNow + loanOutstandingBalanceDto.getRemainingTenorCountInDays();
-
-        return !Objects.equals(loanRequestModel.getTenorValue(), remainingTenorInDays);
-    }
-
-    private boolean isTenorPeriodChanged(LoanRequestModel request, LoanModel loanRecord) {
-        return !Objects.equals(request.getTenorPeriod(), loanRecord.getTenorPeriod());
-    }
-
-    private boolean isTenorValueChanged(LoanRequestModel request, LoanModel loanRecord) {
-        return !Objects.equals(request.getTenorValue(), loanRecord.getTenorValue());
+    private boolean isTenorValueChanged(LoanRequestModel request, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        return !Objects.equals(request.getTenorValue(), loanOutstandingBalanceDto.getRemainingTenorCountInDays());
     }
 
     private boolean isRepaymentFrequencyChanged(LoanRequestModel loanRequestModel, LoanModel existingLoan) {
@@ -2718,7 +2707,7 @@ public class LoanService {
     private boolean isPrincipalChanged(LoanRequestModel loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         return loanRequestModel.getPrincipal() != null &&
                 loanOutstandingBalanceDto.getTotalPrincipalOwed() != null &&
-                loanRequestModel.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
+                loanRequestModel.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()) != 0;
     }
 
     private void buildAndStoreWaiverRequest(UUID loanId, UUID requestId, UserProfileDto userProfile, LoanModificationRequest request) {
