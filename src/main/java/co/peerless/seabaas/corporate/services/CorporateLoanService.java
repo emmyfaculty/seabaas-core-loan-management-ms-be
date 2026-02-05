@@ -301,6 +301,12 @@ public class CorporateLoanService {
                 if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product)) {
                     LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
                     loanRequestModel.setTranches(null);
+                    loanRequestModel.setChannel(
+                            Optional.ofNullable(request.getLoan())
+                                    .map(LoanDto::getLoanBookingChannel)
+                                    .map(Object::toString)
+                                    .orElse(null)
+                    );
                     loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
                     loanRequestModel.setTranchedDisbursementEnabled(request.getLoan().isTranchedDisbursementEnabled());
                     loanRequestModel.setSuperUser(userProfile.getIs_superuser());
