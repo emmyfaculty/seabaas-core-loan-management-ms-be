@@ -1584,6 +1584,9 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanRequest,
                                                                         Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
+
+
+
         if (request.isTemporary()) {
             LoanModel requestModel = new LoanModel();
             requestModel.setInterestRate(request.getInterestRate());
@@ -1612,24 +1615,66 @@ public class LoanRepaymentScheduleServiceV1 {
             return generateLoanRepaymentSchedule(requestModel, isLoanRequest,
                     isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
         } else {
+
             LoanModel oldLoanRequest = loanRepository.findById(request.getLoanId())
                     .orElseThrow(() -> new NotFoundException("Loan not found"));
+
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
                     .calculate(oldLoanRequest, true);
-            LoanTermsDto loanTermRequest = new LoanTermsDto();
-            loanTermRequest.setPrincipal(request.getPrincipal());
-            loanTermRequest.setTenorValue(request.getTenorValue());
-            loanTermRequest.setTenorPeriod(request.getTenorPeriod());
-            loanTermRequest.setInterestRate(request.getInterestRate());
-            loanTermRequest.setRepaymentStartDate(request.getRepaymentStartDate());
-            loanTermRequest.setRepaymentPattern(request.getRepaymentPattern());
-            LoanTermsDto determinedLoanTerms = commonUtil
-                    .determineLoanTerms(loanTermRequest, oldLoanRequest, loanOutstandingBalanceDto);
-            if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
-                List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = loanRepaymentScheduleRepository
-                        .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(oldLoanRequest.getLoanId(),
-                                LoanRepaymentStatus.NOT_DUE);
-                return loanRepaymentScheduleModels.stream()
+
+
+
+            boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(request, oldLoanRequest, loanOutstandingBalanceDto);
+
+
+            if(shouldGenerateNewSchedule) {
+                LoanTermsDto loanTermRequest = new LoanTermsDto();
+                loanTermRequest.setPrincipal(request.getPrincipal());
+                loanTermRequest.setTenorValue(request.getTenorValue());
+                loanTermRequest.setTenorPeriod(request.getTenorPeriod());
+                loanTermRequest.setInterestRate(request.getInterestRate());
+                loanTermRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+                loanTermRequest.setRepaymentPattern(request.getRepaymentPattern());
+                LoanTermsDto determinedLoanTerms = commonUtil
+                        .determineLoanTerms(loanTermRequest, oldLoanRequest, loanOutstandingBalanceDto);
+                if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
+                    List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = loanRepaymentScheduleRepository
+                            .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(oldLoanRequest.getLoanId(),
+                                    LoanRepaymentStatus.NOT_DUE);
+                    return loanRepaymentScheduleModels.stream()
+                            .map(model -> {
+                                LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
+                                dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+                                dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+                                return dto;
+                            })
+                            .toList();
+                }
+                oldLoanRequest.setInterestRate(request.getInterestRate());
+                oldLoanRequest.setTenorValue(request.getTenorValue());
+                oldLoanRequest.setTenorPeriod(request.getTenorPeriod());
+                oldLoanRequest.setIsMoratoriumReq(request.getIsMoratoriumReq());
+                oldLoanRequest.setMoratoriumValue(request.getMoratoriumValue());
+                oldLoanRequest.setMoratoriumPeriod(request.getMoratoriumPeriod());
+                oldLoanRequest.setMoratoriumDuration(request.getMoratoriumDuration());
+                oldLoanRequest.setRepaymentFrequency(request.getRepaymentFrequency());
+                oldLoanRequest.setPrincipal(request.getPrincipal());
+                oldLoanRequest.setEquityContribution(request.getEquityContribution());
+                oldLoanRequest.setRepaymentPattern(request.getRepaymentPattern());
+                oldLoanRequest.setGracePeriod(request.getGracePeriod());
+                oldLoanRequest.setIsGraceReq(request.getIsGraceReq());
+                oldLoanRequest.setBulletType(request.getBulletType());
+                oldLoanRequest.setGraceValue(request.getGraceValue());
+                oldLoanRequest.setProductId(request.getProductId());
+                checkRepaymentPatternChange(oldLoanRequest, request);
+                oldLoanRequest.setCustomTenor(request.getCustomTenor());
+                oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
+                oldLoanRequest.setIsSlab(false);
+                return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
+                        isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
+            }else  {
+                return loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(oldLoanRequest.getLoanId())
+                        .stream()
                         .map(model -> {
                             LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
                             dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
@@ -1638,29 +1683,36 @@ public class LoanRepaymentScheduleServiceV1 {
                         })
                         .toList();
             }
-            oldLoanRequest.setInterestRate(request.getInterestRate());
-            oldLoanRequest.setTenorValue(request.getTenorValue());
-            oldLoanRequest.setTenorPeriod(request.getTenorPeriod());
-            oldLoanRequest.setIsMoratoriumReq(request.getIsMoratoriumReq());
-            oldLoanRequest.setMoratoriumValue(request.getMoratoriumValue());
-            oldLoanRequest.setMoratoriumPeriod(request.getMoratoriumPeriod());
-            oldLoanRequest.setMoratoriumDuration(request.getMoratoriumDuration());
-            oldLoanRequest.setRepaymentFrequency(request.getRepaymentFrequency());
-            oldLoanRequest.setPrincipal(request.getPrincipal());
-            oldLoanRequest.setEquityContribution(request.getEquityContribution());
-            oldLoanRequest.setRepaymentPattern(request.getRepaymentPattern());
-            oldLoanRequest.setGracePeriod(request.getGracePeriod());
-            oldLoanRequest.setIsGraceReq(request.getIsGraceReq());
-            oldLoanRequest.setBulletType(request.getBulletType());
-            oldLoanRequest.setGraceValue(request.getGraceValue());
-            oldLoanRequest.setProductId(request.getProductId());
-            checkRepaymentPatternChange(oldLoanRequest, request);
-            oldLoanRequest.setCustomTenor(request.getCustomTenor());
-            oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
-            oldLoanRequest.setIsSlab(false);
-            return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
-                    isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
         }
+    }
+
+
+    private boolean isTenorPeriodChanged(RepaymentScheduleRequestDto request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorPeriod(), loanRecord.getTenorPeriod());
+    }
+
+    private boolean isTenorValueChanged(RepaymentScheduleRequestDto request, LoanModel loanRecord) {
+        return !Objects.equals(request.getTenorValue(), loanRecord.getTenorValue());
+    }
+
+    private boolean isRepaymentFrequencyChanged(RepaymentScheduleRequestDto loanRequestModel, LoanModel existingLoan) {
+        if (loanRequestModel.getRepaymentFrequency() == null || existingLoan.getRepaymentFrequency() == null) {
+            return false;
+        }
+        return !Objects.equals(loanRequestModel.getRepaymentFrequency(), existingLoan.getRepaymentFrequency());
+    }
+
+    private boolean isRepaymentPatternChanged(RepaymentScheduleRequestDto loanRequestModel, LoanModel existingLoan) {
+        if (loanRequestModel.getRepaymentPattern() == null || existingLoan.getRepaymentPattern() == null) {
+            return false;
+        }
+        return !Objects.equals(loanRequestModel.getRepaymentPattern(), existingLoan.getRepaymentPattern());
+    }
+
+    private boolean isPrincipalChanged(RepaymentScheduleRequestDto loanRequestModel, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        return loanRequestModel.getPrincipal() != null &&
+                loanOutstandingBalanceDto.getTotalPrincipalOwed() != null &&
+                loanRequestModel.getPrincipal().compareTo(loanOutstandingBalanceDto.getTotalPrincipalOwed()) != 0;
     }
 
     private void checkRepaymentPatternChange(LoanModel oldLoanRequest, RepaymentScheduleRequestDto request) {
@@ -1672,6 +1724,19 @@ public class LoanRepaymentScheduleServiceV1 {
 
     }
 
+    private boolean atLeastOneLoanTermChanged(RepaymentScheduleRequestDto loanRequestModel, LoanModel existingLoan, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        boolean principalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
+        boolean tenorPeriodChanged = isTenorPeriodChanged(loanRequestModel, existingLoan);
+        boolean tenorValueChanged = isTenorValueChanged(loanRequestModel, existingLoan);
+        boolean interestRateChanged = loanRequestModel.getInterestRate() != null &&
+                existingLoan.getInterestRate() != null &&
+                loanRequestModel.getInterestRate().compareTo(existingLoan.getInterestRate()) != 0;
+
+        boolean repaymentFrequencyChanged = isRepaymentFrequencyChanged(loanRequestModel, existingLoan);
+        boolean repaymentPatternChanged = isRepaymentPatternChanged(loanRequestModel, existingLoan);
+        return principalChanged || tenorPeriodChanged || tenorValueChanged ||
+                interestRateChanged || repaymentFrequencyChanged || repaymentPatternChanged;
+    }
 
 
     private LoanRepaymentScheduleDto createScheduleDto(LoanModel loanDetails, LocalDate dueDate, int gracePeriodAddition) {

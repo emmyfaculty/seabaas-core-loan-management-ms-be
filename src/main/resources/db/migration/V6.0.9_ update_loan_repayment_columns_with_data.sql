@@ -1,3 +1,10 @@
+
+
+ALTER TABLE lm_loan_repayment_schedule
+ADD lm_outstanding_interest_balance DECIMAL(19,4) DEFAULT 0.0000,
+ADD lm_outstanding_penalty_balance DECIMAL(19,4) DEFAULT 0.0000,
+ADD lm_total_outstanding_balance DECIMAL(19,4) DEFAULT 0.0000;
+
 UPDATE lm_loan_repayment_schedule
 SET 
     lm_total_outstanding_balance =
