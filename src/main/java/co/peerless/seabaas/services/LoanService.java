@@ -814,6 +814,7 @@ public class LoanService {
         String token = CommonUtil.getCurrentUserToken();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
+
         ProductResponseDto product = null;
         String changedFields = "";
         ObjectNode changedFieldsNode = null;
@@ -991,6 +992,11 @@ public class LoanService {
                     associateCollateralsWithLoan(newAssets, createdLoanRequest.getRequestId());
                 }
             }
+
+            if (request.getAdditionalFacilityDetails() != null) {
+                commonUtil.associateAdditionalDetailsToLoan(request.getAdditionalFacilityDetails(), loanRequestModel.getRequestId());
+            }
+
             LoanResponseBodyDto loanRequestResponse = commonUtil.getLoanResponseBodyDto(createdLoanRequest, false);
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedFieldsNode.get("newData")), mapper.writeValueAsString(changedFieldsNode.get("oldData")), startTime, "Loan Modification Request", "",
                     "", "", loan.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
