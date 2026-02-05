@@ -352,6 +352,13 @@ public class LoanService {
                 //check if the loan tenor is within the product minimum and maximum loan tenor
                 if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product)) {
                     LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
+                    loanRequestModel.setChannel(
+                            Optional.ofNullable(request.getLoan())
+                                    .map(LoanDto::getLoanBookingChannel)
+                                    .map(Object::toString)
+                                    .orElse(null)
+                    );
+
                     loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
                     loanRequestModel.setLoanAccount(null);
                     loanRequestModel.setIsLoanDraft(false);
