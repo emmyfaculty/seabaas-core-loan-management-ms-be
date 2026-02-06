@@ -541,7 +541,7 @@ class BulkLoanControllerTest {
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
                     bulkLoanController.listBulkLoanRequests(0, 20, null,
                             null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -559,7 +559,7 @@ class BulkLoanControllerTest {
             BadRequestException thrown = assertThrows(BadRequestException.class,
                     () -> bulkLoanController.listBulkLoanRequests(0, 20, null,
                             null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null));
+                            null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
             assertTrue(thrown.getMessage().contains("Error retrieving bulk loan summaries"));
         }
@@ -578,7 +578,7 @@ class BulkLoanControllerTest {
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
                     bulkLoanController.listBulkLoanRequests(0, 20, statuses,
                             null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -601,7 +601,7 @@ class BulkLoanControllerTest {
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
                     bulkLoanController.listBulkLoanRequests(0, 20, statuses,
                             null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
