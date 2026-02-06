@@ -3,6 +3,7 @@ package co.peerless.seabaas.batch;
 import co.peerless.seabaas.services.BulkLoanService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -35,9 +36,15 @@ public class BulkLoanCompletionScheduler {
      * <p>
      * This job finds all bulk loan requests with APPROVED status and processes them to completion.
      * It verifies disbursement status and updates the loan request status accordingly.
+     * Uses ShedLock to ensure only one instance processes the job at a time in a multi-instance environment.
      * </p>
      */
     @Scheduled(cron = "${job.schedules.bulk-loan-completion-cron}")
+    @SchedulerLock(
+            name = "BulkLoanCompletionScheduler_processApprovedBulkLoans",
+            lockAtMostFor = "${job.schedules.bulk-loan-completion.lock-at-most-for:1h 50m}",
+            lockAtLeastFor = "${job.schedules.bulk-loan-completion.lock-at-least-for:5m}"
+    )
     public void processApprovedBulkLoans() {
         if (!enabled) {
             log.debug("{} | processApprovedBulkLoans() | Job is disabled, skipping execution", CLASS_NAME);
