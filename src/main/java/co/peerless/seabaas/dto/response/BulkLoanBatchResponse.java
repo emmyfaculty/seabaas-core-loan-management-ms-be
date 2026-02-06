@@ -2,7 +2,7 @@ package co.peerless.seabaas.dto.response;
 
 import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
-import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -98,9 +98,9 @@ public class BulkLoanBatchResponse {
         private Timestamp reviewedDate;
 
         /**
-         * Create BatchSummary from BulkUploadSummaryModel entity.
+         * Create BatchSummary from BulkLoanSummaryModel entity.
          */
-        public static BatchSummary fromEntity(BulkUploadSummaryModel entity) {
+        public static BatchSummary fromEntity(BulkLoanSummaryModel entity) {
             if (entity == null) {
                 return null;
             }
