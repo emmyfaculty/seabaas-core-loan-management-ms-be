@@ -539,7 +539,9 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, null);
+                    bulkLoanController.listBulkLoanRequests(0, 20, null,
+                            null, null, null, null, null, null, null, null, null, null, null, null, null,
+                            null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -555,7 +557,9 @@ class BulkLoanControllerTest {
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.listBulkLoanRequests(0, 20, null));
+                    () -> bulkLoanController.listBulkLoanRequests(0, 20, null,
+                            null, null, null, null, null, null, null, null, null, null, null, null, null,
+                            null, null, null, null, null, null, null, null, null, null, null));
 
             assertTrue(thrown.getMessage().contains("Error retrieving bulk loan summaries"));
         }
@@ -572,7 +576,9 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, statuses);
+                    bulkLoanController.listBulkLoanRequests(0, 20, statuses,
+                            null, null, null, null, null, null, null, null, null, null, null, null, null,
+                            null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -593,7 +599,9 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, statuses);
+                    bulkLoanController.listBulkLoanRequests(0, 20, statuses,
+                            null, null, null, null, null, null, null, null, null, null, null, null, null,
+                            null, null, null, null, null, null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
