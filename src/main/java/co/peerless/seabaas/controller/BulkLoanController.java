@@ -12,6 +12,7 @@ import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
+import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -48,6 +49,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 
 
@@ -315,12 +317,93 @@ public class BulkLoanController {
             @RequestParam(defaultValue = "20") int size,
             @Parameter(description = "Filter by status (can provide multiple values)",
                     example = "PENDING, PENDING_APPROVAL, VALIDATING, VALIDATED, FAILED, APPROVED, REJECTED ")
-            @RequestParam(required = false) List<String> statuses) {
+            @RequestParam(required = false) List<String> statuses,
+            @Parameter(description = "Batch ID to filter by", example = "batch-123-456")
+            @RequestParam(required = false) String batchId,
+            @Parameter(description = "Summary record ID to filter by")
+            @RequestParam(required = false) UUID id,
+            @Parameter(description = "Single status to filter by", example = "PENDING_APPROVAL")
+            @RequestParam(required = false) LoanStatus status,
+            @Parameter(description = "Total count to filter by", example = "100")
+            @RequestParam(required = false) Integer totalCount,
+            @Parameter(description = "Successful count to filter by", example = "90")
+            @RequestParam(required = false) Integer successfulCount,
+            @Parameter(description = "Failed count to filter by", example = "10")
+            @RequestParam(required = false) Integer failedCount,
+            @Parameter(description = "Total amount to filter by", example = "500000.00")
+            @RequestParam(required = false) java.math.BigDecimal totalAmount,
+            @Parameter(description = "Loan type to filter by", example = "INDIVIDUAL")
+            @RequestParam(required = false) String loanType,
+            @Parameter(description = "Loan booking type to filter by", example = "NEW")
+            @RequestParam(required = false) LoanBookingType loanBookingType,
+            @Parameter(description = "File name to filter by", example = "bulk_loans.csv")
+            @RequestParam(required = false) String fileName,
+            @Parameter(description = "File ID to filter by", example = "file-123")
+            @RequestParam(required = false) String fileId,
+            @Parameter(description = "File URL to filter by")
+            @RequestParam(required = false) String fileUrl,
+            @Parameter(description = "Upload file name to filter by", example = "upload.csv")
+            @RequestParam(required = false) String uploadFileName,
+            @Parameter(description = "Created by to filter by", example = "user123")
+            @RequestParam(required = false) String createdBy,
+            @Parameter(description = "Created date from (inclusive)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdAtFrom,
+            @Parameter(description = "Created date to (inclusive)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdAtTo,
+            @Parameter(description = "Updated date from (inclusive)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate updatedAtFrom,
+            @Parameter(description = "Updated date to (inclusive)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate updatedAtTo,
+            @Parameter(description = "Last modified by ID to filter by")
+            @RequestParam(required = false) UUID lastModifiedById,
+            @Parameter(description = "Last modified by to filter by", example = "user123")
+            @RequestParam(required = false) String lastModifiedBy,
+            @Parameter(description = "Last modified date from (inclusive)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastModifiedDateFrom,
+            @Parameter(description = "Last modified date to (inclusive)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastModifiedDateTo,
+            @Parameter(description = "Reviewed by to filter by", example = "reviewer1")
+            @RequestParam(required = false) String reviewedBy,
+            @Parameter(description = "Reviewer branch to filter by", example = "MAIN")
+            @RequestParam(required = false) String reviewerBranch,
+            @Parameter(description = "Reviewed by ID to filter by")
+            @RequestParam(required = false) UUID reviewedById,
+            @Parameter(description = "Reviewed date from (inclusive)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reviewedDateFrom,
+            @Parameter(description = "Reviewed date to (inclusive)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reviewedDateTo) {
         try {
             Pageable pageable = PageRequest.of(page, size);
 
             BulkLoanSearchCriteria criteria = BulkLoanSearchCriteria.builder()
                     .statuses(statuses)
+                    .batchId(batchId)
+                    .id(id)
+                    .status(status)
+                    .totalCount(totalCount)
+                    .successfulCount(successfulCount)
+                    .failedCount(failedCount)
+                    .totalAmount(totalAmount)
+                    .loanType(loanType)
+                    .loanBookingType(loanBookingType)
+                    .fileName(fileName)
+                    .fileId(fileId)
+                    .fileUrl(fileUrl)
+                    .uploadFileName(uploadFileName)
+                    .createdBy(createdBy)
+                    .createdAtFrom(createdAtFrom)
+                    .createdAtTo(createdAtTo)
+                    .updatedAtFrom(updatedAtFrom)
+                    .updatedAtTo(updatedAtTo)
+                    .lastModifiedById(lastModifiedById)
+                    .lastModifiedBy(lastModifiedBy)
+                    .lastModifiedDateFrom(lastModifiedDateFrom)
+                    .lastModifiedDateTo(lastModifiedDateTo)
+                    .reviewedBy(reviewedBy)
+                    .reviewerBranch(reviewerBranch)
+                    .reviewedById(reviewedById)
+                    .reviewedDateFrom(reviewedDateFrom)
+                    .reviewedDateTo(reviewedDateTo)
                     .build();
 
             BulkLoanPageResponse results = bulkLoanService.searchBulkLoanRequests(criteria, pageable);

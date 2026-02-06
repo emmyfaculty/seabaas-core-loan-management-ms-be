@@ -56,6 +56,7 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -1162,7 +1163,7 @@ public class BulkLoanService {
 
         Page<BulkLoanSummaryModel> results;
 
-        if (criteria != null && criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
+        if (criteria != null && hasAnySummaryFilter(criteria)) {
             Specification<BulkLoanSummaryModel> spec = createSpecification(criteria);
             results = bulkLoanSummaryRepository.findAll(spec, pageable);
         } else {
@@ -1180,8 +1181,145 @@ public class BulkLoanService {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            if (criteria.getId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("id"), criteria.getId()));
+            }
+
+            if (criteria.getBatchId() != null && !criteria.getBatchId().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.equal(root.get("batchId"), criteria.getBatchId().trim()));
+            }
+
             if (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
                 predicates.add(root.get("status").in(criteria.getStatuses()));
+            }
+
+            if (criteria.getStatus() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("status"), criteria.getStatus().name()));
+            }
+
+            if (criteria.getTotalCount() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("totalCount"), criteria.getTotalCount()));
+            }
+
+            if (criteria.getSuccessfulCount() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("successfulCount"), criteria.getSuccessfulCount()));
+            }
+
+            if (criteria.getFailedCount() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("failedCount"), criteria.getFailedCount()));
+            }
+
+            if (criteria.getTotalAmount() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("totalAmount"), criteria.getTotalAmount()));
+            }
+
+            if (criteria.getLoanType() != null && !criteria.getLoanType().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.equal(
+                        criteriaBuilder.lower(root.get("loanType")),
+                        criteria.getLoanType().toLowerCase().trim()
+                ));
+            }
+
+            if (criteria.getLoanBookingType() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("loanBookingType"), criteria.getLoanBookingType()));
+            }
+
+            if (criteria.getFileName() != null && !criteria.getFileName().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("fileName")),
+                        "%" + criteria.getFileName().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getFileId() != null && !criteria.getFileId().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.equal(root.get("fileId"), criteria.getFileId().trim()));
+            }
+
+            if (criteria.getFileUrl() != null && !criteria.getFileUrl().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.equal(root.get("fileUrl"), criteria.getFileUrl().trim()));
+            }
+
+            if (criteria.getUploadFileName() != null && !criteria.getUploadFileName().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("uploadFileName")),
+                        "%" + criteria.getUploadFileName().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getCreatedBy() != null && !criteria.getCreatedBy().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("createdBy")),
+                        "%" + criteria.getCreatedBy().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getCreatedAtFrom() != null) {
+                Timestamp startOfDay = Timestamp.valueOf(criteria.getCreatedAtFrom().atStartOfDay());
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), startOfDay));
+            }
+
+            if (criteria.getCreatedAtTo() != null) {
+                Timestamp endOfDay = Timestamp.valueOf(criteria.getCreatedAtTo().atTime(LocalTime.MAX));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), endOfDay));
+            }
+
+            if (criteria.getUpdatedAtFrom() != null) {
+                Timestamp startOfDay = Timestamp.valueOf(criteria.getUpdatedAtFrom().atStartOfDay());
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("updatedAt"), startOfDay));
+            }
+
+            if (criteria.getUpdatedAtTo() != null) {
+                Timestamp endOfDay = Timestamp.valueOf(criteria.getUpdatedAtTo().atTime(LocalTime.MAX));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("updatedAt"), endOfDay));
+            }
+
+            if (criteria.getLastModifiedById() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("lastModifiedById"), criteria.getLastModifiedById()));
+            }
+
+            if (criteria.getLastModifiedBy() != null && !criteria.getLastModifiedBy().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("lastModifiedBy")),
+                        "%" + criteria.getLastModifiedBy().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getLastModifiedDateFrom() != null) {
+                Timestamp startOfDay = Timestamp.valueOf(criteria.getLastModifiedDateFrom().atStartOfDay());
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("lastModifiedDate"), startOfDay));
+            }
+
+            if (criteria.getLastModifiedDateTo() != null) {
+                Timestamp endOfDay = Timestamp.valueOf(criteria.getLastModifiedDateTo().atTime(LocalTime.MAX));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("lastModifiedDate"), endOfDay));
+            }
+
+            if (criteria.getReviewedBy() != null && !criteria.getReviewedBy().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("reviewedBy")),
+                        "%" + criteria.getReviewedBy().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getReviewerBranch() != null && !criteria.getReviewerBranch().trim().isEmpty()) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("reviewerBranch")),
+                        "%" + criteria.getReviewerBranch().toLowerCase().trim() + "%"
+                ));
+            }
+
+            if (criteria.getReviewedById() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("reviewedById"), criteria.getReviewedById()));
+            }
+
+            if (criteria.getReviewedDateFrom() != null) {
+                Timestamp startOfDay = Timestamp.valueOf(criteria.getReviewedDateFrom().atStartOfDay());
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("reviewedDate"), startOfDay));
+            }
+
+            if (criteria.getReviewedDateTo() != null) {
+                Timestamp endOfDay = Timestamp.valueOf(criteria.getReviewedDateTo().atTime(LocalTime.MAX));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("reviewedDate"), endOfDay));
             }
 
             // Add ordering
@@ -1189,6 +1327,37 @@ public class BulkLoanService {
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    private boolean hasAnySummaryFilter(BulkLoanSearchCriteria criteria) {
+        return (criteria.getId() != null)
+                || (criteria.getBatchId() != null && !criteria.getBatchId().trim().isEmpty())
+                || (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty())
+                || (criteria.getStatus() != null)
+                || (criteria.getTotalCount() != null)
+                || (criteria.getSuccessfulCount() != null)
+                || (criteria.getFailedCount() != null)
+                || (criteria.getTotalAmount() != null)
+                || (criteria.getLoanType() != null && !criteria.getLoanType().trim().isEmpty())
+                || (criteria.getLoanBookingType() != null)
+                || (criteria.getFileName() != null && !criteria.getFileName().trim().isEmpty())
+                || (criteria.getFileId() != null && !criteria.getFileId().trim().isEmpty())
+                || (criteria.getFileUrl() != null && !criteria.getFileUrl().trim().isEmpty())
+                || (criteria.getUploadFileName() != null && !criteria.getUploadFileName().trim().isEmpty())
+                || (criteria.getCreatedBy() != null && !criteria.getCreatedBy().trim().isEmpty())
+                || (criteria.getCreatedAtFrom() != null)
+                || (criteria.getCreatedAtTo() != null)
+                || (criteria.getUpdatedAtFrom() != null)
+                || (criteria.getUpdatedAtTo() != null)
+                || (criteria.getLastModifiedById() != null)
+                || (criteria.getLastModifiedBy() != null && !criteria.getLastModifiedBy().trim().isEmpty())
+                || (criteria.getLastModifiedDateFrom() != null)
+                || (criteria.getLastModifiedDateTo() != null)
+                || (criteria.getReviewedBy() != null && !criteria.getReviewedBy().trim().isEmpty())
+                || (criteria.getReviewerBranch() != null && !criteria.getReviewerBranch().trim().isEmpty())
+                || (criteria.getReviewedById() != null)
+                || (criteria.getReviewedDateFrom() != null)
+                || (criteria.getReviewedDateTo() != null);
     }
 
     /**
@@ -1377,5 +1546,4 @@ public class BulkLoanService {
         }
     }
 }
-
 
