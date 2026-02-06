@@ -2,6 +2,7 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
 import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
+import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -282,7 +283,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
-                    bulkLoanController.bulkApprove(request);
+                    bulkLoanController.bulkLoanApprove(request);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -319,7 +320,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
-                    bulkLoanController.bulkApprove(request);
+                    bulkLoanController.bulkLoanApprove(request);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanApprovalResponse data = response.getBody().getData();
@@ -339,7 +340,7 @@ class BulkLoanControllerTest {
             when(bulkLoanService.processBulkLoanApproval("invalid-batch", "APPROVE", null))
                     .thenThrow(new BadRequestException("Batch not found with ID: invalid-batch"));
 
-            assertThrows(BadRequestException.class, () -> bulkLoanController.bulkApprove(request));
+            assertThrows(BadRequestException.class, () -> bulkLoanController.bulkLoanApprove(request));
 
             verify(bulkLoanService).processBulkLoanApproval("invalid-batch", "APPROVE", null);
         }
@@ -355,7 +356,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new RuntimeException("Database connection failed"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.bulkApprove(request));
+                    () -> bulkLoanController.bulkLoanApprove(request));
 
             assertTrue(thrown.getMessage().contains("Error processing bulk approval"));
         }
@@ -385,7 +386,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
-                    bulkLoanController.bulkReview(request);
+                    bulkLoanController.bulkLoanReview(request);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -418,7 +419,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
-                    bulkLoanController.bulkReview(request);
+                    bulkLoanController.bulkLoanReview(request);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals("batch-456", response.getBody().getData().getBatchId());
@@ -437,7 +438,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: invalid-batch"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.bulkReview(request));
+                    () -> bulkLoanController.bulkLoanReview(request));
 
             assertTrue(thrown.getMessage().contains("Batch not found"));
             verify(bulkLoanService).processBulkLoanReview("invalid-batch", null);
@@ -454,7 +455,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new BadRequestException("No validated bulk loan requests found for this batch. Batch ID: batch-no-validated"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.bulkReview(request));
+                    () -> bulkLoanController.bulkLoanReview(request));
 
             assertTrue(thrown.getMessage().contains("No validated bulk loan requests found"));
         }
@@ -470,7 +471,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new RuntimeException("Database connection failed"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.bulkReview(request));
+                    () -> bulkLoanController.bulkLoanReview(request));
 
             assertTrue(thrown.getMessage().contains("Error processing bulk review"));
         }
@@ -494,7 +495,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
-                    bulkLoanController.bulkReview(request);
+                    bulkLoanController.bulkLoanReview(request);
 
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
@@ -534,29 +535,70 @@ class BulkLoanControllerTest {
             BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
                     .build();
 
-            when(bulkLoanService.searchBulkLoanRequests(isNull(), any(Pageable.class)))
+            when(bulkLoanService.searchBulkLoanRequests(any(), any(Pageable.class)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20);
+                    bulkLoanController.listBulkLoanRequests(0, 20, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getData());
 
-            verify(bulkLoanService).searchBulkLoanRequests(isNull(), any(Pageable.class));
+            verify(bulkLoanService).searchBulkLoanRequests(any(), any(Pageable.class));
         }
 
         @Test
         @DisplayName("Should throw BadRequestException on service error")
         void listBulkLoanRequests_ServiceError() {
-            when(bulkLoanService.searchBulkLoanRequests(isNull(), any(Pageable.class)))
+            when(bulkLoanService.searchBulkLoanRequests(any(), any(Pageable.class)))
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.listBulkLoanRequests(0, 20));
+                    () -> bulkLoanController.listBulkLoanRequests(0, 20, null));
 
-            assertTrue(thrown.getMessage().contains("Error retrieving bulk upload summaries"));
+            assertTrue(thrown.getMessage().contains("Error retrieving bulk loan summaries"));
+        }
+
+        @Test
+        @DisplayName("Should successfully list bulk loan requests filtered by status")
+        void listBulkLoanRequests_WithStatusFilter() {
+            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
+                    .build();
+
+            List<String> statuses = List.of("PENDING_APPROVAL", "VALIDATED");
+
+            when(bulkLoanService.searchBulkLoanRequests(any(), any(Pageable.class)))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
+                    bulkLoanController.listBulkLoanRequests(0, 20, statuses);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertNotNull(response.getBody().getData());
+
+            verify(bulkLoanService).searchBulkLoanRequests(any(), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("Should successfully list bulk loan requests with single status filter")
+        void listBulkLoanRequests_WithSingleStatusFilter() {
+            BulkLoanPageResponse mockResponse = BulkLoanPageResponse.builder()
+                    .build();
+
+            List<String> statuses = List.of("APPROVED");
+
+            when(bulkLoanService.searchBulkLoanRequests(any(), any(Pageable.class)))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
+                    bulkLoanController.listBulkLoanRequests(0, 20, statuses);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+
+            verify(bulkLoanService).searchBulkLoanRequests(any(), any(Pageable.class));
         }
     }
 
@@ -912,7 +954,7 @@ class BulkLoanControllerTest {
             BadRequestException exception = assertThrows(BadRequestException.class,
                     () -> bulkLoanController.getBulkUploadStats());
 
-            assertTrue(exception.getMessage().contains("Error retrieving bulk upload statistics"));
+            assertTrue(exception.getMessage().contains("Error retrieving bulk loan statistics"));
 
             verify(bulkLoanService).getBulkUploadStats();
         }
