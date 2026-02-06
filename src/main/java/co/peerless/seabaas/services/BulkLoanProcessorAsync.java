@@ -262,7 +262,7 @@ public class BulkLoanProcessorAsync {
                 log.info("Processing bulk loan request: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
 
                 // Step 2: Get and validate product info
-                ProductResponseDto product = validateRequestAndFetchProductDetails(bulkLoan.getProductId(), errors);
+                ProductResponseDto product = validateRequestAndFetchProductDetails(bulkLoan.getProductCode(), errors);
 
                 // Step 3: Validate using LoanDto for validation checks
                 LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
@@ -293,10 +293,11 @@ public class BulkLoanProcessorAsync {
                     bulkLoan.setStatus(LoanStatus.FAILED);
                     bulkLoanRequestRepository.save(bulkLoan);
                 } else {
-                    log.info("Product validation successful for Customer ID {}: Product ID = {}", bulkLoan.getCustomerId(), bulkLoan.getProductId());
+                    log.info("Product validation successful for Customer ID {}: Product Code = {}", bulkLoan.getCustomerId(), bulkLoan.getProductCode());
 
                     // Enrich bulk loan request with product details
                     setBulkLoanPenalty(product.getResponseData(), bulkLoan);
+                    bulkLoan.setProductId(product.getResponseData().getId());
                     bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
                     bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
                     bulkLoan.setProductName(product.getResponseData().getName());
@@ -1058,20 +1059,20 @@ public class BulkLoanProcessorAsync {
     }
 
     /**
-     * Validates and fetches product details for the given product ID
+     * Validates and fetches product details for the given product code
      *
-     * @param productId The product ID to validate and fetch
-     * @param errors    List to collect validation errors
+     * @param productCode The product code to validate and fetch
+     * @param errors      List to collect validation errors
      * @return ProductResponseDto if found, null otherwise
      */
-    private ProductResponseDto validateRequestAndFetchProductDetails(UUID productId, List<String> errors) {
+    private ProductResponseDto validateRequestAndFetchProductDetails(String productCode, List<String> errors) {
         ProductResponseDto product = null;
         try {
-            product = retrieveProductDetails.retrieveProductDetails(productId);
+            product = retrieveProductDetails.retrieveProductDetailsByCode(productCode);
         } catch (Exception ex) {
-            errors.add("Unable to retrieve product details for product id " + productId);
-            log.error("Unable to retrieve product details for product id {}: {}", productId, ex.getMessage(), ex);
-            throw new BadRequestException("Product details not found for product id " + productId);
+            errors.add("Unable to retrieve product details for product code " + productCode);
+            log.error("Unable to retrieve product details for product code {}: {}", productCode, ex.getMessage(), ex);
+            throw new BadRequestException("Product details not found for product code " + productCode);
 
         }
         return product;

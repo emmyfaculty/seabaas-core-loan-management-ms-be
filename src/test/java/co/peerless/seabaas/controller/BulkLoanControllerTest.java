@@ -1008,10 +1008,10 @@ class BulkLoanControllerTest {
                     .validatingBatches(2L)
                     .build();
 
-            when(bulkLoanService.getBulkUploadStats()).thenReturn(mockStats);
+            when(bulkLoanService.getBulkUploadStats(null)).thenReturn(mockStats);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
-                    bulkLoanController.getBulkUploadStats();
+                    bulkLoanController.getBulkUploadStats(null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -1026,7 +1026,7 @@ class BulkLoanControllerTest {
             assertEquals(3L, data.getValidatedBatches());
             assertEquals(2L, data.getValidatingBatches());
 
-            verify(bulkLoanService).getBulkUploadStats();
+            verify(bulkLoanService).getBulkUploadStats(null);
         }
 
         @Test
@@ -1042,10 +1042,10 @@ class BulkLoanControllerTest {
                     .validatingBatches(0L)
                     .build();
 
-            when(bulkLoanService.getBulkUploadStats()).thenReturn(mockStats);
+            when(bulkLoanService.getBulkUploadStats(null)).thenReturn(mockStats);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
-                    bulkLoanController.getBulkUploadStats();
+                    bulkLoanController.getBulkUploadStats(null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkUploadStatsResponse data = response.getBody().getData();
@@ -1057,15 +1057,15 @@ class BulkLoanControllerTest {
         @Test
         @DisplayName("Should handle service exceptions")
         void getBulkUploadStats_ServiceException() {
-            when(bulkLoanService.getBulkUploadStats())
+            when(bulkLoanService.getBulkUploadStats(null))
                     .thenThrow(new RuntimeException("Database connection error"));
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBulkUploadStats());
+                    () -> bulkLoanController.getBulkUploadStats(null));
 
             assertTrue(exception.getMessage().contains("Error retrieving bulk loan statistics"));
 
-            verify(bulkLoanService).getBulkUploadStats();
+            verify(bulkLoanService).getBulkUploadStats(null);
         }
 
         @Test
@@ -1081,10 +1081,10 @@ class BulkLoanControllerTest {
                     .validatingBatches(0L)
                     .build();
 
-            when(bulkLoanService.getBulkUploadStats()).thenReturn(mockStats);
+            when(bulkLoanService.getBulkUploadStats(null)).thenReturn(mockStats);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> response =
-                    bulkLoanController.getBulkUploadStats();
+                    bulkLoanController.getBulkUploadStats(null);
 
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());

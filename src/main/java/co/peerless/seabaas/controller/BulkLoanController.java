@@ -583,7 +583,8 @@ public class BulkLoanController {
     @Operation(
             summary = "Get bulk loan statistics",
             description = "Retrieves statistics for all bulk loan batches including counts by status and total amounts. " +
-                    "Provides an overview of all bulk loan (approved, pending, rejected, failed, etc.).",
+                    "Provides an overview of all bulk loan (approved, pending, rejected, failed, etc.). " +
+                    "Can be filtered by loan type (INDIVIDUAL or CORPORATE).",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
@@ -607,11 +608,13 @@ public class BulkLoanController {
             )
     })
     @GetMapping("/stats")
-    public ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> getBulkUploadStats() {
+    public ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> getBulkUploadStats(
+            @Parameter(description = "Loan type to filter by (INDIVIDUAL or CORPORATE)", example = "INDIVIDUAL")
+            @RequestParam(required = false) LoanTypesEnum loanType) {
         try {
-            log.info("Retrieving bulk loan statistics");
+            log.info("Retrieving bulk loan statistics for loanType: {}", loanType);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(loanType);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), stats));
         } catch (Exception e) {
