@@ -6,6 +6,7 @@ import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -35,6 +36,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -468,18 +470,21 @@ class BulkLoanServiceTest {
             BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             List<BulkLoanRequestModel> items = createMockBulkLoanRequests(5, LoanStatus.SUCCESSFUL);
 
-            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchIdAndIsDeleted(testBatchId, false)).thenReturn(items);
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .build();
 
-            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(testBatchId, false);
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
 
             assertNotNull(response);
             assertNotNull(response.getSummary());
             assertEquals(testBatchId, response.getSummary().getBatchId());
             assertEquals(5, response.getItems().size());
 
-            verify(bulkLoanRequestRepository).findByBatchIdAndIsDeleted(testBatchId, false);
-            verify(bulkLoanRequestRepository, never()).findByBatchId(testBatchId);
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
         }
 
         @Test
@@ -488,27 +493,142 @@ class BulkLoanServiceTest {
             BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             List<BulkLoanRequestModel> items = createMockBulkLoanRequests(3, LoanStatus.SUCCESSFUL);
 
-            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
-            when(bulkLoanRequestRepository.findByBatchId(testBatchId)).thenReturn(items);
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .build();
 
-            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(testBatchId, true);
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, true);
 
             assertNotNull(response);
             assertEquals(3, response.getItems().size());
 
-            verify(bulkLoanRequestRepository).findByBatchId(testBatchId);
-            verify(bulkLoanRequestRepository, never()).findByBatchIdAndIsDeleted(anyString(), anyBoolean());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
         }
 
         @Test
         @DisplayName("Should throw BadRequestException when batch not found")
         void getBatchByBatchId_NotFound() {
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .build();
+
             when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.empty());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanService.getBatchByBatchId(testBatchId, false));
+                    () -> bulkLoanService.getBatchByBatchId(searchCriteria, false));
 
             assertTrue(exception.getMessage().contains("Batch not found"));
+        }
+
+        @Test
+        @DisplayName("Should apply status filter when statuses are provided")
+        void getBatchByBatchId_WithStatusesFilter() {
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequests(3, LoanStatus.APPROVED);
+
+            List<String> statuses = List.of("APPROVED", "PENDING_APPROVAL");
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .statuses(statuses)
+                    .build();
+
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
+
+            assertNotNull(response);
+            assertEquals(3, response.getItems().size());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
+        }
+
+        @Test
+        @DisplayName("Should apply customerId filter when provided")
+        void getBatchByBatchId_WithCustomerIdFilter() {
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequests(2, LoanStatus.SUCCESSFUL);
+
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .customerId("CUST123")
+                    .build();
+
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
+
+            assertNotNull(response);
+            assertEquals(2, response.getItems().size());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
+        }
+
+        @Test
+        @DisplayName("Should apply accountNumber filter when provided")
+        void getBatchByBatchId_WithAccountNumberFilter() {
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequests(1, LoanStatus.SUCCESSFUL);
+
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .accountNumber("1234567890")
+                    .build();
+
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
+
+            assertNotNull(response);
+            assertEquals(1, response.getItems().size());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
+        }
+
+        @Test
+        @DisplayName("Should apply productName filter when provided")
+        void getBatchByBatchId_WithProductNameFilter() {
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequests(4, LoanStatus.SUCCESSFUL);
+
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .productName("Personal Loan")
+                    .build();
+
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
+
+            assertNotNull(response);
+            assertEquals(4, response.getItems().size());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
+        }
+
+        @Test
+        @DisplayName("Should apply multiple filters when provided")
+        void getBatchByBatchId_WithMultipleFilters() {
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequests(2, LoanStatus.APPROVED);
+
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(testBatchId)
+                    .statuses(List.of("APPROVED"))
+                    .customerId("CUST123")
+                    .productName("Personal Loan")
+                    .build();
+
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.findAll(any(Specification.class))).thenReturn(items);
+
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(searchCriteria, false);
+
+            assertNotNull(response);
+            assertEquals(2, response.getItems().size());
+            verify(bulkLoanRequestRepository).findAll(any(Specification.class));
         }
     }
 

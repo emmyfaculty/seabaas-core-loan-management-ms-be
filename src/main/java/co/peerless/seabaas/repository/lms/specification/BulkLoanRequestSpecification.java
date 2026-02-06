@@ -32,6 +32,10 @@ public class BulkLoanRequestSpecification {
                 predicates.add(criteriaBuilder.equal(root.get("status"), criteria.getStatus()));
             }
 
+            if (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
+                predicates.add(root.get("status").in(criteria.getStatuses()));
+            }
+
             if (criteria.getCustomerId() != null && !criteria.getCustomerId().trim().isEmpty()) {
                 predicates.add(criteriaBuilder.equal(root.get("customerId"), criteria.getCustomerId().trim()));
             }

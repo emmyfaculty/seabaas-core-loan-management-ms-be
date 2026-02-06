@@ -38,6 +38,7 @@ import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
+import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoanUploadUtil;
@@ -1209,22 +1210,31 @@ public class BulkLoanService {
      * @return BulkLoanBatchResponse containing summary and items
      * @throws BadRequestException if batch not found
      */
-    public BulkLoanBatchResponse getBatchByBatchId(String batchId, boolean includeDeleted) {
-        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
+    public BulkLoanBatchResponse getBatchByBatchId(BulkLoanSearchCriteria searchCriteria, boolean includeDeleted) {
+        String batchId = searchCriteria.getBatchId();
+        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, filters: statuses={}, customerId={}, accountNumber={}, productName={}",
+                batchId, includeDeleted, searchCriteria.getStatuses(), searchCriteria.getCustomerId(),
+                searchCriteria.getAccountNumber(), searchCriteria.getProductName());
 
         // Get the batch summary
         BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
-        // Get all items in the batch (by default, only fetch non-deleted items)
+        // Get all items in the batch using Specification for filtering
         List<BulkLoanRequestModel> items;
-        if (includeDeleted) {
-            items = bulkLoanRequestRepository.findByBatchId(batchId);
-        } else {
-            items = bulkLoanRequestRepository.findByBatchIdAndIsDeleted(batchId, false);
+
+        // Build specification with filters
+        Specification<BulkLoanRequestModel> spec = BulkLoanRequestSpecification.withSearchCriteria(searchCriteria);
+
+        // Add isDeleted filter
+        if (!includeDeleted) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isDeleted"), false));
         }
 
-        log.info("Found batch with {} items for batchId: {}", items.size(), batchId);
+        items = bulkLoanRequestRepository.findAll(spec);
+
+        log.info("Found batch with {} items for batchId: {} after applying filters", items.size(), batchId);
 
         return BulkLoanBatchResponse.builder()
                 .summary(BulkLoanBatchResponse.BatchSummary.fromEntity(summary))
