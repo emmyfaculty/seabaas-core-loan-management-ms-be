@@ -704,11 +704,12 @@ class BulkLoanControllerTest {
                     .items(items)
                     .build();
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false);
+                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -722,7 +723,7 @@ class BulkLoanControllerTest {
             assertEquals(2, data.getSummary().getFailedCount());
             assertEquals(10, data.getItems().size());
 
-            verify(bulkLoanService).getBatchByBatchId(batchId, false);
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
         }
 
         @Test
@@ -730,14 +731,15 @@ class BulkLoanControllerTest {
         void getBatchByBatchId_NotFound() {
             String batchId = "invalid-batch-id";
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenThrow(new BadRequestException("Batch not found with ID: " + batchId));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId, false));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null));
 
             assertTrue(thrown.getMessage().contains("Batch not found"));
-            verify(bulkLoanService).getBatchByBatchId(batchId, false);
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
         }
 
         @Test
@@ -745,11 +747,12 @@ class BulkLoanControllerTest {
         void getBatchByBatchId_UnexpectedError() {
             String batchId = "batch-789";
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId, false));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null));
 
             assertTrue(thrown.getMessage().contains("Error retrieving batch details"));
         }
@@ -780,11 +783,12 @@ class BulkLoanControllerTest {
                     .items(failedItems)
                     .build();
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false);
+                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -811,11 +815,12 @@ class BulkLoanControllerTest {
                     .items(new ArrayList<>())
                     .build();
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false);
+                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -838,11 +843,12 @@ class BulkLoanControllerTest {
                     .items(createMockBulkLoanRequestModels(1))
                     .build();
 
-            when(bulkLoanService.getBatchByBatchId(batchId, false))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false);
+                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
+                            null, null, null, null, null, null);
 
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
@@ -869,16 +875,111 @@ class BulkLoanControllerTest {
                     .items(items)
                     .build();
 
-            when(bulkLoanService.getBatchByBatchId(batchId, true))
+            when(bulkLoanService.getBatchByBatchId(any(), eq(true)))
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, true);
+                    bulkLoanController.getBatchByBatchId(batchId, true, null, null, null, null,
+                            null, null, null, null, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(5, response.getBody().getData().getItems().size());
 
-            verify(bulkLoanService).getBatchByBatchId(batchId, true);
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(true));
+        }
+
+        @Test
+        @DisplayName("Should apply status filter when provided")
+        void getBatchByBatchId_WithStatusFilter() {
+            String batchId = "batch-with-filter";
+            List<String> statuses = List.of("APPROVED", "PENDING_APPROVAL");
+
+            BulkLoanBatchResponse.BatchSummary summary = BulkLoanBatchResponse.BatchSummary.builder()
+                    .batchId(batchId)
+                    .totalCount(3)
+                    .successfulCount(3)
+                    .status("VALIDATED")
+                    .build();
+
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(3);
+
+            BulkLoanBatchResponse mockResponse = BulkLoanBatchResponse.builder()
+                    .summary(summary)
+                    .items(items)
+                    .build();
+
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
+                    bulkLoanController.getBatchByBatchId(batchId, false, statuses, null, null, null,
+                            null, null, null, null, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(3, response.getBody().getData().getItems().size());
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
+        }
+
+        @Test
+        @DisplayName("Should apply customerId filter when provided")
+        void getBatchByBatchId_WithCustomerIdFilter() {
+            String batchId = "batch-customer-filter";
+            String customerId = "CUST123";
+
+            BulkLoanBatchResponse.BatchSummary summary = BulkLoanBatchResponse.BatchSummary.builder()
+                    .batchId(batchId)
+                    .totalCount(2)
+                    .build();
+
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(2);
+
+            BulkLoanBatchResponse mockResponse = BulkLoanBatchResponse.builder()
+                    .summary(summary)
+                    .items(items)
+                    .build();
+
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
+                    bulkLoanController.getBatchByBatchId(batchId, false, null, customerId, null, null,
+                            null, null, null, null, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(2, response.getBody().getData().getItems().size());
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
+        }
+
+        @Test
+        @DisplayName("Should apply multiple filters when provided")
+        void getBatchByBatchId_WithMultipleFilters() {
+            String batchId = "batch-multi-filter";
+            List<String> statuses = List.of("APPROVED");
+            String customerId = "CUST123";
+            String productName = "Personal Loan";
+
+            BulkLoanBatchResponse.BatchSummary summary = BulkLoanBatchResponse.BatchSummary.builder()
+                    .batchId(batchId)
+                    .totalCount(1)
+                    .build();
+
+            List<BulkLoanRequestModel> items = createMockBulkLoanRequestModels(1);
+
+            BulkLoanBatchResponse mockResponse = BulkLoanBatchResponse.builder()
+                    .summary(summary)
+                    .items(items)
+                    .build();
+
+            when(bulkLoanService.getBatchByBatchId(any(), eq(false)))
+                    .thenReturn(mockResponse);
+
+            ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
+                    bulkLoanController.getBatchByBatchId(batchId, false, statuses, customerId, null, productName,
+                            null, null, null, null, null, null);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, response.getBody().getData().getItems().size());
+            verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
         }
     }
 

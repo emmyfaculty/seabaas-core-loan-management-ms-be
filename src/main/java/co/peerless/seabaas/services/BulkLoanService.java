@@ -38,6 +38,7 @@ import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
+import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoanUploadUtil;
@@ -1209,22 +1210,31 @@ public class BulkLoanService {
      * @return BulkLoanBatchResponse containing summary and items
      * @throws BadRequestException if batch not found
      */
-    public BulkLoanBatchResponse getBatchByBatchId(String batchId, boolean includeDeleted) {
-        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
+    public BulkLoanBatchResponse getBatchByBatchId(BulkLoanSearchCriteria searchCriteria, boolean includeDeleted) {
+        String batchId = searchCriteria.getBatchId();
+        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, filters: statuses={}, customerId={}, accountNumber={}, productName={}",
+                batchId, includeDeleted, searchCriteria.getStatuses(), searchCriteria.getCustomerId(),
+                searchCriteria.getAccountNumber(), searchCriteria.getProductName());
 
         // Get the batch summary
         BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
-        // Get all items in the batch (by default, only fetch non-deleted items)
+        // Get all items in the batch using Specification for filtering
         List<BulkLoanRequestModel> items;
-        if (includeDeleted) {
-            items = bulkLoanRequestRepository.findByBatchId(batchId);
-        } else {
-            items = bulkLoanRequestRepository.findByBatchIdAndIsDeleted(batchId, false);
+
+        // Build specification with filters
+        Specification<BulkLoanRequestModel> spec = BulkLoanRequestSpecification.withSearchCriteria(searchCriteria);
+
+        // Add isDeleted filter
+        if (!includeDeleted) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isDeleted"), false));
         }
 
-        log.info("Found batch with {} items for batchId: {}", items.size(), batchId);
+        items = bulkLoanRequestRepository.findAll(spec);
+
+        log.info("Found batch with {} items for batchId: {} after applying filters", items.size(), batchId);
 
         return BulkLoanBatchResponse.builder()
                 .summary(BulkLoanBatchResponse.BatchSummary.fromEntity(summary))
@@ -1296,6 +1306,75 @@ public class BulkLoanService {
                 totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
 
         return stats;
+    }
+
+    /**
+     * Processes bulk loan requests that are in APPROVED status and updates them to their final completion status.
+     * <p>
+     * This method is called by the scheduled cron job to ensure that loans stuck in APPROVED status
+     * are properly completed. It finds all bulk loan requests with APPROVED status and updates them
+     * to SUCCESSFUL status if they have been successfully disbursed.
+     * </p>
+     *
+     * @return The number of bulk loan requests processed
+     */
+    public int processApprovedBulkLoans() {
+        log.info("Starting to process approved bulk loans");
+
+        try {
+            // Find all bulk loan requests with APPROVED status
+            List<BulkLoanRequestModel> approvedLoans = bulkLoanRequestRepository
+                    .findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+
+            if (approvedLoans.isEmpty()) {
+                log.info("No approved bulk loans found to process");
+                return 0;
+            }
+
+            log.info("Found {} bulk loan requests with APPROVED status", approvedLoans.size());
+
+            int processedCount = 0;
+            int failedCount = 0;
+
+            for (BulkLoanRequestModel bulkLoanRequest : approvedLoans) {
+                try {
+                    // Check if the loan has been disbursed (has a loan ID and loan account)
+                    if (bulkLoanRequest.getLoanId() != null &&
+                        bulkLoanRequest.getLoanAccount() != null &&
+                        !bulkLoanRequest.getLoanAccount().isEmpty()) {
+
+                        // Update status to SUCCESSFUL to indicate complete processing
+                        bulkLoanRequest.setStatus(LoanStatus.SUCCESSFUL);
+                        bulkLoanRequestRepository.save(bulkLoanRequest);
+
+                        processedCount++;
+                        log.info("Successfully updated bulk loan request {} to SUCCESSFUL status. Loan ID: {}, Loan Account: {}",
+                                bulkLoanRequest.getRequestId(),
+                                bulkLoanRequest.getLoanId(),
+                                bulkLoanRequest.getLoanAccount());
+                    } else {
+                        // Loan is marked as APPROVED but hasn't been fully processed
+                        log.warn("Bulk loan request {} is APPROVED but missing loan details. Loan ID: {}, Loan Account: {}",
+                                bulkLoanRequest.getRequestId(),
+                                bulkLoanRequest.getLoanId(),
+                                bulkLoanRequest.getLoanAccount());
+                    }
+                } catch (Exception e) {
+                    failedCount++;
+                    log.error("Failed to process approved bulk loan request {}: {}",
+                            bulkLoanRequest.getRequestId(), e.getMessage(), e);
+                }
+            }
+
+            log.info("Completed processing approved bulk loans. Processed: {}, Failed: {}, Total: {}",
+                    processedCount, failedCount, approvedLoans.size());
+
+            return processedCount;
+
+        } catch (Exception e) {
+            log.error("Error processing approved bulk loans: {}", e.getMessage(), e);
+            throw new RuntimeException("Error processing approved bulk loans: " + e.getMessage(), e);
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
+import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.ExcelProcessingException;
@@ -31,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -445,11 +447,46 @@ public class BulkLoanController {
             @Parameter(description = "Batch ID to retrieve", required = true, example = "batch-123-456")
             @PathVariable String batchId,
             @Parameter(description = "Include deleted items in the response", example = "false")
-            @RequestParam(defaultValue = "false") boolean includeDeleted) {
+            @RequestParam(defaultValue = "false") boolean includeDeleted,
+            @Parameter(description = "List of statuses to filter by", example = "PENDING_APPROVAL,APPROVED")
+            @RequestParam(required = false) List<String> statuses,
+            @Parameter(description = "Customer ID to filter by", example = "cust-456")
+            @RequestParam(required = false) String customerId,
+            @Parameter(description = "Account number to filter by", example = "1234567890")
+            @RequestParam(required = false) String accountNumber,
+            @Parameter(description = "Product name to filter by", example = "Personal Loan")
+            @RequestParam(required = false) String productName,
+            @Parameter(description = "Validation status to filter by", example = "VALIDATED")
+            @RequestParam(required = false) String validationStatus,
+            @Parameter(description = "Single status to filter by", example = "PENDING_APPROVAL")
+            @RequestParam(required = false) LoanStatus status,
+            @Parameter(description = "Loan type name to filter by", example = "INDIVIDUAL")
+            @RequestParam(required = false) String loanTypeName,
+            @Parameter(description = "Created date from (inclusive)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate dateFrom,
+            @Parameter(description = "Created date to (inclusive)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate dateTo,
+            @Parameter(description = "Search term (customer name, account number, customer ID, batch ID)", example = "John")
+            @RequestParam(required = false) String searchTerm) {
         try {
-            log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
+            log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, statuses: {}, customerId: {}, accountNumber: {}, productName: {}, validationStatus: {}, status: {}, loanTypeName: {}, dateFrom: {}, dateTo: {}, searchTerm: {}",
+                    batchId, includeDeleted, statuses, customerId, accountNumber, productName, validationStatus, status, loanTypeName, dateFrom, dateTo, searchTerm);
 
-            BulkLoanBatchResponse batchResponse = bulkLoanService.getBatchByBatchId(batchId, includeDeleted);
+            BulkLoanSearchCriteria searchCriteria = BulkLoanSearchCriteria.builder()
+                    .batchId(batchId)
+                    .statuses(statuses)
+                    .customerId(customerId)
+                    .accountNumber(accountNumber)
+                    .productName(productName)
+                    .validationStatus(validationStatus)
+                    .status(status)
+                    .loanTypeName(loanTypeName)
+                    .dateFrom(dateFrom)
+                    .dateTo(dateTo)
+                    .searchTerm(searchTerm)
+                    .build();
+
+            BulkLoanBatchResponse batchResponse = bulkLoanService.getBatchByBatchId(searchCriteria, includeDeleted);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), batchResponse));
         } catch (BadRequestException e) {
