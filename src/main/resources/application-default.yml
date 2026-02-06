@@ -66,8 +66,11 @@ job:
     schedules:
         loan-disbursement:
             enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
+        bulk-loan-completion:
+            enabled: ${BULK_LOAN_COMPLETION_JOB_ENABLED:false}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
+        bulk-loan-completion-cron: ${BULK_LOAN_COMPLETION_JOB:0 0 */2 * * *} # Job will execute every 2 hours
 lm:
     openapi:
         dev-url: http://localhost:8082

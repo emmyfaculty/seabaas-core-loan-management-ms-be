@@ -1297,6 +1297,75 @@ public class BulkLoanService {
 
         return stats;
     }
+
+    /**
+     * Processes bulk loan requests that are in APPROVED status and updates them to their final completion status.
+     * <p>
+     * This method is called by the scheduled cron job to ensure that loans stuck in APPROVED status
+     * are properly completed. It finds all bulk loan requests with APPROVED status and updates them
+     * to SUCCESSFUL status if they have been successfully disbursed.
+     * </p>
+     *
+     * @return The number of bulk loan requests processed
+     */
+    public int processApprovedBulkLoans() {
+        log.info("Starting to process approved bulk loans");
+
+        try {
+            // Find all bulk loan requests with APPROVED status
+            List<BulkLoanRequestModel> approvedLoans = bulkLoanRequestRepository
+                    .findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+
+            if (approvedLoans.isEmpty()) {
+                log.info("No approved bulk loans found to process");
+                return 0;
+            }
+
+            log.info("Found {} bulk loan requests with APPROVED status", approvedLoans.size());
+
+            int processedCount = 0;
+            int failedCount = 0;
+
+            for (BulkLoanRequestModel bulkLoanRequest : approvedLoans) {
+                try {
+                    // Check if the loan has been disbursed (has a loan ID and loan account)
+                    if (bulkLoanRequest.getLoanId() != null &&
+                        bulkLoanRequest.getLoanAccount() != null &&
+                        !bulkLoanRequest.getLoanAccount().isEmpty()) {
+
+                        // Update status to SUCCESSFUL to indicate complete processing
+                        bulkLoanRequest.setStatus(LoanStatus.SUCCESSFUL);
+                        bulkLoanRequestRepository.save(bulkLoanRequest);
+
+                        processedCount++;
+                        log.info("Successfully updated bulk loan request {} to SUCCESSFUL status. Loan ID: {}, Loan Account: {}",
+                                bulkLoanRequest.getRequestId(),
+                                bulkLoanRequest.getLoanId(),
+                                bulkLoanRequest.getLoanAccount());
+                    } else {
+                        // Loan is marked as APPROVED but hasn't been fully processed
+                        log.warn("Bulk loan request {} is APPROVED but missing loan details. Loan ID: {}, Loan Account: {}",
+                                bulkLoanRequest.getRequestId(),
+                                bulkLoanRequest.getLoanId(),
+                                bulkLoanRequest.getLoanAccount());
+                    }
+                } catch (Exception e) {
+                    failedCount++;
+                    log.error("Failed to process approved bulk loan request {}: {}",
+                            bulkLoanRequest.getRequestId(), e.getMessage(), e);
+                }
+            }
+
+            log.info("Completed processing approved bulk loans. Processed: {}, Failed: {}, Total: {}",
+                    processedCount, failedCount, approvedLoans.size());
+
+            return processedCount;
+
+        } catch (Exception e) {
+            log.error("Error processing approved bulk loans: {}", e.getMessage(), e);
+            throw new RuntimeException("Error processing approved bulk loans: " + e.getMessage(), e);
+        }
+    }
 }
 
 

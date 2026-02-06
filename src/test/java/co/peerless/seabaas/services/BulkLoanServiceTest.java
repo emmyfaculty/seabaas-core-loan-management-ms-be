@@ -644,6 +644,167 @@ class BulkLoanServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("Process Approved Bulk Loans Tests")
+    class ProcessApprovedBulkLoansTests {
+
+        @Test
+        @DisplayName("Should successfully process approved bulk loans with loan details")
+        void processApprovedBulkLoans_Success() {
+            // Arrange
+            List<BulkLoanRequestModel> approvedLoans = new ArrayList<>();
+
+            BulkLoanRequestModel loan1 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan1.setLoanId(UUID.randomUUID());
+            loan1.setLoanAccount("LOAN001");
+
+            BulkLoanRequestModel loan2 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan2.setLoanId(UUID.randomUUID());
+            loan2.setLoanAccount("LOAN002");
+
+            approvedLoans.add(loan1);
+            approvedLoans.add(loan2);
+
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenReturn(approvedLoans);
+            when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            int processedCount = bulkLoanService.processApprovedBulkLoans();
+
+            // Assert
+            assertEquals(2, processedCount);
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+            verify(bulkLoanRequestRepository, times(2)).save(any(BulkLoanRequestModel.class));
+
+            // Verify status was updated to SUCCESSFUL
+            assertEquals(LoanStatus.SUCCESSFUL, loan1.getStatus());
+            assertEquals(LoanStatus.SUCCESSFUL, loan2.getStatus());
+        }
+
+        @Test
+        @DisplayName("Should return zero when no approved loans found")
+        void processApprovedBulkLoans_NoApprovedLoans() {
+            // Arrange
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenReturn(new ArrayList<>());
+
+            // Act
+            int processedCount = bulkLoanService.processApprovedBulkLoans();
+
+            // Assert
+            assertEquals(0, processedCount);
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+            verify(bulkLoanRequestRepository, never()).save(any(BulkLoanRequestModel.class));
+        }
+
+        @Test
+        @DisplayName("Should skip loans without loan details")
+        void processApprovedBulkLoans_SkipLoansWithoutDetails() {
+            // Arrange
+            List<BulkLoanRequestModel> approvedLoans = new ArrayList<>();
+
+            BulkLoanRequestModel loan1 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan1.setLoanId(UUID.randomUUID());
+            loan1.setLoanAccount("LOAN001");
+
+            BulkLoanRequestModel loan2 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan2.setLoanId(null); // Missing loan ID
+            loan2.setLoanAccount(null); // Missing loan account
+
+            approvedLoans.add(loan1);
+            approvedLoans.add(loan2);
+
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenReturn(approvedLoans);
+            when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            int processedCount = bulkLoanService.processApprovedBulkLoans();
+
+            // Assert
+            assertEquals(1, processedCount); // Only loan1 should be processed
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+            verify(bulkLoanRequestRepository, times(1)).save(any(BulkLoanRequestModel.class));
+
+            // Verify only loan1 status was updated
+            assertEquals(LoanStatus.SUCCESSFUL, loan1.getStatus());
+            assertEquals(LoanStatus.APPROVED, loan2.getStatus()); // Should remain APPROVED
+        }
+
+        @Test
+        @DisplayName("Should handle exceptions during processing")
+        void processApprovedBulkLoans_ExceptionDuringProcessing() {
+            // Arrange
+            List<BulkLoanRequestModel> approvedLoans = new ArrayList<>();
+
+            BulkLoanRequestModel loan1 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan1.setLoanId(UUID.randomUUID());
+            loan1.setLoanAccount("LOAN001");
+
+            BulkLoanRequestModel loan2 = createMockBulkLoanRequest(LoanStatus.APPROVED);
+            loan2.setLoanId(UUID.randomUUID());
+            loan2.setLoanAccount("LOAN002");
+
+            approvedLoans.add(loan1);
+            approvedLoans.add(loan2);
+
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenReturn(approvedLoans);
+            when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class)))
+                    .thenThrow(new RuntimeException("Database error"))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            int processedCount = bulkLoanService.processApprovedBulkLoans();
+
+            // Assert
+            assertEquals(1, processedCount); // Only second loan should succeed
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+            verify(bulkLoanRequestRepository, times(2)).save(any(BulkLoanRequestModel.class));
+        }
+
+        @Test
+        @DisplayName("Should handle repository exception")
+        void processApprovedBulkLoans_RepositoryException() {
+            // Arrange
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenThrow(new RuntimeException("Database connection failed"));
+
+            // Act & Assert
+            assertThrows(RuntimeException.class, () -> bulkLoanService.processApprovedBulkLoans());
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+        }
+
+        @Test
+        @DisplayName("Should process large number of approved loans")
+        void processApprovedBulkLoans_LargeVolume() {
+            // Arrange
+            List<BulkLoanRequestModel> approvedLoans = new ArrayList<>();
+            for (int i = 0; i < 100; i++) {
+                BulkLoanRequestModel loan = createMockBulkLoanRequest(LoanStatus.APPROVED);
+                loan.setLoanId(UUID.randomUUID());
+                loan.setLoanAccount("LOAN" + String.format("%03d", i));
+                approvedLoans.add(loan);
+            }
+
+            when(bulkLoanRequestRepository.findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED))
+                    .thenReturn(approvedLoans);
+            when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            int processedCount = bulkLoanService.processApprovedBulkLoans();
+
+            // Assert
+            assertEquals(100, processedCount);
+            verify(bulkLoanRequestRepository).findByStatusOrderByDateCreatedDesc(LoanStatus.APPROVED);
+            verify(bulkLoanRequestRepository, times(100)).save(any(BulkLoanRequestModel.class));
+        }
+    }
+
     // Helper methods
 
     private BulkLoanSummaryModel createMockBulkUploadSummary(String batchId, String status) {
