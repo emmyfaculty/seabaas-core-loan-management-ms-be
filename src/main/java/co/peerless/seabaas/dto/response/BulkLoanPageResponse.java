@@ -1,6 +1,6 @@
 package co.peerless.seabaas.dto.response;
 
-import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,5 +16,5 @@ import org.springframework.data.domain.Page;
 public class BulkLoanPageResponse {
 
     @Schema(description = "Paginated list of bulk upload summaries")
-    private Page<BulkUploadSummaryModel> items;
+    private Page<BulkLoanSummaryModel> items;
 }

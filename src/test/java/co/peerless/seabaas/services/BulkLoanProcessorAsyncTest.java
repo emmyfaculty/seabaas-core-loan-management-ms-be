@@ -19,10 +19,10 @@ import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
-import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
-import co.peerless.seabaas.repository.lms.BulkUploadSummaryRepository;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.util.CommonUtil;
@@ -89,7 +89,7 @@ class BulkLoanProcessorAsyncTest {
     private BulkLoanRequestRepository bulkLoanRequestRepository;
 
     @Mock
-    private BulkUploadSummaryRepository bulkUploadSummaryRepository;
+    private BulkLoanSummaryRepository bulkLoanSummaryRepository;
 
     @Mock
     private CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
@@ -159,8 +159,8 @@ class BulkLoanProcessorAsyncTest {
         return model;
     }
 
-    private BulkUploadSummaryModel createMockBulkUploadSummary(String batchId, String status) {
-        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+    private BulkLoanSummaryModel createMockBulkUploadSummary(String batchId, String status) {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setId(UUID.randomUUID());
         summary.setBatchId(batchId);
         summary.setStatus(status);
@@ -209,11 +209,11 @@ class BulkLoanProcessorAsyncTest {
                     createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL),
                     createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL)
             );
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(bulkLoanRequests);
 
@@ -222,8 +222,8 @@ class BulkLoanProcessorAsyncTest {
 
             verify(bulkLoanRequestRepository).findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL);
             verify(bulkLoanRequestRepository).saveAll(anyList());
-            verify(bulkUploadSummaryRepository).findByBatchId(testBatchId);
-            verify(bulkUploadSummaryRepository).save(any(BulkUploadSummaryModel.class));
+            verify(bulkLoanSummaryRepository).findByBatchId(testBatchId);
+            verify(bulkLoanSummaryRepository).save(any(BulkLoanSummaryModel.class));
         }
 
         @Test
@@ -233,11 +233,11 @@ class BulkLoanProcessorAsyncTest {
             bulkLoanRequests.add(createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL));
             bulkLoanRequests.add(createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL));
 
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenAnswer(invocation -> {
                 List<BulkLoanRequestModel> savedRequests = invocation.getArgument(0);
@@ -258,14 +258,14 @@ class BulkLoanProcessorAsyncTest {
             List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
             bulkLoanRequests.add(createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL));
 
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             String reviewer = "Test User";
             String reviewerBranch = "Main Branch";
             UUID reviewedById = UUID.randomUUID();
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenAnswer(invocation -> {
                 List<BulkLoanRequestModel> savedRequests = invocation.getArgument(0);
@@ -295,7 +295,7 @@ class BulkLoanProcessorAsyncTest {
 
             verify(bulkLoanRequestRepository).findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL);
             verify(bulkLoanRequestRepository, never()).saveAll(anyList());
-            verify(bulkUploadSummaryRepository, never()).findByBatchId(anyString());
+            verify(bulkLoanSummaryRepository, never()).findByBatchId(anyString());
         }
 
         @Test
@@ -304,18 +304,18 @@ class BulkLoanProcessorAsyncTest {
             List<BulkLoanRequestModel> bulkLoanRequests = List.of(
                     createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL)
             );
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(bulkLoanRequests);
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
                     testBatchId, null, "Test User", "Main Branch", UUID.randomUUID(), false);
 
-            verify(bulkUploadSummaryRepository).save(argThat(savedSummary ->
+            verify(bulkLoanSummaryRepository).save(argThat(savedSummary ->
                     BulkUploadStatus.PENDING_APPROVAL.name().equals(savedSummary.getStatus())
             ));
         }
@@ -326,12 +326,12 @@ class BulkLoanProcessorAsyncTest {
             List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
             bulkLoanRequests.add(createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL));
 
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             String comment = "Test review comment";
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenAnswer(invocation -> {
                 List<BulkLoanRequestModel> savedRequests = invocation.getArgument(0);
@@ -353,11 +353,11 @@ class BulkLoanProcessorAsyncTest {
             request.setReviewerComment(null);
             bulkLoanRequests.add(request);
 
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenAnswer(invocation -> {
                 List<BulkLoanRequestModel> savedRequests = invocation.getArgument(0);
@@ -377,11 +377,11 @@ class BulkLoanProcessorAsyncTest {
             List<BulkLoanRequestModel> bulkLoanRequests = List.of(
                     createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL)
             );
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
 
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(bulkLoanRequests);
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(bulkLoanRequests);
 
@@ -456,13 +456,13 @@ class BulkLoanProcessorAsyncTest {
 
             when(systemUserAuthenticationService.getSystemUserToken())
                     .thenThrow(new RuntimeException("Token retrieval failed"));
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING.name());
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId))
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING.name());
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
 
             assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests));
 
-            verify(bulkUploadSummaryRepository).save(argThat(savedSummary ->
+            verify(bulkLoanSummaryRepository).save(argThat(savedSummary ->
                     "FAILED".equals(savedSummary.getStatus())
             ));
         }

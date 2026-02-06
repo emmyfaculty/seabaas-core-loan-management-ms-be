@@ -16,9 +16,9 @@ import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
-import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
-import co.peerless.seabaas.repository.lms.BulkUploadSummaryRepository;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.LoggerUtil;
@@ -51,7 +51,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class BulkLoanUploadServiceTest {
+class BulkLoanServiceTest {
 
     @Mock
     private LoanUploadRepository loanUploadRepository;
@@ -60,7 +60,7 @@ class BulkLoanUploadServiceTest {
     private BulkUploadProperties bulkUploadProperties;
 
     @Mock
-    private BulkUploadSummaryRepository bulkUploadSummaryRepository;
+    private BulkLoanSummaryRepository bulkLoanSummaryRepository;
 
     @Mock
     private DocumentUploadClient documentUploadClient;
@@ -84,7 +84,7 @@ class BulkLoanUploadServiceTest {
     private LoggerUtil log;
 
     @InjectMocks
-    private BulkLoanUploadService bulkLoanUploadService;
+    private BulkLoanService bulkLoanService;
 
     private UserProfileDto mockUserProfile;
     private String testBatchId;
@@ -94,7 +94,7 @@ class BulkLoanUploadServiceTest {
         testBatchId = UUID.randomUUID().toString();
 
         // Inject the mock LoggerUtil via reflection since it's field-injected with @Autowired
-        ReflectionTestUtils.setField(bulkLoanUploadService, "log", log);
+        ReflectionTestUtils.setField(bulkLoanService, "log", log);
 
         mockUserProfile = new UserProfileDto();
         mockUserProfile.setId(UUID.randomUUID());
@@ -115,15 +115,15 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                         .thenReturn(5L);
                 doNothing().when(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
                         anyString(), anyString(), anyString(), anyString(), any(UUID.class), anyBoolean());
 
-                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanReview(testBatchId, "Test comment");
+                BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanReview(testBatchId, "Test comment");
 
                 assertNotNull(response);
                 assertEquals(testBatchId, response.getBatchId());
@@ -144,15 +144,15 @@ class BulkLoanUploadServiceTest {
                 mockUserProfile.setIs_superuser(true);
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                         .thenReturn(3L);
                 doNothing().when(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
                         anyString(), any(), anyString(), anyString(), any(UUID.class), anyBoolean());
 
-                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanReview(testBatchId, null);
+                BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanReview(testBatchId, null);
 
                 assertNotNull(response);
                 assertEquals(3, response.getTotalCount());
@@ -165,11 +165,11 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException when batch not found")
         void processBulkLoanReview_BatchNotFound() {
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
+            when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
                     .thenReturn(Optional.empty());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.processBulkLoanReview(testBatchId, null));
+                    () -> bulkLoanService.processBulkLoanReview(testBatchId, null));
 
             assertTrue(exception.getMessage().contains("Batch not found or not in VALIDATED status"));
             verify(bulkLoanProcessorAsync, never()).processBulkLoanReviewAsync(
@@ -179,14 +179,14 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException when no validated loans found")
         void processBulkLoanReview_NoValidatedLoans() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                     .thenReturn(0L);
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.processBulkLoanReview(testBatchId, null));
+                    () -> bulkLoanService.processBulkLoanReview(testBatchId, null));
 
             assertTrue(exception.getMessage().contains("No validated bulk loan requests found"));
         }
@@ -197,8 +197,8 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.VALIDATED.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                         .thenReturn(5L);
@@ -207,7 +207,7 @@ class BulkLoanUploadServiceTest {
                                 anyString(), anyString(), anyString(), anyString(), any(UUID.class), anyBoolean());
 
                 BadRequestException exception = assertThrows(BadRequestException.class,
-                        () -> bulkLoanUploadService.processBulkLoanReview(testBatchId, "comment"));
+                        () -> bulkLoanService.processBulkLoanReview(testBatchId, "comment"));
 
                 assertTrue(exception.getMessage().contains("Failed to initiate review processing"));
             }
@@ -224,10 +224,10 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
                 List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(3, LoanStatus.PENDING_APPROVAL);
 
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
@@ -241,9 +241,9 @@ class BulkLoanUploadServiceTest {
 
                 doNothing().when(bulkLoanProcessorAsync).processBulkLoanApproval(
                         any(BulkLoanRequestModel.class), any(UserProfileDto.class), anyString(), any(LocalDate.class));
-                when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
+                when(bulkLoanSummaryRepository.save(any(BulkLoanSummaryModel.class))).thenReturn(summary);
 
-                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", "Approved");
+                BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanApproval(testBatchId, "APPROVE", "Approved");
 
                 assertNotNull(response);
                 assertEquals(testBatchId, response.getBatchId());
@@ -266,10 +266,10 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
                 List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(2, LoanStatus.PENDING_APPROVAL);
 
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
@@ -282,9 +282,9 @@ class BulkLoanUploadServiceTest {
                 when(camsService.eocDate()).thenReturn(businessData);
 
                 when(bulkLoanRequestRepository.save(any(BulkLoanRequestModel.class))).thenAnswer(i -> i.getArgument(0));
-                when(bulkUploadSummaryRepository.save(any(BulkUploadSummaryModel.class))).thenReturn(summary);
+                when(bulkLoanSummaryRepository.save(any(BulkLoanSummaryModel.class))).thenReturn(summary);
 
-                BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "REJECT", "Rejected due to policy");
+                BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanApproval(testBatchId, "REJECT", "Rejected due to policy");
 
                 assertNotNull(response);
                 assertEquals(testBatchId, response.getBatchId());
@@ -304,11 +304,11 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException when batch not in PENDING_APPROVAL status")
         void processBulkLoanApproval_BatchNotPendingApproval() {
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+            when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                     .thenReturn(Optional.empty());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", null));
+                    () -> bulkLoanService.processBulkLoanApproval(testBatchId, "APPROVE", null));
 
             assertTrue(exception.getMessage().contains("Batch not found or not in PENDING_APPROVAL status"));
         }
@@ -316,14 +316,14 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should return empty response when no pending loans found")
         void processBulkLoanApproval_NoPendingLoans() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
 
-            when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+            when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                     .thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                     .thenReturn(new ArrayList<>());
 
-            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", null);
+            BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanApproval(testBatchId, "APPROVE", null);
 
             assertNotNull(response);
             assertEquals(0, response.getTotalCount());
@@ -336,10 +336,10 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
                 List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
 
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
@@ -352,7 +352,7 @@ class BulkLoanUploadServiceTest {
                 when(camsService.eocDate()).thenReturn(businessData);
 
                 BadRequestException exception = assertThrows(BadRequestException.class,
-                        () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "INVALID", null));
+                        () -> bulkLoanService.processBulkLoanApproval(testBatchId, "INVALID", null));
 
                 assertTrue(exception.getMessage().contains("Invalid status"));
             }
@@ -364,10 +364,10 @@ class BulkLoanUploadServiceTest {
             try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
                 commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-                BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name());
                 List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequests(1, LoanStatus.PENDING_APPROVAL);
 
-                when(bulkUploadSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
+                when(bulkLoanSummaryRepository.findByBatchIdAndStatus(testBatchId, BulkUploadStatus.PENDING_APPROVAL.name()))
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
@@ -377,7 +377,7 @@ class BulkLoanUploadServiceTest {
                 when(camsService.eocDate()).thenReturn(null);
 
                 BadRequestException exception = assertThrows(BadRequestException.class,
-                        () -> bulkLoanUploadService.processBulkLoanApproval(testBatchId, "APPROVE", null));
+                        () -> bulkLoanService.processBulkLoanApproval(testBatchId, "APPROVE", null));
 
                 assertTrue(exception.getMessage().contains("Error retrieving business date"));
             }
@@ -392,32 +392,32 @@ class BulkLoanUploadServiceTest {
         @DisplayName("Should successfully search bulk upload summaries")
         void searchBulkLoanRequests_Success() {
             Pageable pageable = PageRequest.of(0, 10);
-            List<BulkUploadSummaryModel> summaries = List.of(
+            List<BulkLoanSummaryModel> summaries = List.of(
                     createMockBulkUploadSummary("batch-1", BulkUploadStatus.VALIDATED.name()),
                     createMockBulkUploadSummary("batch-2", BulkUploadStatus.APPROVED.name())
             );
-            Page<BulkUploadSummaryModel> page = new PageImpl<>(summaries, pageable, summaries.size());
+            Page<BulkLoanSummaryModel> page = new PageImpl<>(summaries, pageable, summaries.size());
 
-            when(bulkUploadSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(page);
+            when(bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(page);
 
-            BulkLoanPageResponse response = bulkLoanUploadService.searchBulkLoanRequests(null, pageable);
+            BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
             assertNotNull(response);
             assertNotNull(response.getItems());
             assertEquals(2, response.getItems().getTotalElements());
 
-            verify(bulkUploadSummaryRepository).findAllByOrderByCreatedAtDesc(pageable);
+            verify(bulkLoanSummaryRepository).findAllByOrderByCreatedAtDesc(pageable);
         }
 
         @Test
         @DisplayName("Should return empty page when no summaries found")
         void searchBulkLoanRequests_EmptyResult() {
             Pageable pageable = PageRequest.of(0, 10);
-            Page<BulkUploadSummaryModel> emptyPage = new PageImpl<>(new ArrayList<>(), pageable, 0);
+            Page<BulkLoanSummaryModel> emptyPage = new PageImpl<>(new ArrayList<>(), pageable, 0);
 
-            when(bulkUploadSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(emptyPage);
+            when(bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(emptyPage);
 
-            BulkLoanPageResponse response = bulkLoanUploadService.searchBulkLoanRequests(null, pageable);
+            BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
             assertNotNull(response);
             assertEquals(0, response.getItems().getTotalElements());
@@ -437,7 +437,7 @@ class BulkLoanUploadServiceTest {
 
             when(bulkLoanRequestRepository.findById(requestId)).thenReturn(Optional.of(mockRequest));
 
-            BulkLoanRequestModel result = bulkLoanUploadService.getBulkLoanRequestById(requestId);
+            BulkLoanRequestModel result = bulkLoanService.getBulkLoanRequestById(requestId);
 
             assertNotNull(result);
             assertEquals(requestId, result.getRequestId());
@@ -452,7 +452,7 @@ class BulkLoanUploadServiceTest {
             when(bulkLoanRequestRepository.findById(requestId)).thenReturn(Optional.empty());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.getBulkLoanRequestById(requestId));
+                    () -> bulkLoanService.getBulkLoanRequestById(requestId));
 
             assertTrue(exception.getMessage().contains("Bulk loan request not found"));
         }
@@ -465,13 +465,13 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should successfully get batch by batch ID")
         void getBatchByBatchId_Success() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             List<BulkLoanRequestModel> items = createMockBulkLoanRequests(5, LoanStatus.SUCCESSFUL);
 
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.findByBatchIdAndIsDeleted(testBatchId, false)).thenReturn(items);
 
-            BulkLoanBatchResponse response = bulkLoanUploadService.getBatchByBatchId(testBatchId, false);
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(testBatchId, false);
 
             assertNotNull(response);
             assertNotNull(response.getSummary());
@@ -485,13 +485,13 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should include deleted items when includeDeleted is true")
         void getBatchByBatchId_IncludeDeleted() {
-            BulkUploadSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+            BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
             List<BulkLoanRequestModel> items = createMockBulkLoanRequests(3, LoanStatus.SUCCESSFUL);
 
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
             when(bulkLoanRequestRepository.findByBatchId(testBatchId)).thenReturn(items);
 
-            BulkLoanBatchResponse response = bulkLoanUploadService.getBatchByBatchId(testBatchId, true);
+            BulkLoanBatchResponse response = bulkLoanService.getBatchByBatchId(testBatchId, true);
 
             assertNotNull(response);
             assertEquals(3, response.getItems().size());
@@ -503,10 +503,10 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException when batch not found")
         void getBatchByBatchId_NotFound() {
-            when(bulkUploadSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.empty());
+            when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.empty());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.getBatchByBatchId(testBatchId, false));
+                    () -> bulkLoanService.getBatchByBatchId(testBatchId, false));
 
             assertTrue(exception.getMessage().contains("Batch not found"));
         }
@@ -525,7 +525,7 @@ class BulkLoanUploadServiceTest {
             when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(requests);
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(requests);
 
-            int deletedCount = bulkLoanUploadService.deleteBulkLoanRequests(requestIds);
+            int deletedCount = bulkLoanService.deleteBulkLoanRequests(requestIds);
 
             assertEquals(2, deletedCount);
             verify(bulkLoanRequestRepository).saveAll(requests);
@@ -536,7 +536,7 @@ class BulkLoanUploadServiceTest {
         @DisplayName("Should throw BadRequestException when no request IDs provided")
         void deleteBulkLoanRequests_NoIds() {
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.deleteBulkLoanRequests(null));
+                    () -> bulkLoanService.deleteBulkLoanRequests(null));
 
             assertTrue(exception.getMessage().contains("No request IDs provided"));
         }
@@ -545,7 +545,7 @@ class BulkLoanUploadServiceTest {
         @DisplayName("Should throw BadRequestException when empty list provided")
         void deleteBulkLoanRequests_EmptyList() {
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.deleteBulkLoanRequests(new ArrayList<>()));
+                    () -> bulkLoanService.deleteBulkLoanRequests(new ArrayList<>()));
 
             assertTrue(exception.getMessage().contains("No request IDs provided"));
         }
@@ -557,7 +557,7 @@ class BulkLoanUploadServiceTest {
             when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(new ArrayList<>());
 
             BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanUploadService.deleteBulkLoanRequests(requestIds));
+                    () -> bulkLoanService.deleteBulkLoanRequests(requestIds));
 
             assertTrue(exception.getMessage().contains("No bulk loan requests found"));
         }
@@ -571,15 +571,15 @@ class BulkLoanUploadServiceTest {
         @DisplayName("Should successfully retrieve bulk upload statistics")
         void getBulkUploadStats_Success() {
             // Mock repository count methods
-            when(bulkUploadSummaryRepository.count()).thenReturn(100L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(60L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(20L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(10L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(5L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(3L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(2L);
+            when(bulkLoanSummaryRepository.count()).thenReturn(100L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(60L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(20L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(10L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(5L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(3L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(2L);
 
-            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
 
             assertNotNull(stats);
             assertEquals(100L, stats.getTotalBatches());
@@ -590,27 +590,27 @@ class BulkLoanUploadServiceTest {
             assertEquals(3L, stats.getValidatedBatches());
             assertEquals(2L, stats.getValidatingBatches());
 
-            verify(bulkUploadSummaryRepository).count();
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.APPROVED.name());
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.REJECTED.name());
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.FAILED.name());
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.VALIDATED.name());
-            verify(bulkUploadSummaryRepository).countByStatus(BulkUploadStatus.VALIDATING.name());
+            verify(bulkLoanSummaryRepository).count();
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.APPROVED.name());
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.REJECTED.name());
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.FAILED.name());
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.VALIDATED.name());
+            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.VALIDATING.name());
         }
 
         @Test
         @DisplayName("Should return zero counts when no batches exist")
         void getBulkUploadStats_NoBatches() {
-            when(bulkUploadSummaryRepository.count()).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.count()).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
 
             assertNotNull(stats);
             assertEquals(0L, stats.getTotalBatches());
@@ -625,15 +625,15 @@ class BulkLoanUploadServiceTest {
         @Test
         @DisplayName("Should handle mixed status counts")
         void getBulkUploadStats_MixedStatuses() {
-            when(bulkUploadSummaryRepository.count()).thenReturn(10L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(4L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(3L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(2L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(1L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
-            when(bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.count()).thenReturn(10L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(4L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(3L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(2L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(1L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
 
             assertNotNull(stats);
             assertEquals(10L, stats.getTotalBatches());
@@ -646,8 +646,8 @@ class BulkLoanUploadServiceTest {
 
     // Helper methods
 
-    private BulkUploadSummaryModel createMockBulkUploadSummary(String batchId, String status) {
-        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+    private BulkLoanSummaryModel createMockBulkUploadSummary(String batchId, String status) {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setId(UUID.randomUUID());
         summary.setBatchId(batchId);
         summary.setStatus(status);
@@ -663,8 +663,8 @@ class BulkLoanUploadServiceTest {
         return summary;
     }
 
-    private BulkUploadSummaryModel createMockBulkUploadSummaryWithAmount(String batchId, String status, BigDecimal amount) {
-        BulkUploadSummaryModel summary = createMockBulkUploadSummary(batchId, status);
+    private BulkLoanSummaryModel createMockBulkUploadSummaryWithAmount(String batchId, String status, BigDecimal amount) {
+        BulkLoanSummaryModel summary = createMockBulkUploadSummary(batchId, status);
         summary.setTotalAmount(amount);
         return summary;
     }

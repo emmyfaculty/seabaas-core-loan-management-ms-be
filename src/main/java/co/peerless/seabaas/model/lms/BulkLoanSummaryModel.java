@@ -26,7 +26,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "lm_bulk_loan_upload_summary")
 @Data
-public class BulkUploadSummaryModel {
+public class BulkLoanSummaryModel {
 
     @Id
     @Basic(optional = false)

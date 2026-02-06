@@ -16,11 +16,12 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.enums.LoanStatus;
-import co.peerless.seabaas.repository.lms.LoanRequestRepository;
-import co.peerless.seabaas.repository.lms.specification.BulkLoanRequestSpecification;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.util.TokenContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import jakarta.persistence.criteria.Predicate;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
@@ -33,10 +34,9 @@ import co.peerless.seabaas.enums.LoanUploadType;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
-import co.peerless.seabaas.model.lms.BulkUploadSummaryModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
-import co.peerless.seabaas.repository.lms.BulkUploadSummaryRepository;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanUploadRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.FileUtil;
@@ -63,14 +63,14 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Service
-public class BulkLoanUploadService {
+public class BulkLoanService {
 
     @Autowired
     private LoggerUtil log;
 
     private final LoanUploadRepository repository;
     private final BulkUploadProperties bulkUploadProperties;
-    private final BulkUploadSummaryRepository bulkUploadSummaryRepository;
+    private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
     private final DocumentUploadClient documentUploadClient;
     private final BulkLoanProcessorAsync bulkLoanProcessorAsync;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
@@ -78,17 +78,17 @@ public class BulkLoanUploadService {
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final CamsService camsService;
 
-    public BulkLoanUploadService(LoanUploadRepository repository,
-                                 BulkUploadProperties bulkUploadProperties,
-                                 BulkUploadSummaryRepository bulkUploadSummaryRepository,
-                                 DocumentUploadClient documentUploadClient,
-                                 BulkLoanProcessorAsync bulkLoanProcessorAsync,
-                                 SystemUserAuthenticationService systemUserAuthenticationService,
-                                 RetrieveUserDetailsService retrieveUserDetailsService,
-                                 BulkLoanRequestRepository bulkLoanRequestRepository, CamsService camsService) {
+    public BulkLoanService(LoanUploadRepository repository,
+                           BulkUploadProperties bulkUploadProperties,
+                           BulkLoanSummaryRepository bulkLoanSummaryRepository,
+                           DocumentUploadClient documentUploadClient,
+                           BulkLoanProcessorAsync bulkLoanProcessorAsync,
+                           SystemUserAuthenticationService systemUserAuthenticationService,
+                           RetrieveUserDetailsService retrieveUserDetailsService,
+                           BulkLoanRequestRepository bulkLoanRequestRepository, CamsService camsService) {
         this.repository = repository;
         this.bulkUploadProperties = bulkUploadProperties;
-        this.bulkUploadSummaryRepository = bulkUploadSummaryRepository;
+        this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
         this.documentUploadClient = documentUploadClient;
         this.bulkLoanProcessorAsync = bulkLoanProcessorAsync;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
@@ -453,7 +453,7 @@ public class BulkLoanUploadService {
 
         Timestamp now = Timestamp.valueOf(LocalDateTime.now());
 
-        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setBatchId(batchId);
         summary.setLoanBookingType(LoanBookingType.BOOKING);
         summary.setTotalCount(totalCount);
@@ -470,7 +470,7 @@ public class BulkLoanUploadService {
         summary.setCreatedAt(now);
         summary.setUpdatedAt(now);
 
-        bulkUploadSummaryRepository.save(summary);
+        bulkLoanSummaryRepository.save(summary);
         log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
                 batchId, totalCount, successfulCount, failedCount, totalAmount, status, fileId, fileUrl);
     }
@@ -550,7 +550,7 @@ public class BulkLoanUploadService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String createdBy = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
-        BulkUploadSummaryModel summary = new BulkUploadSummaryModel();
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setBatchId(batchId);
         summary.setTotalCount(totalCount);
         summary.setSuccessfulCount(successfulCount);
@@ -566,7 +566,7 @@ public class BulkLoanUploadService {
         summary.setCreatedAt(now);
         summary.setUpdatedAt(now);
 
-        bulkUploadSummaryRepository.save(summary);
+        bulkLoanSummaryRepository.save(summary);
         log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
                 batchId, totalCount, successfulCount, failedCount, totalAmount, status, fileId, fileUrl);
     }
@@ -1011,7 +1011,7 @@ public class BulkLoanUploadService {
     public BulkLoanApprovalResponse processBulkLoanReview(String batchId, String comment) {
         log.info("Initiating bulk loan review for batchId: {}", batchId);
 
-        bulkUploadSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.VALIDATED.name())
+        bulkLoanSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.VALIDATED.name())
                 .orElseThrow(() -> new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: " + batchId));
 
         long validatedCount = bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
@@ -1056,7 +1056,7 @@ public class BulkLoanUploadService {
     public BulkLoanApprovalResponse processBulkLoanApproval(String batchId, String status, String comment) {
         log.info("Processing bulk loan approval for batchId: {}, status: {}, comment: {}", batchId, status, comment);
 
-        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.PENDING_APPROVAL.name())
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchIdAndStatus(batchId, BulkUploadStatus.PENDING_APPROVAL.name())
                 .orElseThrow(() -> new BadRequestException("Batch not found or not in PENDING_APPROVAL status. Batch ID: " + batchId));
 
         List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
@@ -1128,7 +1128,7 @@ public class BulkLoanUploadService {
         summary.setSuccessfulCount(approvedCount);
         summary.setFailedCount(failedCount);
         summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
-        bulkUploadSummaryRepository.save(summary);
+        bulkLoanSummaryRepository.save(summary);
 
         String message = String.format("Processed %d bulk loan requests: %d approved, %d failed",
                 bulkLoanRequests.size(), approvedCount, failedCount);
@@ -1150,20 +1150,44 @@ public class BulkLoanUploadService {
     /**
      * Search and retrieve bulk upload summaries with pagination.
      *
+     * @param criteria Search criteria including status filter
      * @param pageable Pagination information
      * @return BulkLoanPageResponse containing paginated bulk upload summaries
      */
     public BulkLoanPageResponse searchBulkLoanRequests(BulkLoanSearchCriteria criteria, Pageable pageable) {
-        log.info("Searching bulk upload summaries with page={}, size={}",
-                pageable.getPageNumber(), pageable.getPageSize());
+        log.info("Searching bulk upload summaries with page={}, size={}, statuses={}",
+                pageable.getPageNumber(), pageable.getPageSize(),
+                criteria != null && criteria.getStatuses() != null ? criteria.getStatuses() : "none");
 
-        Page<BulkUploadSummaryModel> results = bulkUploadSummaryRepository.findAllByOrderByCreatedAtDesc(pageable);
+        Page<BulkLoanSummaryModel> results;
+
+        if (criteria != null && criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
+            Specification<BulkLoanSummaryModel> spec = createSpecification(criteria);
+            results = bulkLoanSummaryRepository.findAll(spec, pageable);
+        } else {
+            results = bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable);
+        }
 
         log.info("Found {} bulk upload summaries", results.getTotalElements());
 
         return BulkLoanPageResponse.builder()
                 .items(results)
                 .build();
+    }
+
+    private Specification<BulkLoanSummaryModel> createSpecification(BulkLoanSearchCriteria criteria) {
+        return (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
+                predicates.add(root.get("status").in(criteria.getStatuses()));
+            }
+
+            // Add ordering
+            query.orderBy(criteriaBuilder.desc(root.get("createdAt")));
+
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     /**
@@ -1189,7 +1213,7 @@ public class BulkLoanUploadService {
         log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
 
         // Get the batch summary
-        BulkUploadSummaryModel summary = bulkUploadSummaryRepository.findByBatchId(batchId)
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
         // Get all items in the batch (by default, only fetch non-deleted items)
@@ -1247,13 +1271,13 @@ public class BulkLoanUploadService {
     public BulkUploadStatsResponse getBulkUploadStats() {
         log.info("Retrieving bulk upload statistics");
 
-        long totalBatches = bulkUploadSummaryRepository.count();
-        long approvedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
-        long pendingApprovalBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-        long rejectedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
-        long failedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
-        long validatedBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
-        long validatingBatches = bulkUploadSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
+        long totalBatches = bulkLoanSummaryRepository.count();
+        long approvedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
+        long pendingApprovalBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+        long rejectedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
+        long failedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
+        long validatedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
+        long validatingBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
 
 
 

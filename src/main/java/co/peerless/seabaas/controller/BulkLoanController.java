@@ -2,6 +2,7 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
 import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
+import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.request.DeleteBulkLoanRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
@@ -16,7 +17,7 @@ import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.services.BulkLoanProcessorAsync;
-import co.peerless.seabaas.services.BulkLoanUploadService;
+import co.peerless.seabaas.services.BulkLoanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -48,7 +49,7 @@ import java.util.List;
 import java.util.UUID;
 
 
-@Tag(name = "Bulk-Loan-Upload", description = "Bulk Loan Upload APIs")
+@Tag(name = "Bulk-Loan-loan", description = "Bulk Loan loan APIs")
 @CrossOrigin
 @RestController
 @RequestMapping("/api/v1/bulk-loans")
@@ -56,17 +57,17 @@ import java.util.UUID;
 @Slf4j
 public class BulkLoanController {
 
-    private final BulkLoanUploadService bulkLoanUploadService;
+    private final BulkLoanService bulkLoanService;
     private final BulkLoanProcessorAsync bulkLoanProcessorAsync;
 
-    public BulkLoanController(BulkLoanUploadService bulkLoanUploadService,
+    public BulkLoanController(BulkLoanService bulkLoanService,
                               BulkLoanProcessorAsync bulkLoanProcessorAsync) {
-        this.bulkLoanUploadService = bulkLoanUploadService;
+        this.bulkLoanService = bulkLoanService;
         this.bulkLoanProcessorAsync = bulkLoanProcessorAsync;
     }
 
     @Operation(
-            summary = "Bulk upload loans from Excel file",
+            summary = "Bulk loans from Excel file",
             description = "Uploads an Excel file containing multiple loan records for bulk processing. " +
                     "The file is validated and processed asynchronously in the background. " +
                     "Returns immediately with validation results while processing continues.",
@@ -108,7 +109,7 @@ public class BulkLoanController {
             @Parameter(description = "Type of loan being uploaded (optional)")
             @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {
         try {
-            List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanUploadService.processBulkUploadFileToBulkRequest(file, loanType);
+            List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanService.processBulkUploadFileToBulkRequest(file, loanType);
 
             List<BulkLoanRequestModel> successfulRecords = new ArrayList<>();
             List<BulkLoanRequestModel> failedRecords = new ArrayList<>();
@@ -163,8 +164,8 @@ public class BulkLoanController {
     }
 
     @Operation(
-            summary = "Approve or reject bulk uploaded loans",
-            description = "Process approval or rejection for all loans in a bulk upload batch. " +
+            summary = "Approve or reject bulk loan loans",
+            description = "Process approval or rejection for all loans in a bulk loan batch. " +
                     "Takes a batch ID and status (APPROVE or REJECT) to process all pending loans in the batch.",
             security = @SecurityRequirement(name = "bearer-key")
     )
@@ -195,13 +196,13 @@ public class BulkLoanController {
     })
     @PostMapping("/approve")
     @DuplicatePrevention(cacheKey = "batchId")
-    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkApprove(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLoanApprove(
             @Valid @RequestBody BulkLoanApprovalRequest request) {
         try {
             log.info("Processing bulk loan approval for batchId: {}, status: {}, comment: {}", 
                     request.getBatchId(), request.getStatus(), request.getComment());
 
-            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanApproval(
+            BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanApproval(
                     request.getBatchId(),
                     request.getStatus(),
                     request.getComment()
@@ -219,8 +220,8 @@ public class BulkLoanController {
 
 
     @Operation(
-            summary = "Review bulk uploaded loans",
-            description = "Process review for all loans in a bulk upload batch. " +
+            summary = "Review bulk loans",
+            description = "Process review for all loans in a bulk loan batch. " +
                     "Takes a batch ID and updates all VALIDATED loans to PENDING_APPROVAL status. " +
                     "This is typically done by a reviewer before the final approval step.",
             security = @SecurityRequirement(name = "bearer-key")
@@ -252,7 +253,7 @@ public class BulkLoanController {
     })
     @PutMapping("/review")
     @DuplicatePrevention(cacheKey = "batchId")
-    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkReview(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLoanReview(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Review request containing batch ID and optional comment",
                     required = true,
@@ -263,7 +264,7 @@ public class BulkLoanController {
             log.info("Processing bulk loan review for batchId: {}, comment: {}",
                     request.getBatchId(), request.getComment());
 
-            BulkLoanApprovalResponse response = bulkLoanUploadService.processBulkLoanReview(
+            BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanReview(
                     request.getBatchId(),
                     request.getComment()
             );
@@ -280,14 +281,14 @@ public class BulkLoanController {
 
 
     @Operation(
-            summary = "List bulk upload summaries with pagination",
-            description = "Retrieves a paginated list of bulk upload summaries ordered by creation date.",
+            summary = "List bulk loan summaries with pagination",
+            description = "Retrieves a paginated list of bulk loan summaries ordered by creation date.",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Bulk upload summaries retrieved successfully",
+                    description = "Bulk loan summaries retrieved successfully",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ResponseBodyWrapperDto.class)
@@ -309,16 +310,23 @@ public class BulkLoanController {
             @Parameter(description = "Page number (0-based)", example = "0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size", example = "20")
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "Filter by status (can provide multiple values)",
+                    example = "PENDING, PENDING_APPROVAL, VALIDATING, VALIDATED, FAILED, APPROVED, REJECTED ")
+            @RequestParam(required = false) List<String> statuses) {
         try {
             Pageable pageable = PageRequest.of(page, size);
 
-            BulkLoanPageResponse results = bulkLoanUploadService.searchBulkLoanRequests(null, pageable);
+            BulkLoanSearchCriteria criteria = BulkLoanSearchCriteria.builder()
+                    .statuses(statuses)
+                    .build();
+
+            BulkLoanPageResponse results = bulkLoanService.searchBulkLoanRequests(criteria, pageable);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), results));
         } catch (Exception e) {
-            log.error("Error listing bulk upload summaries: {}", e.getMessage(), e);
-            throw new BadRequestException("Error retrieving bulk upload summaries: " + e.getMessage());
+            log.error("Error listing bulk loan summaries: {}", e.getMessage(), e);
+            throw new BadRequestException("Error retrieving bulk loan summaries: " + e.getMessage());
         }
     }
 
@@ -354,7 +362,7 @@ public class BulkLoanController {
         try {
             log.info("Retrieving bulk loan request with ID: {}", requestId);
 
-            BulkLoanRequestModel bulkLoanRequest = bulkLoanUploadService.getBulkLoanRequestById(requestId);
+            BulkLoanRequestModel bulkLoanRequest = bulkLoanService.getBulkLoanRequestById(requestId);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), bulkLoanRequest));
         } catch (BadRequestException e) {
@@ -393,7 +401,7 @@ public class BulkLoanController {
         try {
             log.info("Deleting {} bulk loan request(s)", request.getRequestIds().size());
 
-            int deletedCount = bulkLoanUploadService.deleteBulkLoanRequests(request.getRequestIds());
+            int deletedCount = bulkLoanService.deleteBulkLoanRequests(request.getRequestIds());
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), 
                     String.format("%d loan request(s) deleted successfully", deletedCount)));
@@ -408,7 +416,7 @@ public class BulkLoanController {
     @Operation(
             summary = "Get batch details by batch ID",
             description = "Retrieves the batch summary and all bulk loan requests in the batch. " +
-                    "Returns comprehensive information including upload status, file details, and all loan items. " +
+                    "Returns comprehensive information including loan status, file details, and all loan items. " +
                     "By default, only non-deleted items are returned. Set includeDeleted=true to include deleted items.",
             security = @SecurityRequirement(name = "bearer-key")
     )
@@ -441,7 +449,7 @@ public class BulkLoanController {
         try {
             log.info("Retrieving batch details for batchId: {}, includeDeleted: {}", batchId, includeDeleted);
 
-            BulkLoanBatchResponse batchResponse = bulkLoanUploadService.getBatchByBatchId(batchId, includeDeleted);
+            BulkLoanBatchResponse batchResponse = bulkLoanService.getBatchByBatchId(batchId, includeDeleted);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), batchResponse));
         } catch (BadRequestException e) {
@@ -453,9 +461,9 @@ public class BulkLoanController {
     }
 
     @Operation(
-            summary = "Get bulk upload statistics",
-            description = "Retrieves statistics for all bulk upload batches including counts by status and total amounts. " +
-                    "Provides an overview of all bulk uploads (approved, pending, rejected, failed, etc.).",
+            summary = "Get bulk loan statistics",
+            description = "Retrieves statistics for all bulk loan batches including counts by status and total amounts. " +
+                    "Provides an overview of all bulk loan (approved, pending, rejected, failed, etc.).",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
@@ -481,14 +489,14 @@ public class BulkLoanController {
     @GetMapping("/stats")
     public ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> getBulkUploadStats() {
         try {
-            log.info("Retrieving bulk upload statistics");
+            log.info("Retrieving bulk loan statistics");
 
-            BulkUploadStatsResponse stats = bulkLoanUploadService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), stats));
         } catch (Exception e) {
-            log.error("Error retrieving bulk upload statistics: {}", e.getMessage(), e);
-            throw new BadRequestException("Error retrieving bulk upload statistics: " + e.getMessage());
+            log.error("Error retrieving bulk loan statistics: {}", e.getMessage(), e);
+            throw new BadRequestException("Error retrieving bulk loan statistics: " + e.getMessage());
         }
     }
 

@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 @Builder
@@ -24,6 +25,10 @@ public class BulkLoanSearchCriteria {
 
     @Schema(description = "Loan status", example = "PENDING_APPROVAL")
     private LoanStatus status;
+
+    @Schema(description = "List of statuses to filter by (VALIDATING, VALIDATED, PENDING_APPROVAL, APPROVED, REJECTED, FAILED)",
+            example = "[\"PENDING_APPROVAL\", \"VALIDATED\"]")
+    private List<String> statuses;
 
     @Schema(description = "Customer ID to filter by", example = "cust-456")
     private String customerId;

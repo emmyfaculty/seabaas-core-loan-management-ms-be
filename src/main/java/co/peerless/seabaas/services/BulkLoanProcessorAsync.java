@@ -47,7 +47,7 @@ import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanRequestRepository;
-import co.peerless.seabaas.repository.lms.BulkUploadSummaryRepository;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.util.CommonUtil;
@@ -68,7 +68,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -84,7 +83,6 @@ import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 import static co.peerless.seabaas.util.Constants.SYSTEM_NAME;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_CATEGORY;
 import static co.peerless.seabaas.util.Constants.TRANSACTION_SOURCE;
-import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
@@ -103,7 +101,7 @@ public class BulkLoanProcessorAsync {
     private final ModelMapper modelMapper;
     private final ChargeService chargeService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
-    private final BulkUploadSummaryRepository bulkUploadSummaryRepository;
+    private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
     private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
     private final LoanRepository loanRepository;
     private final LoanDisbursementService loanDisbursementService;
@@ -122,7 +120,7 @@ public class BulkLoanProcessorAsync {
                                   ObjectMapper objectMapper, CommonUtil commonUtil,
                                   ModelMapper modelMapper, ChargeService chargeService,
                                   BulkLoanRequestRepository bulkLoanRequestRepository,
-                                  BulkUploadSummaryRepository bulkUploadSummaryRepository,
+                                  BulkLoanSummaryRepository bulkLoanSummaryRepository,
                                   CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
                                   LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
                                   LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
@@ -140,7 +138,7 @@ public class BulkLoanProcessorAsync {
         this.modelMapper = modelMapper;
         this.chargeService = chargeService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
-        this.bulkUploadSummaryRepository = bulkUploadSummaryRepository;
+        this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
         this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
         this.loanRepository = loanRepository;
         this.loanDisbursementService = loanDisbursementService;
@@ -441,14 +439,14 @@ public class BulkLoanProcessorAsync {
             bulkLoanRequestRepository.saveAll(bulkLoanRequests);
             log.info("Successfully reviewed {} bulk loan requests for batchId: {}", bulkLoanRequests.size(), batchId);
 
-            bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+            bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
                 summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
                 summary.setReviewedBy(reviewer);
                 summary.setReviewerBranch(reviewerBranch);
                 summary.setReviewedById(reviewedById);
                 summary.setReviewedDate(now);
                 summary.setUpdatedAt(now);
-                bulkUploadSummaryRepository.save(summary);
+                bulkLoanSummaryRepository.save(summary);
                 log.info("Updated bulk upload summary status to PENDING_APPROVAL for batchId: {}", batchId);
             });
 
@@ -507,7 +505,7 @@ public class BulkLoanProcessorAsync {
             // Update summary status
             final int finalApprovedCount = approvedCount;
             final int finalFailedCount = failedCount;
-            bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+            bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
                 if (finalFailedCount == 0) {
                     summary.setStatus(BulkUploadStatus.APPROVED.name());
                 }
@@ -517,7 +515,7 @@ public class BulkLoanProcessorAsync {
                 summary.setSuccessfulCount(finalApprovedCount);
                 summary.setFailedCount(finalFailedCount);
                 summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
-                bulkUploadSummaryRepository.save(summary);
+                bulkLoanSummaryRepository.save(summary);
             });
 
             log.info("Auto-approve completed for batchId {}: {} approved, {} failed", batchId, approvedCount, failedCount);
@@ -1120,10 +1118,10 @@ public class BulkLoanProcessorAsync {
             return;
         }
         
-        bulkUploadSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+        bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
             summary.setStatus(status);
             summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
-            bulkUploadSummaryRepository.save(summary);
+            bulkLoanSummaryRepository.save(summary);
             log.info("Updated bulk upload summary status to {} for batch ID: {}", status, batchId);
         });
     }
