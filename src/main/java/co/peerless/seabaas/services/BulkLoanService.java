@@ -1464,6 +1464,79 @@ public class BulkLoanService {
     }
 
     /**
+     * Soft delete one or more bulk loan summaries and all associated requests.
+     * Only summaries that are NOT in APPROVED or REJECTED status can be deleted.
+     * Also populates audit fields: deletedDate, deletedById, and deletedBy.
+     *
+     * @param batchIds List of batch IDs of the bulk loan summaries to delete
+     * @return The number of summaries successfully deleted
+     * @throws BadRequestException if no valid batch IDs are provided or if any summary is in APPROVED/REJECTED status
+     */
+    public int deleteBulkLoanSummaries(List<String> batchIds) {
+        if (batchIds == null || batchIds.isEmpty()) {
+            throw new BadRequestException("No batch IDs provided for deletion");
+        }
+
+        log.info("Soft deleting {} bulk loan summar(ies)", batchIds.size());
+
+        // Get current user information for audit trail
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        String deletedByName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        List<BulkLoanSummaryModel> summaries = bulkLoanSummaryRepository.findByBatchIdIn(batchIds);
+
+        if (summaries.isEmpty()) {
+            throw new BadRequestException("No bulk loan summaries found with the provided batch IDs");
+        }
+
+        // Validate that none of the summaries are in APPROVED or REJECTED status
+        List<String> invalidBatchIds = new ArrayList<>();
+        for (BulkLoanSummaryModel summary : summaries) {
+            if (BulkUploadStatus.APPROVED.name().equals(summary.getStatus()) ||
+                BulkUploadStatus.REJECTED.name().equals(summary.getStatus())) {
+                invalidBatchIds.add(summary.getBatchId());
+            }
+        }
+
+        if (!invalidBatchIds.isEmpty()) {
+            throw new BadRequestException(
+                String.format("Cannot delete summaries in APPROVED or REJECTED status. Invalid batch IDs: %s",
+                    String.join(", ", invalidBatchIds))
+            );
+        }
+
+        // Soft delete all summaries
+        for (BulkLoanSummaryModel summary : summaries) {
+            summary.setIsDeleted(true);
+            summary.setDeletedDate(now);
+            summary.setDeletedById(userProfile.getId());
+            summary.setDeletedBy(deletedByName);
+        }
+
+        bulkLoanSummaryRepository.saveAll(summaries);
+
+        // Also soft delete all associated bulk loan requests
+        for (String batchId : batchIds) {
+            List<BulkLoanRequestModel> requests = bulkLoanRequestRepository.findByBatchId(batchId);
+            if (!requests.isEmpty()) {
+                for (BulkLoanRequestModel request : requests) {
+                    request.setIsDeleted(true);
+                    request.setDeletedDate(now);
+                    request.setDeletedById(userProfile.getId());
+                    request.setDeleteBy(deletedByName);
+                }
+                bulkLoanRequestRepository.saveAll(requests);
+                log.info("Soft deleted {} bulk loan request(s) associated with batch ID: {}", requests.size(), batchId);
+            }
+        }
+
+        log.info("Successfully soft deleted {} bulk loan summar(ies) by user: {}", summaries.size(), deletedByName);
+
+        return summaries.size();
+    }
+
+    /**
      * Get statistics for bulk upload summaries.
      *
      * @param loanType Optional loan type filter (INDIVIDUAL or CORPORATE)

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +17,8 @@ import java.util.UUID;
 public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummaryModel, UUID>, JpaSpecificationExecutor<BulkLoanSummaryModel> {
 
     Optional<BulkLoanSummaryModel> findByBatchId(String batchId);
+
+    List<BulkLoanSummaryModel> findByBatchIdIn(List<String> batchIds);
 
     Optional<BulkLoanSummaryModel> findByBatchIdAndStatus(String batchId, String status);
 

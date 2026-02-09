@@ -4,6 +4,7 @@ import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
 import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
 import co.peerless.seabaas.dto.request.DeleteBulkLoanRequest;
+import co.peerless.seabaas.dto.request.DeleteBulkLoanSummaryRequest;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.BulkLoanBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
@@ -495,6 +496,47 @@ public class BulkLoanController {
         } catch (Exception e) {
             log.error("Error deleting bulk loan requests: {}", e.getMessage(), e);
             throw new BadRequestException("Error deleting bulk loan requests: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Delete bulk loan summaries",
+            description = "Soft deletes one or more bulk loan summaries and all associated loan requests by setting isDeleted to true. " +
+                    "Only summaries that are NOT in APPROVED or REJECTED status can be deleted.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk loan summaries deleted successfully",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "One or more summaries not found or in invalid status (APPROVED/REJECTED)",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @DeleteMapping("/bulk-loan")
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLoanSummaries(
+            @RequestBody DeleteBulkLoanSummaryRequest request) {
+        try {
+            log.info("Deleting {} bulk loan summar(ies)", request.getBatchIds().size());
+
+            int deletedCount = bulkLoanService.deleteBulkLoanSummaries(request.getBatchIds());
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                    String.format("%d bulk loan summar(ies) and associated requests deleted successfully", deletedCount)));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error deleting bulk loan summaries: {}", e.getMessage(), e);
+            throw new BadRequestException("Error deleting bulk loan summaries: " + e.getMessage());
         }
     }
 

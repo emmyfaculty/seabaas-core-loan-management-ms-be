@@ -105,4 +105,17 @@ public class BulkLoanSummaryModel {
 
     @Column(name = "lm_reviewed_date")
     private Timestamp reviewedDate;
+
+    @Column(name = "lm_is_deleted")
+    private Boolean isDeleted = false;
+
+    @Column(name = "lm_deleted_date")
+    private Timestamp deletedDate;
+
+    @Lob
+    @Column(name = "lm_deleted_by_id")
+    private UUID deletedById;
+
+    @Column(name = "lm_deleted_by")
+    private String deletedBy;
 }
