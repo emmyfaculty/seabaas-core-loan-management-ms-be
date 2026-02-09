@@ -2,7 +2,7 @@
 ALTER TABLE lm_bulk_loan_upload_summary
 ADD COLUMN lm_is_deleted BOOLEAN DEFAULT FALSE,
 ADD COLUMN lm_deleted_date TIMESTAMP WITHOUT TIME ZONE,
-ADD COLUMN lm_deleted_by_id BINARY(16),
+ADD COLUMN lm_deleted_by_id VARCHAR(255),
 ADD COLUMN lm_deleted_by VARCHAR(255);
 
 -- Add comments explaining the columns
