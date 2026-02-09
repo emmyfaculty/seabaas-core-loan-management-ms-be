@@ -79,6 +79,7 @@ public class BulkLoanService {
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final CamsService camsService;
+    private final co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService retrieveUserByDaoCodeService;
 
     public BulkLoanService(LoanUploadRepository repository,
                            BulkUploadProperties bulkUploadProperties,
@@ -87,7 +88,9 @@ public class BulkLoanService {
                            BulkLoanProcessorAsync bulkLoanProcessorAsync,
                            SystemUserAuthenticationService systemUserAuthenticationService,
                            RetrieveUserDetailsService retrieveUserDetailsService,
-                           BulkLoanRequestRepository bulkLoanRequestRepository, CamsService camsService) {
+                           BulkLoanRequestRepository bulkLoanRequestRepository,
+                           CamsService camsService,
+                           co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService retrieveUserByDaoCodeService) {
         this.repository = repository;
         this.bulkUploadProperties = bulkUploadProperties;
         this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
@@ -97,6 +100,7 @@ public class BulkLoanService {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
         this.camsService = camsService;
+        this.retrieveUserByDaoCodeService = retrieveUserByDaoCodeService;
     }
 
     /**
@@ -203,14 +207,11 @@ public class BulkLoanService {
         // Customer id will be populated from account details in the processing stage
         // Removed: Customer id -> customer_id from CSV
 
-        // Loan product id -> product_id
-        String loanProductId = getValueByHeader(values, headerMap, "Loan product id");
-        if (loanProductId != null && !loanProductId.trim().isEmpty()) {
-            try {
-                bulkLoan.setProductId(UUID.fromString(loanProductId.trim()));
-            } catch (IllegalArgumentException e) {
-                log.warn("Invalid loan product id format: {}", loanProductId);
-            }
+        // Product Code -> product_code
+        String productCode = getValueByHeader(values, headerMap, "Product code");
+        if (productCode != null && !productCode.trim().isEmpty()) {
+            bulkLoan.setProductCode(productCode.trim());
+            log.debug("Set product code: {}", productCode.trim());
         }
 
         // Loan purpose -> loan_purpose
@@ -322,18 +323,35 @@ public class BulkLoanService {
             bulkLoan.setRepaymentAcct(repaymentAcct.trim());
         }
 
-        // Relationship officer id -> relationship_officer
-        String relationshipOfficerIdStr = getValueByHeader(values, headerMap, "Relationship officer id");
-        bulkLoan.setRelationshipOfficer(relationshipOfficerIdStr);
+        // DAO code -> Fetch relationship officer details from auth service
+        String daoCode = getValueByHeader(values, headerMap, "DAO code");
+        if (daoCode != null && !daoCode.trim().isEmpty()) {
+            try {
+                // Get system user token for auth service call
+                String accessToken = systemUserAuthenticationService.getSystemUserToken();
 
-        // Relationship officer name -> relationship_officer_name
-        String relationshipOfficerName = getValueByHeader(values, headerMap, "Relationship officer name");
-        bulkLoan.setRelationshipOfficerName(relationshipOfficerName);
+                // Fetch user details by DAO code
+                co.peerless.seabaas.client.user.UserProfileDto userProfile =
+                    retrieveUserByDaoCodeService.getUserByDaoCode(daoCode.trim(), accessToken);
 
-        // Relationship officer email -> relationship_officer_email
-        String relationshipOfficerEmail = getValueByHeader(values, headerMap, "Relationship officer email");
-        if (relationshipOfficerEmail != null && !relationshipOfficerEmail.trim().isEmpty() && isValidEmail(relationshipOfficerEmail.trim())) {
-            bulkLoan.setRelationshipOfficerEmail(relationshipOfficerEmail.trim());
+                // Set relationship officer details
+                if (userProfile != null) {
+                    bulkLoan.setRelationshipOfficerCode(daoCode.trim());
+                    bulkLoan.setRelationshipOfficer(daoCode.trim());
+                    bulkLoan.setRelationshipOfficerBranch(String.valueOf(userProfile.getBranch_code().get(0)));
+                    bulkLoan.setRelationshipOfficerName(
+                        String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname())
+                    );
+                    bulkLoan.setRelationshipOfficerEmail(userProfile.getEmail());
+                    log.info("Successfully fetched relationship officer details for DAO code: {}", daoCode);
+                } else {
+                    log.warn("No user found for DAO code: {}", daoCode);
+                }
+            } catch (Exception e) {
+                log.error("Error fetching relationship officer details for DAO code {}: {}", daoCode, e.getMessage());
+                // Set DAO code anyway but leave other fields empty - validation will catch it
+                bulkLoan.setRelationshipOfficerCode(daoCode.trim());
+            }
         }
 
         // Set default values for bulk upload
@@ -359,8 +377,8 @@ public class BulkLoanService {
         if (loan.getAcctNo() == null || loan.getAcctNo().trim().isEmpty()) {
             errors.add("Account number is required and must be numeric");
         }
-        if (loan.getProductId() == null) {
-            errors.add("Loan product id is required and must be a valid UUID");
+        if (loan.getProductCode() == null || loan.getProductCode().trim().isEmpty()) {
+            errors.add("Product Code is required");
         }
         if (loan.getPrincipal() == null || loan.getPrincipal().compareTo(BigDecimal.ZERO) <= 0) {
             errors.add("Principal amount is required and must be a positive number");
@@ -387,13 +405,16 @@ public class BulkLoanService {
             errors.add("Repayment account is required and must be numeric");
         }
         if (loan.getRelationshipOfficer() == null || loan.getRelationshipOfficer().trim().isEmpty()) {
-            errors.add("Relationship officer id is required");
+            errors.add("DAO code is required");
         }
         if (loan.getRelationshipOfficerName() == null || loan.getRelationshipOfficerName().trim().isEmpty()) {
-            errors.add("Relationship officer name is required");
+            errors.add("Unable to fetch relationship officer details from DAO code - invalid DAO code");
         }
         if (loan.getRelationshipOfficerEmail() == null || loan.getRelationshipOfficerEmail().trim().isEmpty()) {
-            errors.add("Relationship officer email is required and must be a valid email");
+            errors.add("Unable to fetch relationship officer email from DAO code - invalid DAO code");
+        }
+        if (loan.getRelationshipOfficerBranch() == null || loan.getRelationshipOfficerBranch().trim().isEmpty()) {
+            errors.add("Unable to fetch relationship officer branch from DAO code - invalid DAO code");
         }
 
         return String.join("; ", errors);
@@ -698,9 +719,9 @@ public class BulkLoanService {
     private void validateBulkUploadHeaders(Map<String, Integer> headerMap, String[] providedHeaders) {
         // Exact headers as expected (case-insensitive matching)
         String[] requiredHeaders = {
-                "Account number", "Loan product id", "Loan purpose", "Principal amount",
+                "Account number", "Product code", "Loan purpose", "Principal amount",
                 "Interest rate", "Loan tenor value", "Loan tenor period", "Repayment pattern", "Repayment frequency",
-                "Disbursement account", "Repayment account", "Relationship officer id", "Relationship officer name", "Relationship officer email"
+                "Disbursement account", "Repayment account", "DAO code"
         };
 
         List<String> missingHeaders = new ArrayList<>();
@@ -722,7 +743,7 @@ public class BulkLoanService {
             String providedHeadersStr = String.join(", ", providedHeadersList);
 
             throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders) +
-                    ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Customer id, Loan product id, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, Relationship officer id, Relationship officer name, Relationship officer email");
+                    ". Provided headers: [" + providedHeadersStr + "]. Expected headers: Account number, Product Code, Loan purpose, Principal amount, Interest rate, Loan tenor value, Loan tenor period, Repayment pattern, Repayment frequency, Disbursement account, Repayment account, DAO code");
         }
 
         // Validate expected number of columns
@@ -753,7 +774,7 @@ public class BulkLoanService {
         }
 
         // Loan product -> product_id (will need to be resolved later, for now set as null)
-        String loanProduct = getValueByHeader(values, headerMap, "Loan product id");
+        String loanProduct = getValueByHeader(values, headerMap, "Product code");
         assert loanProduct != null;
         loan.setProductId(UUID.fromString(loanProduct));
         // Product ID lookup would be done later in processing
@@ -955,7 +976,7 @@ public class BulkLoanService {
             errors.add("Customer id is required and must be a valid UUID");
         }
         if (loan.getProductId() == null) {
-            errors.add("Loan product id is required and must be a valid UUID");
+            errors.add("Product Code is required and must be a valid UUID");
         }
         if (loan.getPrincipal() == null || loan.getPrincipal() <= 0) {
             errors.add("Principal amount is required and must be a positive number");
@@ -1443,23 +1464,118 @@ public class BulkLoanService {
     }
 
     /**
+     * Soft delete one or more bulk loan summaries and all associated requests.
+     * Only summaries that are NOT in APPROVED or REJECTED status can be deleted.
+     * Also populates audit fields: deletedDate, deletedById, and deletedBy.
+     *
+     * @param batchIds List of batch IDs of the bulk loan summaries to delete
+     * @return The number of summaries successfully deleted
+     * @throws BadRequestException if no valid batch IDs are provided or if any summary is in APPROVED/REJECTED status
+     */
+    public int deleteBulkLoanSummaries(List<String> batchIds) {
+        if (batchIds == null || batchIds.isEmpty()) {
+            throw new BadRequestException("No batch IDs provided for deletion");
+        }
+
+        log.info("Soft deleting {} bulk loan summar(ies)", batchIds.size());
+
+        // Get current user information for audit trail
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        String deletedByName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        List<BulkLoanSummaryModel> summaries = bulkLoanSummaryRepository.findByBatchIdIn(batchIds);
+
+        if (summaries.isEmpty()) {
+            throw new BadRequestException("No bulk loan summaries found with the provided batch IDs");
+        }
+
+        // Validate that none of the summaries are in APPROVED or REJECTED status
+        List<String> invalidBatchIds = new ArrayList<>();
+        for (BulkLoanSummaryModel summary : summaries) {
+            if (BulkUploadStatus.APPROVED.name().equals(summary.getStatus()) ||
+                BulkUploadStatus.REJECTED.name().equals(summary.getStatus())) {
+                invalidBatchIds.add(summary.getBatchId());
+            }
+        }
+
+        if (!invalidBatchIds.isEmpty()) {
+            throw new BadRequestException(
+                String.format("Cannot delete summaries in APPROVED or REJECTED status. Invalid batch IDs: %s",
+                    String.join(", ", invalidBatchIds))
+            );
+        }
+
+        // Soft delete all summaries
+        for (BulkLoanSummaryModel summary : summaries) {
+            summary.setIsDeleted(true);
+            summary.setDeletedDate(now);
+            summary.setDeletedById(userProfile.getId());
+            summary.setDeletedBy(deletedByName);
+        }
+
+        bulkLoanSummaryRepository.saveAll(summaries);
+
+        // Also soft delete all associated bulk loan requests
+        for (String batchId : batchIds) {
+            List<BulkLoanRequestModel> requests = bulkLoanRequestRepository.findByBatchId(batchId);
+            if (!requests.isEmpty()) {
+                for (BulkLoanRequestModel request : requests) {
+                    request.setIsDeleted(true);
+                    request.setDeletedDate(now);
+                    request.setDeletedById(userProfile.getId());
+                    request.setDeleteBy(deletedByName);
+                }
+                bulkLoanRequestRepository.saveAll(requests);
+                log.info("Soft deleted {} bulk loan request(s) associated with batch ID: {}", requests.size(), batchId);
+            }
+        }
+
+        log.info("Successfully soft deleted {} bulk loan summar(ies) by user: {}", summaries.size(), deletedByName);
+
+        return summaries.size();
+    }
+
+    /**
      * Get statistics for bulk upload summaries.
      *
+     * @param loanType Optional loan type filter (INDIVIDUAL or CORPORATE)
      * @return BulkUploadStatsResponse containing statistics for all batches
      */
-    public BulkUploadStatsResponse getBulkUploadStats() {
-        log.info("Retrieving bulk upload statistics");
+    public BulkUploadStatsResponse getBulkUploadStats(LoanTypesEnum loanType) {
+        log.info("Retrieving bulk upload statistics for loanType: {}", loanType);
 
-        long totalBatches = bulkLoanSummaryRepository.count();
-        long approvedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
-        long pendingApprovalBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-        long rejectedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
-        long failedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
-        long validatedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
-        long validatingBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
+        long totalBatches;
+        long approvedBatches;
+        long pendingApprovalBatches;
+        long rejectedBatches;
+        long failedBatches;
+        long validatedBatches;
+        long validatingBatches;
 
+        if (loanType != null) {
+            String loanTypeStr = loanType.name();
 
+            // Use Specification to filter by loan type
+            Specification<BulkLoanSummaryModel> loanTypeSpec = (root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("loanType"), loanTypeStr);
 
+            totalBatches = bulkLoanSummaryRepository.count(loanTypeSpec);
+            approvedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.APPROVED.name(), loanTypeStr);
+            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.PENDING_APPROVAL.name(), loanTypeStr);
+            rejectedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.REJECTED.name(), loanTypeStr);
+            failedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.FAILED.name(), loanTypeStr);
+            validatedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.VALIDATED.name(), loanTypeStr);
+            validatingBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.VALIDATING.name(), loanTypeStr);
+        } else {
+            totalBatches = bulkLoanSummaryRepository.count();
+            approvedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
+            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+            rejectedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
+            failedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
+            validatedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
+            validatingBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
+        }
 
         BulkUploadStatsResponse stats = BulkUploadStatsResponse.builder()
                 .totalBatches(totalBatches)
@@ -1471,8 +1587,8 @@ public class BulkLoanService {
                 .validatingBatches(validatingBatches)
                 .build();
 
-        log.info("Bulk upload statistics: {} total batches, {} approved, {} pending approval, {} rejected",
-                totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
+        log.info("Bulk upload statistics for loanType {}: {} total batches, {} approved, {} pending approval, {} rejected",
+                loanType, totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
 
         return stats;
     }

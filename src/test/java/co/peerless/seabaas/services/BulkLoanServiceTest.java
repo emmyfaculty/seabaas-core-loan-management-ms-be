@@ -699,7 +699,7 @@ class BulkLoanServiceTest {
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(3L);
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(2L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
 
             assertNotNull(stats);
             assertEquals(100L, stats.getTotalBatches());
@@ -730,7 +730,7 @@ class BulkLoanServiceTest {
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
 
             assertNotNull(stats);
             assertEquals(0L, stats.getTotalBatches());
@@ -753,7 +753,7 @@ class BulkLoanServiceTest {
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
             when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats();
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
 
             assertNotNull(stats);
             assertEquals(10L, stats.getTotalBatches());

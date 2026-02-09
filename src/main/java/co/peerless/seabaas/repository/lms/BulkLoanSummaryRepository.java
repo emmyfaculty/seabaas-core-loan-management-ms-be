@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,11 +18,15 @@ public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummary
 
     Optional<BulkLoanSummaryModel> findByBatchId(String batchId);
 
+    List<BulkLoanSummaryModel> findByBatchIdIn(List<String> batchIds);
+
     Optional<BulkLoanSummaryModel> findByBatchIdAndStatus(String batchId, String status);
 
     Page<BulkLoanSummaryModel> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     long countByStatus(String status);
+
+    long countByStatusAndLoanType(String status, String loanType);
 
     @Query("SELECT COALESCE(SUM(b.totalAmount), 0) FROM BulkLoanSummaryModel b WHERE b.status = :status")
     BigDecimal sumTotalAmountByStatus(String status);

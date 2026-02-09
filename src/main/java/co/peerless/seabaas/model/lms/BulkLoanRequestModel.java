@@ -314,6 +314,9 @@ public class BulkLoanRequestModel implements Serializable {
     @Column(name = "lm_product_id")
     private UUID productId;
 
+    @Column(name = "lm_product_code")
+    private String productCode;
+
     @Column(name = "lm_product_type")
     private UUID productType;
 
