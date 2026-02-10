@@ -1,5 +1,5 @@
 -- Create bulk loan request table for bulk upload loan requests
-CREATE TABLE lm_bulk_loan_management_request (
+CREATE TABLE lm_bulk_loan_booking_management_request (
     lm_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     -- Bulk upload tracking fields
@@ -134,7 +134,7 @@ CREATE TABLE lm_bulk_loan_management_request (
 );
 
 -- Create indexes for better query performance
-CREATE INDEX idx_lm_bulk_loan_request_batch_id ON lm_bulk_loan_management_request (lm_batch_id);
-CREATE INDEX idx_lm_bulk_loan_request_status ON lm_bulk_loan_management_request (lm_status);
-CREATE INDEX idx_lm_bulk_loan_request_date_created ON lm_bulk_loan_management_request (lm_date_created);
-CREATE INDEX idx_lm_bulk_loan_request_customer_id ON lm_bulk_loan_management_request (lm_customer_id);
+CREATE INDEX idx_lm_bulk_loan_request_batch_id ON lm_bulk_loan_booking_management_request (lm_batch_id);
+CREATE INDEX idx_lm_bulk_loan_request_status ON lm_bulk_loan_booking_management_request (lm_status);
+CREATE INDEX idx_lm_bulk_loan_request_date_created ON lm_bulk_loan_booking_management_request (lm_date_created);
+CREATE INDEX idx_lm_bulk_loan_request_customer_id ON lm_bulk_loan_booking_management_request (lm_customer_id);

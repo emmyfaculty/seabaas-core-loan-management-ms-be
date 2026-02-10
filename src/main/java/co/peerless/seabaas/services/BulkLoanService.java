@@ -490,8 +490,8 @@ public class BulkLoanService {
         summary.setFileUrl(fileUrl);
         summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(createdBy);
-        summary.setCreatedAt(now);
-        summary.setUpdatedAt(now);
+        summary.setDateCreated(now);
+        summary.setDateUpdated(now);
 
         bulkLoanSummaryRepository.save(summary);
         log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
@@ -586,8 +586,8 @@ public class BulkLoanService {
         summary.setFileUrl(fileUrl);
         summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(createdBy);
-        summary.setCreatedAt(now);
-        summary.setUpdatedAt(now);
+        summary.setDateCreated(now);
+        summary.setDateUpdated(now);
 
         bulkLoanSummaryRepository.save(summary);
         log.info("Saved bulk upload summary: batchId={}, totalCount={}, successfulCount={}, failedCount={}, totalAmount={}, status={}, fileId={}, fileUrl={}",
@@ -1150,7 +1150,7 @@ public class BulkLoanService {
 
         summary.setSuccessfulCount(approvedCount);
         summary.setFailedCount(failedCount);
-        summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+        summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
         bulkLoanSummaryRepository.save(summary);
 
         String message = String.format("Processed %d bulk loan requests: %d approved, %d failed",
@@ -1188,7 +1188,7 @@ public class BulkLoanService {
             Specification<BulkLoanSummaryModel> spec = createSpecification(criteria);
             results = bulkLoanSummaryRepository.findAll(spec, pageable);
         } else {
-            results = bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable);
+            results = bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable);
         }
 
         log.info("Found {} bulk upload summaries", results.getTotalElements());

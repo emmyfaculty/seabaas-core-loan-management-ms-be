@@ -446,7 +446,7 @@ public class BulkLoanProcessorAsync {
                 summary.setReviewerBranch(reviewerBranch);
                 summary.setReviewedById(reviewedById);
                 summary.setReviewedDate(now);
-                summary.setUpdatedAt(now);
+                summary.setDateUpdated(now);
                 bulkLoanSummaryRepository.save(summary);
                 log.info("Updated bulk upload summary status to PENDING_APPROVAL for batchId: {}", batchId);
             });
@@ -515,7 +515,7 @@ public class BulkLoanProcessorAsync {
                 summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
                 summary.setSuccessfulCount(finalApprovedCount);
                 summary.setFailedCount(finalFailedCount);
-                summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+                summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
                 bulkLoanSummaryRepository.save(summary);
             });
 
@@ -1121,7 +1121,7 @@ public class BulkLoanProcessorAsync {
         
         bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
             summary.setStatus(status);
-            summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+            summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
             bulkLoanSummaryRepository.save(summary);
             log.info("Updated bulk upload summary status to {} for batch ID: {}", status, batchId);
         });

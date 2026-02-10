@@ -24,7 +24,7 @@ import java.util.UUID;
  * Stores summary information for each bulk loan upload batch.
  */
 @Entity
-@Table(name = "lm_bulk_loan_upload_summary")
+@Table(name = "lm_bulk_loan_booking")
 @Data
 public class BulkLoanSummaryModel {
 
@@ -76,11 +76,11 @@ public class BulkLoanSummaryModel {
     @Column(name = "lm_created_by")
     private String createdBy;
 
-    @Column(name = "lm_date_created_at")
-    private Timestamp createdAt;
+    @Column(name = "lm_date_created")
+    private Timestamp dateCreated;
 
-    @Column(name = "lm_date_updated_at")
-    private Timestamp updatedAt;
+    @Column(name = "lm_date_updated")
+    private Timestamp dateUpdated;
 
     @Lob
     @Column(name = "lm_last_modified_by_id")

@@ -22,7 +22,7 @@ public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummary
 
     Optional<BulkLoanSummaryModel> findByBatchIdAndStatus(String batchId, String status);
 
-    Page<BulkLoanSummaryModel> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    Page<BulkLoanSummaryModel> findAllByOrderByDateCreatedDesc(Pageable pageable);
 
     long countByStatus(String status);
 
