@@ -52,7 +52,7 @@ import java.util.UUID;
  */
 @Data
 @Entity
-@Table(name = "lm_bulk_loan_management_request")
+@Table(name = "lm_bulk_loan_booking_management_request")
 @Setter
 @Getter
 public class BulkLoanRequestModel implements Serializable {
