@@ -167,7 +167,7 @@ class BulkLoanProcessorAsyncTest {
         summary.setTotalCount(5);
         summary.setSuccessfulCount(0);
         summary.setFailedCount(0);
-        summary.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
+        summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
         return summary;
     }
 

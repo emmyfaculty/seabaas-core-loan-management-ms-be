@@ -1276,22 +1276,22 @@ public class BulkLoanService {
 
             if (criteria.getCreatedAtFrom() != null) {
                 Timestamp startOfDay = Timestamp.valueOf(criteria.getCreatedAtFrom().atStartOfDay());
-                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), startOfDay));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("dateCreated"), startOfDay));
             }
 
             if (criteria.getCreatedAtTo() != null) {
                 Timestamp endOfDay = Timestamp.valueOf(criteria.getCreatedAtTo().atTime(LocalTime.MAX));
-                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), endOfDay));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("dateCreated"), endOfDay));
             }
 
             if (criteria.getUpdatedAtFrom() != null) {
                 Timestamp startOfDay = Timestamp.valueOf(criteria.getUpdatedAtFrom().atStartOfDay());
-                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("updatedAt"), startOfDay));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("dateUpdated"), startOfDay));
             }
 
             if (criteria.getUpdatedAtTo() != null) {
                 Timestamp endOfDay = Timestamp.valueOf(criteria.getUpdatedAtTo().atTime(LocalTime.MAX));
-                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("updatedAt"), endOfDay));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("dateUpdated"), endOfDay));
             }
 
             if (criteria.getLastModifiedById() != null) {
@@ -1344,7 +1344,7 @@ public class BulkLoanService {
             }
 
             // Add ordering
-            query.orderBy(criteriaBuilder.desc(root.get("createdAt")));
+            query.orderBy(criteriaBuilder.desc(root.get("dateCreated")));
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
