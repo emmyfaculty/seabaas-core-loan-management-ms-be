@@ -400,7 +400,7 @@ class BulkLoanServiceTest {
             );
             Page<BulkLoanSummaryModel> page = new PageImpl<>(summaries, pageable, summaries.size());
 
-            when(bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(page);
+            when(bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable)).thenReturn(page);
 
             BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
@@ -408,7 +408,7 @@ class BulkLoanServiceTest {
             assertNotNull(response.getItems());
             assertEquals(2, response.getItems().getTotalElements());
 
-            verify(bulkLoanSummaryRepository).findAllByOrderByCreatedAtDesc(pageable);
+            verify(bulkLoanSummaryRepository).findAllByOrderByDateCreatedDesc(pageable);
         }
 
         @Test
@@ -417,7 +417,7 @@ class BulkLoanServiceTest {
             Pageable pageable = PageRequest.of(0, 10);
             Page<BulkLoanSummaryModel> emptyPage = new PageImpl<>(new ArrayList<>(), pageable, 0);
 
-            when(bulkLoanSummaryRepository.findAllByOrderByCreatedAtDesc(pageable)).thenReturn(emptyPage);
+            when(bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable)).thenReturn(emptyPage);
 
             BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
@@ -939,8 +939,8 @@ class BulkLoanServiceTest {
         summary.setLoanType(LoanTypesEnum.INDIVIDUAL.name());
         summary.setFileName("test_upload.csv");
         summary.setCreatedBy("Test User");
-        summary.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-        summary.setUpdatedAt(Timestamp.valueOf(LocalDateTime.now()));
+        summary.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
         return summary;
     }
 
