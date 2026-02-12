@@ -709,8 +709,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -736,8 +735,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new BadRequestException("Batch not found with ID: " + batchId));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build()));
 
             assertTrue(thrown.getMessage().contains("Batch not found"));
             verify(bulkLoanService).getBatchByBatchId(any(), eq(false));
@@ -752,8 +750,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null));
+                    () -> bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build()));
 
             assertTrue(thrown.getMessage().contains("Error retrieving batch details"));
         }
@@ -788,8 +785,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -820,8 +816,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             BulkLoanBatchResponse data = response.getBody().getData();
@@ -848,8 +843,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, null, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().build());
 
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
@@ -880,8 +874,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, true, null, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, true, BulkLoanSearchCriteria.builder().build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(5, response.getBody().getData().getItems().size());
@@ -913,8 +906,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, statuses, null, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().statuses(statuses).build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(3, response.getBody().getData().getItems().size());
@@ -943,8 +935,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, null, customerId, null, null,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder().customerId(customerId).build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(2, response.getBody().getData().getItems().size());
@@ -975,8 +966,11 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanBatchResponse>> response =
-                    bulkLoanController.getBatchByBatchId(batchId, false, statuses, customerId, null, productName,
-                            null, null, null, null, null, null);
+                    bulkLoanController.getBatchByBatchId(batchId, false, BulkLoanSearchCriteria.builder()
+                            .statuses(statuses)
+                            .customerId(customerId)
+                            .productName(productName)
+                            .build());
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(1, response.getBody().getData().getItems().size());
