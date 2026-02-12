@@ -1,7 +1,6 @@
 package co.peerless.seabaas.client.fiscalperiod;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 @Data
@@ -17,8 +16,5 @@ public class CurrentFiscalPeriodResponseDto {
         private String period_code;
         private String start_date;
         private String end_date;
-
-        @JsonProperty("period_code")
-        private String fiscal_period_code;
     }
 }
