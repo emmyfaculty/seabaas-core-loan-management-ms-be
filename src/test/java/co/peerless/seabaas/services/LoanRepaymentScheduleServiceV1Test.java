@@ -66,6 +66,8 @@ class LoanRepaymentScheduleServiceV1Test {
     @Mock
     private FiscalPeriodClient fiscalPeriodClient;
     @Mock
+    private FiscalPolicyService fiscalPolicyService;
+    @Mock
     private CamsService camsService;
     @Mock
     private LoggerUtil log;
@@ -83,6 +85,8 @@ class LoanRepaymentScheduleServiceV1Test {
         EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
         businessData.setDate(businessDate.toString());
         when(camsService.eocDate()).thenReturn(businessData);
+        when(fiscalPolicyService.isBusinessDay(backdatedStart)).thenReturn(true);
+        when(fiscalPolicyService.isWithinCurrentFiscalYear(backdatedStart)).thenReturn(true);
 
         ProductResponseDto product = new ProductResponseDto();
         ProductResponseDto.ProductDataDto productData = new ProductResponseDto.ProductDataDto();
