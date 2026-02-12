@@ -78,6 +78,10 @@ public class BulkLoanRequestSpecification {
                 predicates.add(criteriaBuilder.or(customerNamePredicate, acctNoPredicate, customerIdPredicate, batchIdPredicate));
             }
 
+            if (criteria.getIsDeleted() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("isDeleted"), criteria.getIsDeleted()));
+            }
+
             // Order by dateCreated desc
             query.orderBy(criteriaBuilder.desc(root.get("dateCreated")));
 

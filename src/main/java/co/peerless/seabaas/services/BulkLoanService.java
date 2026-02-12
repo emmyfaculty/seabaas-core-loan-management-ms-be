@@ -1178,18 +1178,18 @@ public class BulkLoanService {
      * @return BulkLoanPageResponse containing paginated bulk upload summaries
      */
     public BulkLoanPageResponse searchBulkLoanRequests(BulkLoanSearchCriteria criteria, Pageable pageable) {
+        if (criteria == null) {
+            criteria = BulkLoanSearchCriteria.builder().isDeleted(false).build();
+        } else if (criteria.getIsDeleted() == null) {
+            criteria.setIsDeleted(false);
+        }
+
         log.info("Searching bulk upload summaries with page={}, size={}, statuses={}",
                 pageable.getPageNumber(), pageable.getPageSize(),
                 criteria != null && criteria.getStatuses() != null ? criteria.getStatuses() : "none");
 
-        Page<BulkLoanSummaryModel> results;
-
-        if (criteria != null && hasAnySummaryFilter(criteria)) {
-            Specification<BulkLoanSummaryModel> spec = createSpecification(criteria);
-            results = bulkLoanSummaryRepository.findAll(spec, pageable);
-        } else {
-            results = bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable);
-        }
+        Specification<BulkLoanSummaryModel> spec = createSpecification(criteria);
+        Page<BulkLoanSummaryModel> results = bulkLoanSummaryRepository.findAll(spec, pageable);
 
         log.info("Found {} bulk upload summaries", results.getTotalElements());
 
@@ -1341,6 +1341,10 @@ public class BulkLoanService {
             if (criteria.getReviewedDateTo() != null) {
                 Timestamp endOfDay = Timestamp.valueOf(criteria.getReviewedDateTo().atTime(LocalTime.MAX));
                 predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("reviewedDate"), endOfDay));
+            }
+
+            if (criteria.getIsDeleted() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("isDeleted"), criteria.getIsDeleted()));
             }
 
             // Add ordering

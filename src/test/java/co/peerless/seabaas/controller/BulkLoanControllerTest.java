@@ -24,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -539,9 +540,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    bulkLoanController.listBulkLoanRequests(BulkLoanSearchCriteria.builder().build(), PageRequest.of(0, 20));
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -557,9 +556,7 @@ class BulkLoanControllerTest {
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> bulkLoanController.listBulkLoanRequests(0, 20, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                    () -> bulkLoanController.listBulkLoanRequests(BulkLoanSearchCriteria.builder().build(), PageRequest.of(0, 20)));
 
             assertTrue(thrown.getMessage().contains("Error retrieving bulk loan summaries"));
         }
@@ -576,9 +573,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, statuses,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    bulkLoanController.listBulkLoanRequests(BulkLoanSearchCriteria.builder().statuses(statuses).build(), PageRequest.of(0, 20));
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -599,9 +594,7 @@ class BulkLoanControllerTest {
                     .thenReturn(mockResponse);
 
             ResponseEntity<ResponseBodyWrapperDto<BulkLoanPageResponse>> response =
-                    bulkLoanController.listBulkLoanRequests(0, 20, statuses,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null,
-                            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    bulkLoanController.listBulkLoanRequests(BulkLoanSearchCriteria.builder().statuses(statuses).build(), PageRequest.of(0, 20));
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());

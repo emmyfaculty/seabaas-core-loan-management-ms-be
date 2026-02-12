@@ -128,4 +128,8 @@ public class BulkLoanSearchCriteria {
 
     @Schema(description = "Reviewed date to (inclusive) for summary", example = "2024-12-31")
     private LocalDate reviewedDateTo;
+
+    @Schema(description = "Filter deleted records", example = "false")
+    @Builder.Default
+    private Boolean isDeleted = false;
 }

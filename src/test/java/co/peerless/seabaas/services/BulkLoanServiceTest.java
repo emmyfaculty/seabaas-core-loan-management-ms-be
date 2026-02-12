@@ -400,7 +400,7 @@ class BulkLoanServiceTest {
             );
             Page<BulkLoanSummaryModel> page = new PageImpl<>(summaries, pageable, summaries.size());
 
-            when(bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable)).thenReturn(page);
+            when(bulkLoanSummaryRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), eq(pageable))).thenReturn(page);
 
             BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
@@ -408,7 +408,7 @@ class BulkLoanServiceTest {
             assertNotNull(response.getItems());
             assertEquals(2, response.getItems().getTotalElements());
 
-            verify(bulkLoanSummaryRepository).findAllByOrderByDateCreatedDesc(pageable);
+            verify(bulkLoanSummaryRepository).findAll(any(org.springframework.data.jpa.domain.Specification.class), eq(pageable));
         }
 
         @Test
@@ -417,7 +417,7 @@ class BulkLoanServiceTest {
             Pageable pageable = PageRequest.of(0, 10);
             Page<BulkLoanSummaryModel> emptyPage = new PageImpl<>(new ArrayList<>(), pageable, 0);
 
-            when(bulkLoanSummaryRepository.findAllByOrderByDateCreatedDesc(pageable)).thenReturn(emptyPage);
+            when(bulkLoanSummaryRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), eq(pageable))).thenReturn(emptyPage);
 
             BulkLoanPageResponse response = bulkLoanService.searchBulkLoanRequests(null, pageable);
 
