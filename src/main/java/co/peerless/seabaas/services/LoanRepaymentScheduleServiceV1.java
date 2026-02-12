@@ -84,6 +84,7 @@ public class LoanRepaymentScheduleServiceV1 {
     private final CommonUtil commonUtil;
     private final ModelMapper modelMapper;
     private final FiscalPeriodClient fiscalPeriodClient;
+    private final FiscalPolicyService fiscalPolicyService;
     private final CamsService camsService;
 
     @Value("${isFiscalPeriodEnabled}")
@@ -98,7 +99,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                           RetrieveProductCreditFactoryDetails productDetails,
                                           LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
                                           AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
-                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient, CamsService camsService) {
+                                          LoanTranchRepository loanTranchRepository, LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, CommonUtil commonUtil, ModelMapper modelMapper, FiscalPeriodClient fiscalPeriodClient, FiscalPolicyService fiscalPolicyService, CamsService camsService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -110,6 +111,7 @@ public class LoanRepaymentScheduleServiceV1 {
         this.commonUtil = commonUtil;
         this.modelMapper = modelMapper;
         this.fiscalPeriodClient = fiscalPeriodClient;
+        this.fiscalPolicyService = fiscalPolicyService;
         this.camsService = camsService;
     }
 
@@ -229,14 +231,10 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanModification,
                                                                         Boolean isPartialLiquidation,
                                                                         Boolean moveAccrualsToNewSchedule,
-                                                                        BigDecimal totalDisbursedAmount) {
+        BigDecimal totalDisbursedAmount) {
 
         validateLoanDetails(loanDetails);
-        EocDateChangeResponse.Value businessData = camsService.eocDate();
-        if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving business date");
-        }
-        LocalDate businessDate = LocalDate.parse(businessData.getDate());
+        LocalDate businessDate = getAndValidateBusinessDate();
         LocalDate startDate = businessDate;
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         BigDecimal loanPrincipal = loanDetails.getPrincipal();
@@ -370,6 +368,14 @@ public class LoanRepaymentScheduleServiceV1 {
 
         return schedule;
 
+    }
+
+    private LocalDate getAndValidateBusinessDate() {
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        return LocalDate.parse(businessData.getDate());
     }
 
     public List<LoanRepaymentScheduleDto> processFixedPayment(
@@ -1923,6 +1929,15 @@ public class LoanRepaymentScheduleServiceV1 {
         if (loan.getRepaymentPattern() == null || loan.getRepaymentFrequency() == null
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
+        }
+        if (loan.getInterestValueScheduledDate() != null) {
+            LocalDate interestValueScheduledDate = loan.getInterestValueScheduledDate().toLocalDateTime().toLocalDate();
+            if (!fiscalPolicyService.isBusinessDay(interestValueScheduledDate)) {
+                throw new BadRequestException("Interest value scheduled date must be a business day");
+            }
+            if (!fiscalPolicyService.isWithinCurrentFiscalYear(interestValueScheduledDate)) {
+                throw new BadRequestException("Interest value scheduled date must be within current fiscal period");
+            }
         }
         if ((loan.getInterestValueScheduledDate() != null && String.valueOf(loan.getInterestValueScheduledDate()).isEmpty())
                 && (loan.getDisburseDate() != null || String.valueOf(loan.getDisburseDate()).isEmpty())

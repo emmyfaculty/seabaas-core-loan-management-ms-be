@@ -63,6 +63,7 @@ client:
         fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
         date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
+        current-period-uri: ${CURRENT_PERIOD_URI:/fiscal-periods/current-period}
 
         cams-endpoint: ${CAMS_ENDPOINT:https://endofcycle.dev.bepeerless.co}
         cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
