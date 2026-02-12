@@ -28,6 +28,14 @@ public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummary
 
     long countByStatusAndLoanType(String status, String loanType);
 
+    long countByIsDeleted(Boolean isDeleted);
+
+    long countByLoanTypeAndIsDeleted(String loanType, Boolean isDeleted);
+
+    long countByStatusAndIsDeleted(String status, Boolean isDeleted);
+
+    long countByStatusAndLoanTypeAndIsDeleted(String status, String loanType, Boolean isDeleted);
+
     @Query("SELECT COALESCE(SUM(b.totalAmount), 0) FROM BulkLoanSummaryModel b WHERE b.status = :status")
     BigDecimal sumTotalAmountByStatus(String status);
 

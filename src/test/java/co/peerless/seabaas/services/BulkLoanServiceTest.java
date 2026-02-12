@@ -691,15 +691,15 @@ class BulkLoanServiceTest {
         @DisplayName("Should successfully retrieve bulk upload statistics")
         void getBulkUploadStats_Success() {
             // Mock repository count methods
-            when(bulkLoanSummaryRepository.count()).thenReturn(100L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(60L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(20L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(10L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(5L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(3L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(2L);
+            when(bulkLoanSummaryRepository.countByIsDeleted(false)).thenReturn(100L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.APPROVED.name(), false)).thenReturn(60L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), false)).thenReturn(20L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.REJECTED.name(), false)).thenReturn(10L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.FAILED.name(), false)).thenReturn(5L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATED.name(), false)).thenReturn(3L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATING.name(), false)).thenReturn(2L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null, false);
 
             assertNotNull(stats);
             assertEquals(100L, stats.getTotalBatches());
@@ -710,27 +710,27 @@ class BulkLoanServiceTest {
             assertEquals(3L, stats.getValidatedBatches());
             assertEquals(2L, stats.getValidatingBatches());
 
-            verify(bulkLoanSummaryRepository).count();
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.APPROVED.name());
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.REJECTED.name());
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.FAILED.name());
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.VALIDATED.name());
-            verify(bulkLoanSummaryRepository).countByStatus(BulkUploadStatus.VALIDATING.name());
+            verify(bulkLoanSummaryRepository).countByIsDeleted(false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.APPROVED.name(), false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.REJECTED.name(), false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.FAILED.name(), false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.VALIDATED.name(), false);
+            verify(bulkLoanSummaryRepository).countByStatusAndIsDeleted(BulkUploadStatus.VALIDATING.name(), false);
         }
 
         @Test
         @DisplayName("Should return zero counts when no batches exist")
         void getBulkUploadStats_NoBatches() {
-            when(bulkLoanSummaryRepository.count()).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByIsDeleted(false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.APPROVED.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.REJECTED.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.FAILED.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATED.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATING.name(), false)).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null, false);
 
             assertNotNull(stats);
             assertEquals(0L, stats.getTotalBatches());
@@ -745,15 +745,15 @@ class BulkLoanServiceTest {
         @Test
         @DisplayName("Should handle mixed status counts")
         void getBulkUploadStats_MixedStatuses() {
-            when(bulkLoanSummaryRepository.count()).thenReturn(10L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name())).thenReturn(4L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name())).thenReturn(3L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name())).thenReturn(2L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name())).thenReturn(1L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name())).thenReturn(0L);
-            when(bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name())).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByIsDeleted(false)).thenReturn(10L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.APPROVED.name(), false)).thenReturn(4L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), false)).thenReturn(3L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.REJECTED.name(), false)).thenReturn(2L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.FAILED.name(), false)).thenReturn(1L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATED.name(), false)).thenReturn(0L);
+            when(bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATING.name(), false)).thenReturn(0L);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null);
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(null, false);
 
             assertNotNull(stats);
             assertEquals(10L, stats.getTotalBatches());

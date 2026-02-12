@@ -652,11 +652,13 @@ public class BulkLoanController {
     @GetMapping("/stats")
     public ResponseEntity<ResponseBodyWrapperDto<BulkUploadStatsResponse>> getBulkUploadStats(
             @Parameter(description = "Loan type to filter by (INDIVIDUAL or CORPORATE)", example = "INDIVIDUAL")
-            @RequestParam(required = false) LoanTypesEnum loanType) {
+            @RequestParam(required = false) LoanTypesEnum loanType,
+            @Parameter(description = "Filter deleted batches (default false)", example = "false")
+            @RequestParam(required = false, defaultValue = "false") boolean isDeleted) {
         try {
-            log.info("Retrieving bulk loan statistics for loanType: {}", loanType);
+            log.info("Retrieving bulk loan statistics for loanType: {}, isDeleted: {}", loanType, isDeleted);
 
-            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(loanType);
+            BulkUploadStatsResponse stats = bulkLoanService.getBulkUploadStats(loanType, isDeleted);
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), stats));
         } catch (Exception e) {

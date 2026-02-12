@@ -1543,7 +1543,18 @@ public class BulkLoanService {
      * @return BulkUploadStatsResponse containing statistics for all batches
      */
     public BulkUploadStatsResponse getBulkUploadStats(LoanTypesEnum loanType) {
-        log.info("Retrieving bulk upload statistics for loanType: {}", loanType);
+        return getBulkUploadStats(loanType, false);
+    }
+
+    /**
+     * Get statistics for bulk upload summaries.
+     *
+     * @param loanType Optional loan type filter (INDIVIDUAL or CORPORATE)
+     * @param isDeleted Optional deleted filter
+     * @return BulkUploadStatsResponse containing statistics for all batches
+     */
+    public BulkUploadStatsResponse getBulkUploadStats(LoanTypesEnum loanType, boolean isDeleted) {
+        log.info("Retrieving bulk upload statistics for loanType: {}, isDeleted: {}", loanType, isDeleted);
 
         long totalBatches;
         long approvedBatches;
@@ -1556,25 +1567,21 @@ public class BulkLoanService {
         if (loanType != null) {
             String loanTypeStr = loanType.name();
 
-            // Use Specification to filter by loan type
-            Specification<BulkLoanSummaryModel> loanTypeSpec = (root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("loanType"), loanTypeStr);
-
-            totalBatches = bulkLoanSummaryRepository.count(loanTypeSpec);
-            approvedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.APPROVED.name(), loanTypeStr);
-            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.PENDING_APPROVAL.name(), loanTypeStr);
-            rejectedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.REJECTED.name(), loanTypeStr);
-            failedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.FAILED.name(), loanTypeStr);
-            validatedBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.VALIDATED.name(), loanTypeStr);
-            validatingBatches = bulkLoanSummaryRepository.countByStatusAndLoanType(BulkUploadStatus.VALIDATING.name(), loanTypeStr);
+            totalBatches = bulkLoanSummaryRepository.countByLoanTypeAndIsDeleted(loanTypeStr, isDeleted);
+            approvedBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.APPROVED.name(), loanTypeStr, isDeleted);
+            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), loanTypeStr, isDeleted);
+            rejectedBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.REJECTED.name(), loanTypeStr, isDeleted);
+            failedBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.FAILED.name(), loanTypeStr, isDeleted);
+            validatedBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.VALIDATED.name(), loanTypeStr, isDeleted);
+            validatingBatches = bulkLoanSummaryRepository.countByStatusAndLoanTypeAndIsDeleted(BulkUploadStatus.VALIDATING.name(), loanTypeStr, isDeleted);
         } else {
-            totalBatches = bulkLoanSummaryRepository.count();
-            approvedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.APPROVED.name());
-            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-            rejectedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.REJECTED.name());
-            failedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.FAILED.name());
-            validatedBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATED.name());
-            validatingBatches = bulkLoanSummaryRepository.countByStatus(BulkUploadStatus.VALIDATING.name());
+            totalBatches = bulkLoanSummaryRepository.countByIsDeleted(isDeleted);
+            approvedBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.APPROVED.name(), isDeleted);
+            pendingApprovalBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.PENDING_APPROVAL.name(), isDeleted);
+            rejectedBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.REJECTED.name(), isDeleted);
+            failedBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.FAILED.name(), isDeleted);
+            validatedBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATED.name(), isDeleted);
+            validatingBatches = bulkLoanSummaryRepository.countByStatusAndIsDeleted(BulkUploadStatus.VALIDATING.name(), isDeleted);
         }
 
         BulkUploadStatsResponse stats = BulkUploadStatsResponse.builder()
@@ -1587,8 +1594,8 @@ public class BulkLoanService {
                 .validatingBatches(validatingBatches)
                 .build();
 
-        log.info("Bulk upload statistics for loanType {}: {} total batches, {} approved, {} pending approval, {} rejected",
-                loanType, totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
+        log.info("Bulk upload statistics for loanType {}, isDeleted {}: {} total batches, {} approved, {} pending approval, {} rejected",
+                loanType, isDeleted, totalBatches, approvedBatches, pendingApprovalBatches, rejectedBatches);
 
         return stats;
     }
@@ -1662,4 +1669,3 @@ public class BulkLoanService {
         }
     }
 }
-
