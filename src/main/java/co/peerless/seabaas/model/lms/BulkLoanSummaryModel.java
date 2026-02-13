@@ -76,6 +76,10 @@ public class BulkLoanSummaryModel {
     @Column(name = "lm_created_by")
     private String createdBy;
 
+    @Lob
+    @Column(name = "lm_created_by_id")
+    private UUID createdById;
+
     @Column(name = "lm_date_created")
     private Timestamp dateCreated;
 

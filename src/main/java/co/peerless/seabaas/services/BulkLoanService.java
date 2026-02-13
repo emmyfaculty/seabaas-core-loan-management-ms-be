@@ -16,6 +16,7 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.util.TokenContextHolder;
 import org.springframework.data.domain.Page;
@@ -63,6 +64,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+
+import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 @Service
 public class BulkLoanService {
@@ -448,14 +451,15 @@ public class BulkLoanService {
         }
 
         // Save bulk upload summary
-        saveBulkUploadSummaryForBulkRequest(savedLoans, batchId, loanType, fileName, fileId, fileUrl, uploadFileName, createdBy);
+        saveBulkUploadSummaryForBulkRequest(savedLoans, batchId, loanType, fileName, fileId, fileUrl, uploadFileName, createdBy, userProfile.getId());
 
         log.info("Successfully saved {} bulk loan request records", savedLoans.size());
         return savedLoans;
     }
 
     private void saveBulkUploadSummaryForBulkRequest(List<BulkLoanRequestModel> savedLoans, String batchId, LoanTypesEnum loanType,
-                                                      String fileName, String fileId, String fileUrl, String uploadFileName, String createdBy) {
+                                                      String fileName, String fileId, String fileUrl, String uploadFileName, String createdBy,
+                                                      UUID createdById) {
         int totalCount = savedLoans.size();
         int successfulCount = (int) savedLoans.stream()
                 .filter(loan -> "PENDING".equals(loan.getStatus().name()))
@@ -490,6 +494,7 @@ public class BulkLoanService {
         summary.setFileUrl(fileUrl);
         summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(createdBy);
+        summary.setCreatedById(createdById);
         summary.setDateCreated(now);
         summary.setDateUpdated(now);
 
@@ -586,6 +591,7 @@ public class BulkLoanService {
         summary.setFileUrl(fileUrl);
         summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(createdBy);
+        summary.setCreatedById(userProfile.getId());
         summary.setDateCreated(now);
         summary.setDateUpdated(now);
 
@@ -1449,6 +1455,7 @@ public class BulkLoanService {
         }
 
         log.info("Soft deleting {} bulk loan request(s)", requestIds.size());
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
         List<BulkLoanRequestModel> requests = bulkLoanRequestRepository.findByRequestIdIn(requestIds);
 
@@ -1457,7 +1464,20 @@ public class BulkLoanService {
         }
 
         for (BulkLoanRequestModel request : requests) {
+            if (!Objects.equals(request.getCreatedById(), userProfile.getId())) {
+                throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
+            }
             request.setIsDeleted(true);
+            request.setRequestStatus(RequestStatusEnum.INACTIVE);
+            request.setDeleteBy(userProfile.getUsername());
+            request.setDeletedById(userProfile.getId());
+            request.setDeletedDate(getCurrentTimestamp());
+            request.setApplicationStage(LoanActivityState.DELETED);
+            request.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+            request.setLastModifiedById(userProfile.getId());
+            request.setLastModifiedDate(getCurrentTimestamp());
+            request.setIsLoanRequest(true);
+            request.setIsLoanRecord(false);
         }
 
         bulkLoanRequestRepository.saveAll(requests);
@@ -1510,12 +1530,23 @@ public class BulkLoanService {
             );
         }
 
+        // Ensure requester owns all selected summaries.
+        for (BulkLoanSummaryModel summary : summaries) {
+            if (!Objects.equals(summary.getCreatedById(), userProfile.getId())) {
+                throw new BadRequestException("Deletion denied! You cannot delete a loan that you did not initiate.");
+            }
+        }
+
         // Soft delete all summaries
         for (BulkLoanSummaryModel summary : summaries) {
             summary.setIsDeleted(true);
             summary.setDeletedDate(now);
-            summary.setDeletedById(userProfile.getId());
             summary.setDeletedBy(deletedByName);
+            summary.setDeletedById(userProfile.getId());
+            summary.setDeletedDate(getCurrentTimestamp());
+            summary.setLastModifiedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+            summary.setLastModifiedById(userProfile.getId());
+            summary.setLastModifiedDate(getCurrentTimestamp());
         }
 
         bulkLoanSummaryRepository.saveAll(summaries);
