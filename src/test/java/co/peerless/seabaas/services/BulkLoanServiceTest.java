@@ -639,17 +639,22 @@ class BulkLoanServiceTest {
         @Test
         @DisplayName("Should successfully soft delete bulk loan requests")
         void deleteBulkLoanRequests_Success() {
-            List<UUID> requestIds = List.of(UUID.randomUUID(), UUID.randomUUID());
-            List<BulkLoanRequestModel> requests = createMockBulkLoanRequests(2, LoanStatus.PENDING);
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(requests);
-            when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(requests);
+                List<UUID> requestIds = List.of(UUID.randomUUID(), UUID.randomUUID());
+                List<BulkLoanRequestModel> requests = createMockBulkLoanRequests(2, LoanStatus.PENDING);
+                requests.forEach(request -> request.setCreatedById(mockUserProfile.getId()));
 
-            int deletedCount = bulkLoanService.deleteBulkLoanRequests(requestIds);
+                when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(requests);
+                when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(requests);
 
-            assertEquals(2, deletedCount);
-            verify(bulkLoanRequestRepository).saveAll(requests);
-            assertTrue(requests.stream().allMatch(BulkLoanRequestModel::getIsDeleted));
+                int deletedCount = bulkLoanService.deleteBulkLoanRequests(requestIds);
+
+                assertEquals(2, deletedCount);
+                verify(bulkLoanRequestRepository).saveAll(requests);
+                assertTrue(requests.stream().allMatch(BulkLoanRequestModel::getIsDeleted));
+            }
         }
 
         @Test
@@ -673,13 +678,17 @@ class BulkLoanServiceTest {
         @Test
         @DisplayName("Should throw BadRequestException when no requests found")
         void deleteBulkLoanRequests_NotFound() {
-            List<UUID> requestIds = List.of(UUID.randomUUID());
-            when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(new ArrayList<>());
+            try (MockedStatic<CommonUtil> commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(mockUserProfile);
 
-            BadRequestException exception = assertThrows(BadRequestException.class,
-                    () -> bulkLoanService.deleteBulkLoanRequests(requestIds));
+                List<UUID> requestIds = List.of(UUID.randomUUID());
+                when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(new ArrayList<>());
 
-            assertTrue(exception.getMessage().contains("No bulk loan requests found"));
+                BadRequestException exception = assertThrows(BadRequestException.class,
+                        () -> bulkLoanService.deleteBulkLoanRequests(requestIds));
+
+                assertTrue(exception.getMessage().contains("No bulk loan requests found"));
+            }
         }
     }
 
