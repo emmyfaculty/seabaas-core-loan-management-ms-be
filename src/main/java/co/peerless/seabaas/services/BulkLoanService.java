@@ -407,17 +407,20 @@ public class BulkLoanService {
         if (loan.getRepaymentAcct() == null || loan.getRepaymentAcct().trim().isEmpty()) {
             errors.add("Repayment account is required and must be numeric");
         }
-        if (loan.getRelationshipOfficer() == null || loan.getRelationshipOfficer().trim().isEmpty()) {
+        boolean hasDaoCode = loan.getRelationshipOfficer() != null && !loan.getRelationshipOfficer().trim().isEmpty();
+        if (!hasDaoCode) {
             errors.add("DAO code is required");
-        }
-        if (loan.getRelationshipOfficerName() == null || loan.getRelationshipOfficerName().trim().isEmpty()) {
-            errors.add("Unable to fetch relationship officer details from DAO code - invalid DAO code");
-        }
-        if (loan.getRelationshipOfficerEmail() == null || loan.getRelationshipOfficerEmail().trim().isEmpty()) {
-            errors.add("Unable to fetch relationship officer email from DAO code - invalid DAO code");
-        }
-        if (loan.getRelationshipOfficerBranch() == null || loan.getRelationshipOfficerBranch().trim().isEmpty()) {
-            errors.add("Unable to fetch relationship officer branch from DAO code - invalid DAO code");
+        } else {
+            boolean hasRelationshipOfficerName =
+                    loan.getRelationshipOfficerName() != null && !loan.getRelationshipOfficerName().trim().isEmpty();
+            boolean hasRelationshipOfficerEmail =
+                    loan.getRelationshipOfficerEmail() != null && !loan.getRelationshipOfficerEmail().trim().isEmpty();
+            boolean hasRelationshipOfficerBranch =
+                    loan.getRelationshipOfficerBranch() != null && !loan.getRelationshipOfficerBranch().trim().isEmpty();
+
+            if (!hasRelationshipOfficerName || !hasRelationshipOfficerEmail || !hasRelationshipOfficerBranch) {
+                errors.add("Unable to fetch relationship officer details from DAO code - invalid DAO code");
+            }
         }
 
         return String.join("; ", errors);
