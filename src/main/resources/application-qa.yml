@@ -70,6 +70,9 @@ client:
 
         customer-enquiries-endpoint: ${CUSTOMER_ENQUIRIES_API_URL:https://api-develop.core.bepeerless.co/customer-enquiries-api}
         get-customer-by-id: ${GET_CUSTOMER_BY_ID:/v1/channel/getCustomerByCustomerId}
+
+        fetch-users-by-dao-code-uri: ${FETCH_USER_BY_DAO_CODE_URI:/api/v1/users/get-user-by-dao-code}
+
 feign:
     client:
         config:

@@ -22,6 +22,7 @@ import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
@@ -110,6 +111,8 @@ public class BulkLoanProcessorAsync {
     private final AccountOpeningClient accountOpeningClient;
     private final PropConfigs propConfigs;
     private final LoanUploadMapper loanUploadMapper;
+    private final InAppNotificationService inAppNotificationService;
+    private final EmailNotificationService emailNotificationService;
 
 
     public BulkLoanProcessorAsync(RetrieveUserDetailsService retrieveUserDetailsService,
@@ -127,7 +130,9 @@ public class BulkLoanProcessorAsync {
                                   LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
                                   AccountOpeningClient accountOpeningClient,
                                   PropConfigs propConfigs,
-                                  LoanUploadMapper loanUploadMapper) {
+                                  LoanUploadMapper loanUploadMapper,
+                                  InAppNotificationService inAppNotificationService,
+                                  EmailNotificationService emailNotificationService) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
         this.camsService = camsService;
@@ -147,6 +152,8 @@ public class BulkLoanProcessorAsync {
         this.accountOpeningClient = accountOpeningClient;
         this.propConfigs = propConfigs;
         this.loanUploadMapper = loanUploadMapper;
+        this.inAppNotificationService = inAppNotificationService;
+        this.emailNotificationService = emailNotificationService;
     }
 
     /**
@@ -559,6 +566,8 @@ public class BulkLoanProcessorAsync {
             log.info("Successfully processed bulk loan approval and disbursement for Bulk Loan Request ID: {}, Loan ID: {}",
                     bulkLoanRequest.getRequestId(), createdLoan.getLoanId());
 
+            // Send approval notifications
+            sendBulkLoanApprovalNotification(loanModel, bulkLoanRequest);
 
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
             auditMetaInfoDto.setCustomerName(bulkLoanRequest.getCustomerName());
@@ -1118,13 +1127,43 @@ public class BulkLoanProcessorAsync {
         if (batchId == null) {
             return;
         }
-        
+
         bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
             summary.setStatus(status);
             summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
             bulkLoanSummaryRepository.save(summary);
             log.info("Updated bulk upload summary status to {} for batch ID: {}", status, batchId);
         });
+    }
+
+    /**
+     * Sends in-app and email notifications for bulk loan approval.
+     * Generates notification events and sends emails to loan initiator and approvers.
+     *
+     * @param loanModel The approved loan model
+     * @param bulkLoanRequest The bulk loan request model
+     */
+    private void sendBulkLoanApprovalNotification(LoanModel loanModel, BulkLoanRequestModel bulkLoanRequest) {
+        try {
+            log.info("Sending bulk loan approval notifications for Loan ID: {}, Bulk Loan Request ID: {}",
+                    loanModel.getLoanId(), bulkLoanRequest.getRequestId());
+
+            // Generate & persist in-app notification event
+            inAppNotificationService.generateInAppNotificationEvent(
+                    NotificationEventType.LOAN_APPROVAL_EVENT,
+                    true,
+                    loanModel.getLoanId());
+
+            // Send email notification for successful loan approval
+            if (LoanActivityState.APPROVED.equals(loanModel.getApplicationStage())) {
+                emailNotificationService.sendEmailNotificationOnSuccessfulLoanApprovalAction(loanModel);
+                log.info("Email notification sent for approved bulk loan ID: {}", loanModel.getLoanId());
+            }
+        } catch (Exception e) {
+            log.error("Error sending bulk loan approval notification for Loan ID: {}: {}",
+                    loanModel.getLoanId(), e.getMessage(), e);
+            // Don't fail the approval process if notification fails
+        }
     }
 
 }
