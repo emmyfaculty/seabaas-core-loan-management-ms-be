@@ -23,6 +23,7 @@ client:
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://dev-peerless-seabaas-accountopening.sterling.ng}
         internal-account-opening-uri: ${INTERNAL_ACCOUNT_OPENING_URI:/accountopening/openinternalAccount}
         journal-reversal-uri: ${JOURNAL_REVERSAL_URI:/postjournal/reversal}
+        fetch-product-by-code-endpoint: ${PRODUCT_MGMT_API_URL:https://develop-product-mgt-api.core.bepeerless.co}
         fetch-product-by-code-uri: ${FETCH_PRODUCT_BY_CODE_URI:/v1/product/productCode}
         token-decode-endpoint: ${AUTH_SERVICE_API_URL:https://dev-retailcore-auth-api.sterling.ng}
         token-decode-uri: ${TOKEN_DECODE_URI:/api/v1/auth/decode}

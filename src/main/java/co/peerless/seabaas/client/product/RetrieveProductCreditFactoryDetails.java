@@ -21,12 +21,16 @@ import java.util.UUID;
 public class RetrieveProductCreditFactoryDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
+    private final ProductByCodeRetrieverClient productByCodeRetrieverClient;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ObjectMapper objectMapper;
 
 
-    public RetrieveProductCreditFactoryDetails(ProductRetrieverClient productRetrieverClient, ObjectMapper objectMapper) {
+    public RetrieveProductCreditFactoryDetails(ProductRetrieverClient productRetrieverClient,
+                                               ProductByCodeRetrieverClient productByCodeRetrieverClient,
+                                               ObjectMapper objectMapper) {
         this.productRetrieverClient = productRetrieverClient;
+        this.productByCodeRetrieverClient = productByCodeRetrieverClient;
         this.objectMapper = objectMapper;
     }
 
@@ -72,7 +76,7 @@ public class RetrieveProductCreditFactoryDetails {
         try {
             log.debug("Retrieving product details by code: {}", productCode);
 
-            ResponseEntity<ProductByCodeResponseDto> response = productRetrieverClient.fetchProductByProductCode(productCode);
+            ResponseEntity<ProductByCodeResponseDto> response = productByCodeRetrieverClient.fetchProductByProductCode(productCode);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 ProductByCodeResponseDto productByCodeResponse = response.getBody();

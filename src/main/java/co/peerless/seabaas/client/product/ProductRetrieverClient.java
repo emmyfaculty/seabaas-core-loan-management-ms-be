@@ -3,7 +3,6 @@ package co.peerless.seabaas.client.product;
 import co.peerless.seabaas.configs.FeignClientConfig;
 import co.peerless.seabaas.dto.IndividualObligorResponse;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
-import co.peerless.seabaas.dto.ProductByCodeResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
@@ -18,9 +17,6 @@ import java.util.UUID;
 public interface ProductRetrieverClient {
     @GetMapping(value = "${client.integrations.fetch-product-uri}/{productId}",produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId);
-
-    @GetMapping(value = "/v1/product/productCode/{productCode}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ProductByCodeResponseDto> fetchProductByProductCode(@PathVariable("productCode") String productCode);
 
     @GetMapping(value = "${client.integrations.fetch-obligor-limit-uri}/{customerCategory}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ObligorLimitResponseDto> fetchObligorLimitDetails(@PathVariable("customerCategory") String customerCategory, @RequestHeader("Authorization")  String token);
