@@ -10,6 +10,8 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
+import co.peerless.seabaas.enums.MoratoriumDuration;
+import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
@@ -35,7 +37,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -192,5 +196,107 @@ class LoanRepaymentScheduleServiceV1Test {
 
         assertEquals(LocalDate.of(2026, 3, 12), schedule.get(1).getScheduleStartDate());
         assertEquals(LocalDate.of(2026, 4, 12), schedule.get(1).getDueDate());
+    }
+
+    private void executeWithMoratorium(MoratoriumDuration duration, int moratoriumValue, String moratoriumPeriod, LocalDate scheduledDate) {
+        ReflectionTestUtils.setField(service, "log", log);
+        ReflectionTestUtils.setField(service, "isFiscalPeriodEnabled", false);
+
+        LocalDate businessDate = LocalDate.of(2026, 2, 12);
+
+        EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
+        businessData.setDate(businessDate.toString());
+        when(camsService.eocDate()).thenReturn(businessData);
+        when(fiscalPolicyService.isBusinessDay(scheduledDate)).thenReturn(true);
+        when(fiscalPolicyService.isWithinCurrentFiscalYear(scheduledDate)).thenReturn(true);
+
+        ProductResponseDto product = new ProductResponseDto();
+        ProductResponseDto.ProductDataDto productData = new ProductResponseDto.ProductDataDto();
+        productData.setId(UUID.randomUUID());
+        product.setResponseData(productData);
+        org.mockito.Mockito.lenient().when(productDetails.retrieveProductDetails(org.mockito.ArgumentMatchers.any())).thenReturn(product);
+
+        LoanModel loan = new LoanModel();
+        loan.setLoanId(UUID.randomUUID());
+        loan.setProductId(UUID.randomUUID());
+        loan.setLoanAccount("0001112223");
+        loan.setCurrency("NGN");
+        loan.setPrincipal(new BigDecimal("100000"));
+        loan.setInterestRate(new BigDecimal("12"));
+        loan.setRepaymentPattern(LoanRepaymentPattern.FIXED);
+        loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
+        loan.setTenorValue(2);
+        loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+        loan.setIsMoratoriumReq(true);
+        loan.setMoratoriumValue(moratoriumValue);
+        loan.setMoratoriumPeriod(moratoriumPeriod);
+        loan.setMoratoriumDuration(duration);
+        loan.setIsSlab(false);
+        loan.setInterestValueScheduledDate(Timestamp.valueOf(scheduledDate.atStartOfDay()));
+        loan.setBookingDate(Timestamp.valueOf(businessDate.atStartOfDay()));
+        loan.setCustomerNumber("CUST-1");
+        loan.setAcctNo("0011223344");
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        UserProfileDto user = new UserProfileDto();
+        user.setId(UUID.randomUUID());
+        user.setFirstname("Test");
+        user.setLastname("User");
+        user.setEmail("test@example.com");
+        user.setTenant_id(UUID.randomUUID().toString());
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class, CALLS_REAL_METHODS);
+             MockedStatic<SpringContext> springContextMock = org.mockito.Mockito.mockStatic(SpringContext.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentHttpServletRequest).thenReturn(request);
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(user);
+            commonUtilMock.when(() -> CommonUtil.getComputeDays(product))
+                    .thenReturn(Map.of("year", 365, "computeType", "ACTUAL_365"));
+            springContextMock.when(() -> SpringContext.getBean(LoggerUtil.class)).thenReturn(log);
+
+            service.generateLoanRepaymentSchedule(loan, true, false, false, false, BigDecimal.ZERO);
+        }
+    }
+
+    @Test
+    void moratoriumIncludedInTenor_throwsWhenBackdatedGapLessThanMoratoriumDays() {
+        // businessDate=2026-02-12, scheduledDate=2026-02-01 => backdated by 11 days, moratorium=1 MONTHS=30 days => should throw
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                executeWithMoratorium(MoratoriumDuration.INCLUDED_IN_LOAN, 1, "MONTHS", LocalDate.of(2026, 2, 1))
+        );
+        assertEquals("The backdated loan effective date must be earlier than the current business date by at least the moratorium period selected. Please adjust your backdated effective date or moratorium period.", ex.getMessage());
+    }
+
+    @Test
+    void moratoriumNotIncludedInTenor_doesNotThrowWhenBackdated() {
+        // businessDate=2026-02-12, scheduledDate=2026-02-01 => backdated by 11 days, moratorium=1 MONTHS=30 days
+        // BUT NOT_INCLUDED_IN_LOAN => validation should be skipped, no exception
+        assertDoesNotThrow(() ->
+                executeWithMoratorium(MoratoriumDuration.NOT_INCLUDED_IN_LOAN, 1, "MONTHS", LocalDate.of(2026, 2, 1))
+        );
+    }
+
+    @Test
+    void moratoriumIncludedInTenor_throwsWhenEffectiveDateIsWellInThePast() {
+        // businessDate=2026-02-12, scheduledDate=2026-01-20 => backdated by 23 days, moratorium=1 MONTHS=30 days => should throw
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                executeWithMoratorium(MoratoriumDuration.INCLUDED_IN_LOAN, 1, "MONTHS", LocalDate.of(2026, 1, 20))
+        );
+        assertEquals("The backdated loan effective date must be earlier than the current business date by at least the moratorium period selected. Please adjust your backdated effective date or moratorium period.", ex.getMessage());
+    }
+
+    @Test
+    void moratoriumIncludedInTenor_doesNotThrowWhenBackdatedGapSufficient() {
+        // businessDate=2026-02-12, scheduledDate=2026-01-01 => backdated by 42 days, moratorium=1 MONTHS=30 days => should pass
+        assertDoesNotThrow(() ->
+                executeWithMoratorium(MoratoriumDuration.INCLUDED_IN_LOAN, 1, "MONTHS", LocalDate.of(2026, 1, 1))
+        );
+    }
+
+    @Test
+    void moratoriumIncludedInTenor_doesNotThrowWhenEffectiveDateIsFuture() {
+        // businessDate=2026-02-12, scheduledDate=2026-03-20 => future date, validation should be skipped
+        assertDoesNotThrow(() ->
+                executeWithMoratorium(MoratoriumDuration.INCLUDED_IN_LOAN, 1, "MONTHS", LocalDate.of(2026, 3, 20))
+        );
     }
 }
