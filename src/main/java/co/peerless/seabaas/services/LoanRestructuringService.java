@@ -526,7 +526,11 @@ public class LoanRestructuringService {
                     BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
                     BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
-                    model.setPrincipalPaid(obpps.getPrincipalPaid());
+
+                    BigDecimal currentPrincipalPaid = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
+                    BigDecimal obppstPrincipalPaid = obpps.getPrincipalPaid() != null ? obpps.getPrincipalPaid() : BigDecimal.ZERO;
+
+                    model.setPrincipalPaid(currentPrincipalPaid.add(obppstPrincipalPaid));
                     model.setPaymentStatus(LoanRepaymentStatus.RESCHEDULED);
                     if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
                         model.setPaymentStatus(LoanRepaymentStatus.PAID);
@@ -534,6 +538,7 @@ public class LoanRestructuringService {
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                     BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                     model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
+                    model.setTotalAmount(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
                     break;
                 }
                 if (!loanRestructuring.getGenerateAccount()) {
@@ -549,10 +554,16 @@ public class LoanRestructuringService {
                     model.setDeleted(true);
                     model.setDeleteBy(loanRestructuring.getReviewedBy());
                     model.setDeletedById(loanRestructuring.getReviewedById());
+                    BigDecimal currentPrincipalPaid1 = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
+                    BigDecimal obppstPrincipalPaid1 = obpps.getPrincipalPaid() != null ? obpps.getPrincipalPaid() : BigDecimal.ZERO;
+
+                    model.setPrincipalPaid(currentPrincipalPaid1.add(obppstPrincipalPaid1));
+
                     model.setDeletedDate(LocalDateTime.now());
                     BigDecimal currentPenaltyPaid2 = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                     BigDecimal obppsPenaltyPaid2 = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                     model.setPenaltyPaid(currentPenaltyPaid2.add(obppsPenaltyPaid2));
+                    model.setTotalAmount(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
                 }
             }
         }

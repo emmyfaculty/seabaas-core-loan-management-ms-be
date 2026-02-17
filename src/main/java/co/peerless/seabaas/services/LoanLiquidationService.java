@@ -58,7 +58,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -331,7 +333,7 @@ public class LoanLiquidationService {
                         loanLiquidationModel, auditMetaInfoDto,loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION
                                 ? FULL_LOAN_OVERDRAWING : FULL_LOAN_LIQUIDATION);
 
-                persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+                persistLoanRepaymentScheduleForFullLiquidation(loanOutstandingBalanceDto);
 
                 loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
                 loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
@@ -1144,15 +1146,18 @@ public class LoanLiquidationService {
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
             for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
                 if (model.getId().equals(obpps.getScheduleId())) {
-                    model.setTotalAmountPaid(obpps.getTotalAmountPaid());
+                    BigDecimal totalAmountPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                    model.setTotalAmountPaid(totalAmountPaid.add(obpps.getTotalAmountPaid()));
                     BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                    BigDecimal currentPrincipalPaid = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
                     BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
-                    model.setPrincipalPaid(obpps.getPrincipalPaid());
+                    model.setPrincipalPaid(currentPrincipalPaid.add(obpps.getPrincipalPaid()));
                     model.setPaymentStatus(obpps.getPaymentStatus());
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                     BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                     model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
+                    model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
                     model.setDateFullyPaid(LocalDate.now());
                     break;
                 }
@@ -1161,6 +1166,39 @@ public class LoanLiquidationService {
         }
         loanRepaymentScheduleRepository.saveAll(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
 
+    }
+
+
+
+    private void persistLoanRepaymentScheduleForFullLiquidation(LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
+        Map<UUID, OutstandingBalPaidPerScheduleDto> paidPerScheduleById = new HashMap<>();
+        for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
+            if (obpps.getScheduleId() != null && !paidPerScheduleById.containsKey(obpps.getScheduleId())) {
+                paidPerScheduleById.put(obpps.getScheduleId(), obpps);
+            }
+        }
+
+        for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
+            OutstandingBalPaidPerScheduleDto obpps = paidPerScheduleById.get(model.getId());
+            if (obpps != null) {
+                BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
+                BigDecimal obppsPrincipalPaid = obpps.getPrincipalPaid() != null ? obpps.getPrincipalPaid() : BigDecimal.ZERO;
+                BigDecimal currentPrincipalPaid = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
+                BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
+                model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
+                model.setPrincipalPaid(currentPrincipalPaid.add(obppsPrincipalPaid));
+                model.setPaymentStatus(obpps.getPaymentStatus());
+                BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
+                BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
+                model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
+                model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
+                model.setDateFullyPaid(LocalDate.now());
+            }
+        }
+
+        List<LoanRepaymentScheduleModel> model1 =  loanOutstandingBalanceDto.getLoanRepaymentSchedule();
+
+        loanRepaymentScheduleRepository.saveAll(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
     }
 
 }
