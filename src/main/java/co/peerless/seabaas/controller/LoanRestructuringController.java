@@ -8,7 +8,6 @@ import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.RestructuringLoanResponseDto;
-import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.services.LoanRestructuringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
