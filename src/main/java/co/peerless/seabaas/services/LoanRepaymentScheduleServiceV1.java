@@ -262,8 +262,7 @@ public class LoanRepaymentScheduleServiceV1 {
             }
             if (cycleAnchor == null) {
                 throw new BadRequestException(
-                        "Cannot determine cycle anchor for loan modification. " +
-                                "Repayment start date, interest value scheduled date, or disburse date is required."
+                        "Repayment start date, interest value scheduled date, or disburse date is required."
                 );
             }
 
