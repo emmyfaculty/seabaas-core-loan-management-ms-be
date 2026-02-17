@@ -16,7 +16,6 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
-import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
@@ -60,7 +59,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 import static co.peerless.seabaas.util.CommonUtil.DAYS_IN_MONTH;
@@ -121,7 +119,8 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
         LoanModel loanOptional = null;
-        LoanRequestModel reqOptional = null;;
+        LoanRequestModel reqOptional = null;
+        ;
 
         if (isLoanRequest) {
             log.info("Loan Request ID: {}", loanId);
@@ -131,7 +130,6 @@ public class LoanRepaymentScheduleServiceV1 {
             log.info("Loan ID: {}", loanId);
             loanOptional = loanRepository.findById(loanId).orElseThrow(() -> new BadRequestException("Loan not found"));
         }
-
 
 
         if (!(loanOptional == null)) {
@@ -231,15 +229,15 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanModification,
                                                                         Boolean isPartialLiquidation,
                                                                         Boolean moveAccrualsToNewSchedule,
-        BigDecimal totalDisbursedAmount) {
+                                                                        BigDecimal totalDisbursedAmount) {
 
-        validateLoanDetails(loanDetails);
+        validateLoanDetails(loanDetails, isLoanRequest);
         LocalDate businessDate = getAndValidateBusinessDate();
         LocalDate startDate = businessDate;
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         BigDecimal loanPrincipal = loanDetails.getPrincipal();
 
-        if (!isLoanModification &&  loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+        if (!isLoanModification && loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
             startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
         }
         if (!isLoanModification && loanDetails.getInterestValueScheduledDate() != null) {
@@ -259,51 +257,51 @@ public class LoanRepaymentScheduleServiceV1 {
                 cycleAnchor = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
             }
             if (cycleAnchor == null && loanDetails.getDisburseDate() != null
-                && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
+                    && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 cycleAnchor = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
             }
             if (cycleAnchor == null) {
                 throw new BadRequestException(
-                    "Cannot determine cycle anchor for loan modification. " +
-                    "Repayment start date, interest value scheduled date, or disburse date is required."
+                        "Cannot determine cycle anchor for loan modification. " +
+                                "Repayment start date, interest value scheduled date, or disburse date is required."
                 );
             }
 
             // Validate not during moratorium
             if (loanDetails.getIsMoratoriumReq() != null && loanDetails.getIsMoratoriumReq()) {
                 throw new BadRequestException(
-                    "Loan modification during active moratorium period is not supported"
+                        "Loan modification during active moratorium period is not supported"
                 );
             }
 
             // Validate not using custom/slab schedules
             if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
                 throw new BadRequestException(
-                    "Loan modification not supported for custom slab-based schedules. " +
-                    "Use the custom date range mechanism for modifications."
+                        "Loan modification not supported for custom slab-based schedules. " +
+                                "Use the custom date range mechanism for modifications."
                 );
             }
 
             if (LoanRepaymentFrequency.CUSTOM.equals(loanDetails.getRepaymentFrequency())) {
                 throw new BadRequestException(
-                    "Loan modification not supported for CUSTOM repayment frequency. " +
-                    "Use standard frequencies (MONTHLY, QUARTERLY, etc.) or slab mechanism."
+                        "Loan modification not supported for CUSTOM repayment frequency. " +
+                                "Use standard frequencies (MONTHLY, QUARTERLY, etc.) or slab mechanism."
                 );
             }
 
             // Calculate loan end date
             LocalDate endDate = calculateLoanEndDate(
-                startDate,
-                loanDetails.getTenorValue(),
-                loanDetails.getTenorPeriod().name()
+                    startDate,
+                    loanDetails.getTenorValue(),
+                    loanDetails.getTenorPeriod().name()
             );
 
             // Calculate next scheduled due date based on original cycle
             LocalDate nextDueDate = calculateNextScheduledDueDate(
-                startDate,  // Current business date (modification date)
-                cycleAnchor,
-                loanDetails.getRepaymentFrequency(),
-                endDate
+                    startDate,  // Current business date (modification date)
+                    cycleAnchor,
+                    loanDetails.getRepaymentFrequency(),
+                    endDate
             );
 
             // Calculate partial period days
@@ -905,7 +903,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         ? loanDetails.getMoratoriumValue() : 0);
 
         LocalDate tenorAnchorStartDate = context.getTenorAnchorStartDate(startDate);
-        LocalDate endDate = calculateLoanEndDate(tenorAnchorStartDate, tenor,  loanDetails.getTenorPeriod().name());
+        LocalDate endDate = calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
         int originalTotalPeriods = 0;
         if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
             List<CustomRepaymentDateRange> repaymentDateRange = loanDetails.getRepaymentDateRange();
@@ -1132,7 +1130,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
                 schedule.add(dto);
             }
-        }catch (Exception e) {
+        } catch (Exception e) {
             e.printStackTrace();
         }
         return schedule;
@@ -1620,8 +1618,6 @@ public class LoanRepaymentScheduleServiceV1 {
                                                                         Boolean isLoanModification, Boolean isPartialLiquidation, Boolean moveAccrualsToNewSchedule) {
 
 
-
-
         if (request.isTemporary()) {
             LoanModel requestModel = new LoanModel();
             requestModel.setInterestRate(request.getInterestRate());
@@ -1658,11 +1654,10 @@ public class LoanRepaymentScheduleServiceV1 {
                     .calculate(oldLoanRequest, true);
 
 
-
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(request, oldLoanRequest, loanOutstandingBalanceDto);
 
 
-            if(shouldGenerateNewSchedule) {
+            if (shouldGenerateNewSchedule) {
                 LoanTermsDto loanTermRequest = new LoanTermsDto();
                 loanTermRequest.setPrincipal(request.getPrincipal());
                 loanTermRequest.setTenorValue(request.getTenorValue());
@@ -1707,7 +1702,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 oldLoanRequest.setIsSlab(false);
                 return generateLoanRepaymentSchedule(oldLoanRequest, isLoanRequest,
                         isLoanModification, isPartialLiquidation, moveAccrualsToNewSchedule, request.getPrincipal());
-            }else  {
+            } else {
                 return loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(oldLoanRequest.getLoanId())
                         .stream()
                         .map(model -> {
@@ -1925,7 +1920,7 @@ public class LoanRepaymentScheduleServiceV1 {
         return calculatedDueDate;
     }
 
-    private void validateLoanDetails(LoanModel loan) {
+    private void validateLoanDetails(LoanModel loan, boolean isLoanRequest) {
         if (loan.getRepaymentPattern() == null || loan.getRepaymentFrequency() == null
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
@@ -1944,6 +1939,28 @@ public class LoanRepaymentScheduleServiceV1 {
                 && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
         }
+        // Validate that the gap between interestValueScheduledDate and booking date is not less than the moratorium duration
+        if (isLoanRequest && Boolean.TRUE.equals(loan.getIsMoratoriumReq())
+                && loan.getMoratoriumValue() != null && loan.getMoratoriumValue() > 0
+                && loan.getMoratoriumPeriod() != null
+                && loan.getInterestValueScheduledDate() != null
+                && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loan.getMoratoriumDuration())) {
+            LocalDate bookingDate = getAndValidateBusinessDate();
+            LocalDate scheduledDate = loan.getInterestValueScheduledDate().toLocalDateTime().toLocalDate();
+
+            if (scheduledDate.isBefore(bookingDate)) {
+                long daysBetween = java.time.temporal.ChronoUnit.DAYS.between(scheduledDate, bookingDate);
+                int moratoriumDays = convertPeriodToDays(loan.getMoratoriumValue(), loan.getMoratoriumPeriod(), 365);
+
+                if (daysBetween < moratoriumDays) {
+                    log.error("The gap between interestValueScheduledDate ({}) and booking date ({}) is {} days, " +
+                                    "which is less than the moratorium duration of {} days (moratoriumValue: {}, moratoriumPeriod: {})",
+                            scheduledDate, bookingDate, daysBetween, moratoriumDays, loan.getMoratoriumValue(), loan.getMoratoriumPeriod());
+                    throw new BadRequestException("The backdated loan effective date must be earlier than the current business date by at least the moratorium period selected. Please adjust your backdated effective date or moratorium period.");
+                }
+            }
+        }
+
     }
 
 
@@ -2459,20 +2476,20 @@ public class LoanRepaymentScheduleServiceV1 {
      *
      * @param currentDate The modification date (current business date)
      * @param cycleAnchor The original repayment start date (cycle anchor)
-     * @param frequency The repayment frequency
+     * @param frequency   The repayment frequency
      * @param loanEndDate The loan maturity date
      * @return The next scheduled due date maintaining the original cycle
      */
     private LocalDate calculateNextScheduledDueDate(
-        LocalDate currentDate,
-        LocalDate cycleAnchor,
-        LoanRepaymentFrequency frequency,
-        LocalDate loanEndDate
+            LocalDate currentDate,
+            LocalDate cycleAnchor,
+            LoanRepaymentFrequency frequency,
+            LocalDate loanEndDate
     ) {
         // Edge case: modification on exact cycle date
         if (currentDate.equals(cycleAnchor)) {
             LocalDate nextCycle = calculateDueDate(
-                loanEndDate, cycleAnchor, frequency.name(), 1, 1, null, false
+                    loanEndDate, cycleAnchor, frequency.name(), 1, 1, null, false
             );
             return nextCycle.isAfter(loanEndDate) ? loanEndDate : nextCycle;
         }
@@ -2489,7 +2506,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 case BI_ANNUALLY -> preserveDayOfMonth(tempDate.plusMonths(6), cycleAnchor.getDayOfMonth());
                 case ANNUALLY -> preserveDayOfMonth(tempDate.plusYears(1), cycleAnchor.getDayOfMonth());
                 case CUSTOM -> throw new BadRequestException(
-                    "CUSTOM frequency requires special handling - use isSlab mechanism for modifications"
+                        "CUSTOM frequency requires special handling - use isSlab mechanism for modifications"
                 );
             };
 
@@ -2509,7 +2526,7 @@ public class LoanRepaymentScheduleServiceV1 {
             case BI_ANNUALLY -> preserveDayOfMonth(tempDate.plusMonths(6), cycleAnchor.getDayOfMonth());
             case ANNUALLY -> preserveDayOfMonth(tempDate.plusYears(1), cycleAnchor.getDayOfMonth());
             case CUSTOM -> throw new BadRequestException(
-                "CUSTOM frequency not supported in standard modification flow"
+                    "CUSTOM frequency not supported in standard modification flow"
             );
         };
 
