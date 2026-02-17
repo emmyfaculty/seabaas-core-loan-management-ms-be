@@ -1149,8 +1149,8 @@ public class LoanLiquidationService {
                     BigDecimal totalAmountPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
                     model.setTotalAmountPaid(totalAmountPaid.add(obpps.getTotalAmountPaid()));
                     BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
-                    BigDecimal currentPrincipalPaid = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
                     BigDecimal obppsInterestPaid = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
+                    BigDecimal currentPrincipalPaid = model.getPrincipalPaid() != null ? model.getPrincipalPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid.add(obppsInterestPaid));
                     model.setPrincipalPaid(currentPrincipalPaid.add(obpps.getPrincipalPaid()));
                     model.setPaymentStatus(obpps.getPaymentStatus());
