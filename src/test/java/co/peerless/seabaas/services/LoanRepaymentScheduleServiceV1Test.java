@@ -172,6 +172,13 @@ class LoanRepaymentScheduleServiceV1Test {
     private List<LoanRepaymentScheduleDto> executeModificationSchedule(UUID loanId,
                                                                         boolean moveAccrualsToNewSchedule,
                                                                         List<LoanRepaymentScheduleModel> existingSchedules) {
+        return executeModificationSchedule(loanId, true, moveAccrualsToNewSchedule, existingSchedules);
+    }
+
+    private List<LoanRepaymentScheduleDto> executeModificationSchedule(UUID loanId,
+                                                                        boolean isLoanRequest,
+                                                                        boolean moveAccrualsToNewSchedule,
+                                                                        List<LoanRepaymentScheduleModel> existingSchedules) {
         ReflectionTestUtils.setField(service, "log", log);
         ReflectionTestUtils.setField(service, "isFiscalPeriodEnabled", false);
 
@@ -236,7 +243,7 @@ class LoanRepaymentScheduleServiceV1Test {
             springContextMock.when(() -> SpringContext.getBean(LoggerUtil.class)).thenReturn(log);
 
             return service.generateLoanRepaymentSchedule(
-                    loan, true, true, false, moveAccrualsToNewSchedule, loan.getPrincipal()
+                    loan, isLoanRequest, true, false, moveAccrualsToNewSchedule, loan.getPrincipal()
             );
         }
     }
@@ -773,5 +780,24 @@ class LoanRepaymentScheduleServiceV1Test {
         assertTrue(result.size() > 3);
         assertTrue(result.subList(3, result.size()).stream()
                 .allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus())));
+    }
+
+    @Test
+    void modification_persistsWhenNotPreview() {
+        // isLoanRequest=false (actual modification, not preview):
+        // - deleteNotDueByLoanId must be called to remove only NOT_DUE rows
+        // - deleteByLoanId must NOT be called (kept non-NOT_DUE rows stay in DB)
+        // - saveAll must be called with the new generated entries
+        UUID loanId = UUID.randomUUID();
+        List<LoanRepaymentScheduleModel> existing = List.of(
+                buildScheduleModel(loanId, LocalDate.of(2026, 3, 5), LoanRepaymentStatus.DUE, null),
+                buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("100"))
+        );
+
+        executeModificationSchedule(loanId, false, false, existing);
+
+        verify(loanRepaymentScheduleRepository).deleteNotDueByLoanId(loanId);
+        verify(loanRepaymentScheduleRepository, never()).deleteByLoanId(any());
+        verify(loanRepaymentScheduleRepository).saveAll(any());
     }
 }
