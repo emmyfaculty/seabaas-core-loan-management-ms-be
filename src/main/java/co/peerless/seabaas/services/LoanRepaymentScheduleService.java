@@ -93,6 +93,7 @@ import static co.peerless.seabaas.util.CommonUtil.WEEKS_IN_YEAR;
 import static co.peerless.seabaas.util.CommonUtil.convertLoanTenorToRepaymentFrequencyPeriod;
 import static co.peerless.seabaas.util.CommonUtil.getLocalDate;
 import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
+import static co.peerless.seabaas.util.CommonUtil.safeDecimal;
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
 /**
@@ -1510,9 +1511,11 @@ public class LoanRepaymentScheduleService {
 
             LoanRepaymentScheduleDto loanRepaymentScheduleDto = new LoanRepaymentScheduleDto();
             loanRepaymentScheduleDto.setDueDate(loanRepaymentScheduleModel.getDueDate());
+            loanRepaymentScheduleDto.setPenaltyPaid(safeDecimal(loanRepaymentScheduleModel.getPenaltyPaid()));
             loanRepaymentScheduleDto.setTotalAmount(loanRepaymentScheduleModel.getTotalAmount());
             loanRepaymentScheduleDto.setPrincipal(loanRepaymentScheduleModel.getPrincipal());
             loanRepaymentScheduleDto.setInterest(loanRepaymentScheduleModel.getInterest());
+            loanRepaymentScheduleDto.setInterestPaid(safeDecimal(loanRepaymentScheduleModel.getInterestPaid()));
             loanRepaymentScheduleDto.setPaymentStatus(loanRepaymentScheduleModel.getPaymentStatus());
             loanRepaymentScheduleDto.setCreatedBy(loanRepaymentScheduleModel.getCreatedBy());
             loanRepaymentScheduleDto.setCreatedById(loanRepaymentScheduleModel.getCreatedById());
@@ -1526,8 +1529,6 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
             loanRepaymentScheduleDto.setDateFullyPaid(loanRepaymentScheduleModel.getDateFullyPaid());
             loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
-            loanRepaymentScheduleDto
-                    .setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
             BigDecimal outStandingFeesBalance = loanRepaymentScheduleModel.getFees() == null ? BigDecimal.ZERO
                     : loanRepaymentScheduleModel.getFees()
                             .subtract(loanRepaymentScheduleModel.getFeesPaid() == null ? BigDecimal.ZERO
@@ -1541,8 +1542,18 @@ public class LoanRepaymentScheduleService {
                             .subtract(loanRepaymentScheduleModel.getPenaltyPaid() == null ? BigDecimal.ZERO
                                     : loanRepaymentScheduleModel.getPenaltyPaid());
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
-            loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
-            loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+            boolean isPastMaturity = loan.getLoanMaturityDate() != null && loan.getLoanMaturityDate().toLocalDateTime().toLocalDate().isBefore(LocalDate.now());
+            boolean isNotPaid = !List.of(LoanRepaymentStatus.PAID, LoanRepaymentStatus.FULL_LIQUIDATION).contains(loanRepaymentScheduleModel.getPaymentStatus());
+
+            if (isPastMaturity && isNotPaid) {
+                loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getInterestPaid())));
+                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getPenaltyPaid())));
+                loanRepaymentScheduleDto.setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().subtract(loanRepaymentScheduleModel.getPrincipalPaid()));
+            }else {
+                loanRepaymentScheduleDto.setOutstandingInterestBalance(BigDecimal.ZERO);
+                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
+                loanRepaymentScheduleDto.setOutstandingPrincialBalance(BigDecimal.ZERO);
+            }
             loanRepaymentScheduleDto.setDeferredInterest(loanRepaymentScheduleModel.getDeferredInterest());
             loanRepaymentScheduleDto.setPeriodsInDay(loanRepaymentScheduleModel.getPeriodsInDay());
             if(loan.getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE) &&  loan.getIsMoratoriumReq()
@@ -1550,8 +1561,7 @@ public class LoanRepaymentScheduleService {
                 loanRepaymentScheduleDto.setTotalOutstandingBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
             } else {
                 loanRepaymentScheduleDto.setTotalOutstandingBalance(
-                        handleNullPointer(loanRepaymentScheduleModel != null && loanRepaymentScheduleModel.getOutstandingPrincipalBalance() != null ?
-                                loanRepaymentScheduleModel.getOutstandingPrincipalBalance() : null).add(outStandingFeesBalance)
+                        safeDecimal(loanRepaymentScheduleModel.getOutstandingPrincipalBalance()).add(outStandingFeesBalance)
                                 .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
             }
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
