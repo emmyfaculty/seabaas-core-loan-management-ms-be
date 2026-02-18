@@ -376,7 +376,6 @@ public class LoanRepaymentScheduleServiceV1 {
         }
 
         if (Boolean.TRUE.equals(isLoanModification)
-                && moveAccrualsToNewSchedule
                 && loanDetails.getLoanId() != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
@@ -1622,7 +1621,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
                                              Boolean isLoanModification) {
 
-        if (Boolean.TRUE.equals(isLoanModification) && moveAccrualsToNewSchedule && loanId != null) {
+        if (Boolean.TRUE.equals(isLoanModification) && loanId != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
