@@ -2,12 +2,13 @@ package co.peerless.seabaas.client.product;
 
 import co.peerless.seabaas.dto.IndividualObligorResponse;
 import co.peerless.seabaas.dto.ObligorLimitResponseDto;
-import co.peerless.seabaas.dto.ProductByCodeResponseDto;
 import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.exceptions.InternalErrorException;
 import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.exceptions.UnProcessableEntityException;
+import co.peerless.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -21,24 +22,22 @@ import java.util.UUID;
 public class RetrieveProductCreditFactoryDetails {
 
     private final ProductRetrieverClient productRetrieverClient;
-    private final ProductByCodeRetrieverClient productByCodeRetrieverClient;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
     private final ObjectMapper objectMapper;
 
 
     public RetrieveProductCreditFactoryDetails(ProductRetrieverClient productRetrieverClient,
-                                               ProductByCodeRetrieverClient productByCodeRetrieverClient,
                                                ObjectMapper objectMapper) {
         this.productRetrieverClient = productRetrieverClient;
-        this.productByCodeRetrieverClient = productByCodeRetrieverClient;
         this.objectMapper = objectMapper;
     }
 
     public ProductResponseDto retrieveProductDetails(UUID productId)  {
 
         try {
+            String token = CommonUtil.getCurrentUserToken();
 
-            ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId);
+            ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductDetails(productId, token);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 if (Objects.requireNonNull(response.getBody()).getResponseData().getAccountingEntries().isEmpty()) {
@@ -72,35 +71,17 @@ public class RetrieveProductCreditFactoryDetails {
      * @throws UnProcessableEntityException if product configuration is incomplete
      * @throws InternalErrorException for other errors
      */
-    public ProductResponseDto retrieveProductDetailsByCode(String productCode) {
+    public ProductResponseDto retrieveProductDetailsByCode(String productCode, String token) {
         try {
             log.debug("Retrieving product details by code: {}", productCode);
 
-            ResponseEntity<ProductByCodeResponseDto> response = productByCodeRetrieverClient.fetchProductByProductCode(productCode);
+            ResponseEntity<ProductResponseDto> response = productRetrieverClient.fetchProductByProductCode(productCode, token);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                ProductByCodeResponseDto productByCodeResponse = response.getBody();
-
-                if (productByCodeResponse.getData() == null) {
-                    throw new NotFoundException("Product with product code: " + productCode + " not found");
-                }
-
-                // Map ProductByCodeResponseDto to ProductResponseDto
-                ProductResponseDto productResponse = mapToProductResponseDto(productByCodeResponse);
-
-                // Validate product configuration (same as retrieveProductDetails)
-                if (productResponse.getResponseData().getAccountingEntries() == null ||
-                    productResponse.getResponseData().getAccountingEntries().isEmpty()) {
-                    throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [code=" + productCode + "]. " +
-                            "Please link the product to required accounting entries and try again.");
-                }
-                if (productResponse.getResponseData().getProductEligibilityCriteria() == null) {
-                    throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [code=" + productCode + "]. " +
-                            "Please ensure that Eligibility criteria is configured and try again.");
-                }
+                ProductResponseDto productByCodeResponse = getProductResponseDto(productCode, response);
 
                 log.debug("Successfully retrieved product details for code: {}", productCode);
-                return productResponse;
+                return productByCodeResponse;
             } else if (response.getStatusCode().is4xxClientError()) {
                 throw new NotFoundException("Product with product code: " + productCode + " not found");
             } else {
@@ -116,38 +97,23 @@ public class RetrieveProductCreditFactoryDetails {
         }
     }
 
-    /**
-     * Maps ProductByCodeResponseDto to ProductResponseDto for compatibility with existing code
-     */
-    private ProductResponseDto mapToProductResponseDto(ProductByCodeResponseDto productByCodeResponse) {
-        ProductResponseDto productResponse = new ProductResponseDto();
-        productResponse.setStatus(productByCodeResponse.getStatus() != null && productByCodeResponse.getStatus().equals("success"));
-        productResponse.setResponseCode(200);
-        productResponse.setResponseMessage(productByCodeResponse.getMessage());
+    @NotNull
+    private static ProductResponseDto getProductResponseDto(String productCode, ResponseEntity<ProductResponseDto> response) {
+        ProductResponseDto productByCodeResponse = response.getBody();
 
-        ProductResponseDto.ProductDataDto productData = new ProductResponseDto.ProductDataDto();
-        ProductByCodeResponseDto.ProductData sourceData = productByCodeResponse.getData();
-
-        if (sourceData != null) {
-            productData.setId(sourceData.getProductId());
-            productData.setName(sourceData.getName());
-            productData.setCode(sourceData.getCode());
-            productData.setDescription(sourceData.getDescription());
-            productData.setCurrency(sourceData.getCurrency());
-            productData.setCurrencyId(sourceData.getCurrencyId());
-            productData.setProductCategoryId(sourceData.getProductCategoryId());
-            productData.setProductCategoryName(sourceData.getProductCategory());
-            productData.setProductTypeId(sourceData.getProductTypeId());
-            productData.setProductTypeName(sourceData.getProductTypeName());
-            productData.setDateCreated(sourceData.getCreatedAt());
-            productData.setLastModifiedDate(sourceData.getUpdatedAt());
-
-            // Note: Some fields from ProductByCodeResponseDto are not directly mapped as they don't exist in ProductResponseDto
-            // The existing code may need to be updated if these fields are required
+        if (productByCodeResponse.getResponseData() == null) {
+            throw new NotFoundException("Product with product code: " + productCode + " not found");
         }
-
-        productResponse.setResponseData(productData);
-        return productResponse;
+        if (productByCodeResponse.getResponseData().getAccountingEntries() == null ||
+            productByCodeResponse.getResponseData().getAccountingEntries().isEmpty()) {
+            throw new UnProcessableEntityException("Accounting Entries are not configured on the Product [code=" + productCode + "]. " +
+                    "Please link the product to required accounting entries and try again.");
+        }
+        if (productByCodeResponse.getResponseData().getProductEligibilityCriteria() == null) {
+            throw new UnProcessableEntityException("Product Eligibility Criteria is not configured on the Product [code=" + productCode + "]. " +
+                    "Please ensure that Eligibility criteria is configured and try again.");
+        }
+        return productByCodeResponse;
     }
 
     /**
