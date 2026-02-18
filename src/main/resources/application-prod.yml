@@ -22,8 +22,7 @@ client:
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         fetch-obligor-limit-uri: ${CREDIT_FACTORY_OBLIGOR_URI:/api/globalobligorlimit/getglobalobligorlimitbycustomercategory}
         fetch-individual-obligor-limit-uri: ${CREDIT_FACTORY_INDIVIDUAL_OBLIGOR_URI:/api/obligorlimit/individual}
-        fetch-product-by-code-endpoint: ${PRODUCT_MGMT_API_URL:https://develop-product-mgt-api.core.bepeerless.co}
-        fetch-product-by-code-uri: ${FETCH_PRODUCT_BY_CODE_URI:/v1/product/productCode}
+        fetch-product-by-code-uri: ${FETCH_PRODUCT_BY_CODE_URI:/api/products/getproductbycode}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}

@@ -16,7 +16,12 @@ import java.util.UUID;
 @FeignClient(name = "product-api", url = "${client.integrations.fetch-product-endpoint}", configuration = FeignClientConfig.class)
 public interface ProductRetrieverClient {
     @GetMapping(value = "${client.integrations.fetch-product-uri}/{productId}",produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId);
+    ResponseEntity<ProductResponseDto> fetchProductDetails(@PathVariable("productId") UUID productId,  @RequestHeader("Authorization")  String token);
+
+
+    @GetMapping(value = "${client.integrations.fetch-product-by-code-uri}/{code}",produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ProductResponseDto> fetchProductByProductCode(@PathVariable("code") String code,  @RequestHeader("Authorization")  String token);
+
 
     @GetMapping(value = "${client.integrations.fetch-obligor-limit-uri}/{customerCategory}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ObligorLimitResponseDto> fetchObligorLimitDetails(@PathVariable("customerCategory") String customerCategory, @RequestHeader("Authorization")  String token);

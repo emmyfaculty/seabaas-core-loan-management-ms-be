@@ -1077,7 +1077,11 @@ public class BulkLoanProcessorAsync {
     private ProductResponseDto validateRequestAndFetchProductDetails(String productCode, List<String> errors) {
         ProductResponseDto product = null;
         try {
-            product = retrieveProductDetails.retrieveProductDetailsByCode(productCode);
+            String accessToken = TokenContextHolder.getSystemToken();
+            if (accessToken == null) {
+                throw new BadRequestException("System token not available in context.");
+            }
+            product = retrieveProductDetails.retrieveProductDetailsByCode(productCode, "Bearer " + accessToken);
         } catch (Exception ex) {
             errors.add("Unable to retrieve product details for product code " + productCode);
             log.error("Unable to retrieve product details for product code {}: {}", productCode, ex.getMessage(), ex);
