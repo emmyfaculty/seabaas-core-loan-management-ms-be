@@ -375,7 +375,9 @@ public class LoanRepaymentScheduleServiceV1 {
                     startDate, moveAccrualsToNewSchedule, isLoanModification);
         }
 
-        if (Boolean.TRUE.equals(isLoanModification) && loanDetails.getLoanId() != null) {
+        if (Boolean.TRUE.equals(isLoanModification)
+                && moveAccrualsToNewSchedule
+                && loanDetails.getLoanId() != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
 
@@ -1620,7 +1622,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
                                              Boolean isLoanModification) {
 
-        if (Boolean.TRUE.equals(isLoanModification)  && moveAccrualsToNewSchedule && loanId != null) {
+        if (Boolean.TRUE.equals(isLoanModification) && moveAccrualsToNewSchedule && loanId != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
@@ -1637,7 +1639,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     .toList());
 
             if (!newEntries.isEmpty()) {
-                BigDecimal accruedFromNotDue = moveAccrualsToNewSchedule
+                BigDecimal accruedFromNotDue = Boolean.TRUE.equals(moveAccrualsToNewSchedule)
                         ? allExisting.stream()
                                 .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
                                 .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
