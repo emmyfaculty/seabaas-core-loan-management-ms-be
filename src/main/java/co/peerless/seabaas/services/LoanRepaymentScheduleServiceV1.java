@@ -1620,7 +1620,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
                                              Boolean isLoanModification) {
 
-        if (Boolean.TRUE.equals(isLoanModification) && loanId != null) {
+        if (Boolean.TRUE.equals(isLoanModification)  && moveAccrualsToNewSchedule && loanId != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
@@ -1648,7 +1648,8 @@ public class LoanRepaymentScheduleServiceV1 {
 
             loanRepaymentScheduleRepository.deleteNotDueByLoanId(loanId);
 
-            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
+            // Seed with keptModels so DUE/PAID/PARTIALLY_PAID are explicitly re-saved ("moved")
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>(keptModels);
             for (LoanRepaymentScheduleDto dto : newEntries) {
                 LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
                 model.setGracePeriod(dto.getGracePeriod());

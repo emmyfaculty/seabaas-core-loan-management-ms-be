@@ -1432,7 +1432,7 @@ public class LoanService {
                     loanRepository.save(loan);
                 }
                 log.info("Generated {} repayment schedules for loan ID: {}", newSchedule.size(), updatedLoanModel.getLoanId());
-                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
+//                commonUtil.updatePastDueRepaymentsStatus(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), LoanRepaymentStatus.RESCHEDULED);
 
             }
 
