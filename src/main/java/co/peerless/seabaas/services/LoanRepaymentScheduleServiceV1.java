@@ -370,9 +370,9 @@ public class LoanRepaymentScheduleServiceV1 {
                 loanDetails.getProductName(), loanDetails.getCustomerNumber(), loanDetails.getAcctNo(),
                 httpServletRequest);
 
-        if (!isLoanRequest && !Boolean.TRUE.equals(isLoanModification)) {
+        if (!isLoanRequest) {
             updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
-                    startDate, moveAccrualsToNewSchedule);
+                    startDate, moveAccrualsToNewSchedule, isLoanModification);
         }
 
         if (Boolean.TRUE.equals(isLoanModification) && loanDetails.getLoanId() != null) {
@@ -1617,7 +1617,71 @@ public class LoanRepaymentScheduleServiceV1 {
 
 
     private void updateLoanRepaymentSchedule(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
-                                             LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule) {
+                                             LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
+                                             Boolean isLoanModification) {
+
+        if (Boolean.TRUE.equals(isLoanModification) && loanId != null) {
+            List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
+                    .findByLoanIdOrderByDueDateAsc(loanId);
+
+            List<LoanRepaymentScheduleModel> keptModels = allExisting.stream()
+                    .filter(m -> m.getPaymentStatus() != LoanRepaymentStatus.NOT_DUE)
+                    .toList();
+
+            Set<LocalDate> keptDueDates = keptModels.stream()
+                    .map(LoanRepaymentScheduleModel::getDueDate)
+                    .collect(java.util.stream.Collectors.toSet());
+
+            List<LoanRepaymentScheduleDto> newEntries = new ArrayList<>(loanRepaymentSchedule.stream()
+                    .filter(s -> !keptDueDates.contains(s.getDueDate()))
+                    .toList());
+
+            if (!newEntries.isEmpty()) {
+                BigDecimal accruedFromNotDue = moveAccrualsToNewSchedule
+                        ? allExisting.stream()
+                                .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
+                                .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        : BigDecimal.ZERO;
+                newEntries.get(0).setAccuredInterest(accruedFromNotDue);
+            }
+
+            loanRepaymentScheduleRepository.deleteNotDueByLoanId(loanId);
+
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
+            for (LoanRepaymentScheduleDto dto : newEntries) {
+                LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
+                model.setGracePeriod(dto.getGracePeriod());
+                model.setDueDate(dto.getDueDate());
+                model.setScheduleStartDate(dto.getScheduleStartDate());
+                model.setTotalAmount(dto.getTotalAmount());
+                model.setPrincipal(dto.getPrincipal());
+                model.setInterest(dto.getInterest());
+                model.setPaymentStatus(dto.getPaymentStatus());
+                model.setCreatedBy(dto.getCreatedBy());
+                model.setCreatedById(dto.getCreatedById());
+                model.setDateCreated(dto.getDateCreated());
+                model.setLastModifiedBy(dto.getLastModifiedBy());
+                model.setLastModifiedById(dto.getLastModifiedById());
+                model.setLastModifiedDate(dto.getLastModifiedDate());
+                model.setLoanId(dto.getLoanId());
+                model.setCurrency(dto.getCurrency());
+                model.setTenantId(dto.getTenantId());
+                model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
+                model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
+                model.setInterestAccrued(dto.getAccuredInterest());
+                model.setDeferredInterest(dto.getDeferredInterest());
+                model.setPeriodsInDay(dto.getPeriodsInDay());
+                model.setTotalOutstandingBalance(dto.getTotalOutstandingBalance());
+                if (loanDetails.getIsMoratoriumReq()) {
+                    loanDetails.setMoratoriumExpiryDate(startDate);
+                    this.loanRepository.save(loanDetails);
+                }
+                loanRepaymentScheduleModels.add(model);
+            }
+            this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+            return;
+        }
 
         if (moveAccrualsToNewSchedule) {
             BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
