@@ -786,10 +786,10 @@ class LoanRepaymentScheduleServiceV1Test {
     @Test
     void modification_persistsWhenNotPreview() {
         // isLoanRequest=false (actual modification, not preview):
-        // - modification path soft-deletes only NOT_DUE rows
-        // - deleteByLoanId must NOT be called
-        // - saveAll must be called with kept + new generated entries
-        // - saveAll must be called with the new generated entries
+        // - with moveAccrualsToNewSchedule=false, fallback persistence path is used
+        // - deleteByLoanId must be called
+        // - deleteNotDueByLoanId must NOT be called
+        // - saveAll must be called
         UUID loanId = UUID.randomUUID();
         List<LoanRepaymentScheduleModel> existing = List.of(
                 buildScheduleModel(loanId, LocalDate.of(2026, 3, 5), LoanRepaymentStatus.DUE, null),
@@ -798,8 +798,8 @@ class LoanRepaymentScheduleServiceV1Test {
 
         executeModificationSchedule(loanId, false, false, existing);
 
-        verify(loanRepaymentScheduleRepository).deleteNotDueByLoanId(loanId);
-        verify(loanRepaymentScheduleRepository, never()).deleteByLoanId(any());
+        verify(loanRepaymentScheduleRepository).deleteByLoanId(loanId);
+        verify(loanRepaymentScheduleRepository, never()).deleteNotDueByLoanId(any());
         verify(loanRepaymentScheduleRepository).saveAll(any());
     }
 }

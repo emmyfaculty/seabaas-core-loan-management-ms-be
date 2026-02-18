@@ -371,12 +371,12 @@ public class LoanRepaymentScheduleServiceV1 {
                 httpServletRequest);
 
         if (!isLoanRequest) {
-            updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
+             updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
                     startDate, moveAccrualsToNewSchedule, isLoanModification);
         }
 
-        if (Boolean.TRUE.equals(isLoanModification)
-                && loanDetails.getLoanId() != null) {
+        if (isLoanRequest && Boolean.TRUE.equals(isLoanModification)
+                &&  moveAccrualsToNewSchedule && loanDetails.getLoanId() != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
 
@@ -1621,7 +1621,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
                                              Boolean isLoanModification) {
 
-        if (Boolean.TRUE.equals(isLoanModification) && loanId != null) {
+        if (Boolean.TRUE.equals(isLoanModification)  && moveAccrualsToNewSchedule && loanId != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
