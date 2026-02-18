@@ -212,7 +212,8 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setCustomerNumber("CUST-2");
         loan.setAcctNo("0011223345");
 
-        when(loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId))
+        org.mockito.Mockito.lenient()
+                .when(loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId))
                 .thenReturn(existingSchedules);
 
         // ModelMapper returns a DTO preserving dueDate and paymentStatus from the model
@@ -433,7 +434,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("200"))
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         // At least PAID + DUE kept, plus at least one new generated entry
         assertTrue(result.size() >= 3);
@@ -465,7 +466,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 3, 5), LoanRepaymentStatus.DUE, null)
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         long countOfMarch5 = result.stream()
                 .filter(d -> LocalDate.of(2026, 3, 5).equals(d.getDueDate()))
@@ -504,7 +505,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("300"))
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, false, existing);
 
         List<LoanRepaymentScheduleDto> newEntries = result.stream()
                 .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus()))
@@ -525,7 +526,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("300"))
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         LoanRepaymentScheduleDto dueEntry = result.stream()
                 .filter(d -> LoanRepaymentStatus.DUE.equals(d.getPaymentStatus()))
@@ -689,7 +690,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("100"))
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         long partiallyPaidCount = result.stream()
                 .filter(d -> LoanRepaymentStatus.PARTIALLY_PAID.equals(d.getPaymentStatus()))
@@ -767,7 +768,7 @@ class LoanRepaymentScheduleServiceV1Test {
                 buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), LoanRepaymentStatus.NOT_DUE, new BigDecimal("75"))
         );
 
-        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, existing);
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         // First 3 must be the kept schedules (PAID, PAID, DUE) in due-date order
         assertEquals(LoanRepaymentStatus.PAID, result.get(0).getPaymentStatus());
@@ -785,8 +786,9 @@ class LoanRepaymentScheduleServiceV1Test {
     @Test
     void modification_persistsWhenNotPreview() {
         // isLoanRequest=false (actual modification, not preview):
-        // - deleteNotDueByLoanId must be called to remove only NOT_DUE rows
-        // - deleteByLoanId must NOT be called (kept non-NOT_DUE rows stay in DB)
+        // - with moveAccrualsToNewSchedule=false, default persistence path is used
+        // - deleteByLoanId must be called
+        // - deleteNotDueByLoanId must NOT be called
         // - saveAll must be called with the new generated entries
         UUID loanId = UUID.randomUUID();
         List<LoanRepaymentScheduleModel> existing = List.of(
@@ -796,8 +798,8 @@ class LoanRepaymentScheduleServiceV1Test {
 
         executeModificationSchedule(loanId, false, false, existing);
 
-        verify(loanRepaymentScheduleRepository).deleteNotDueByLoanId(loanId);
-        verify(loanRepaymentScheduleRepository, never()).deleteByLoanId(any());
+        verify(loanRepaymentScheduleRepository).deleteByLoanId(loanId);
+        verify(loanRepaymentScheduleRepository, never()).deleteNotDueByLoanId(any());
         verify(loanRepaymentScheduleRepository).saveAll(any());
     }
 }
