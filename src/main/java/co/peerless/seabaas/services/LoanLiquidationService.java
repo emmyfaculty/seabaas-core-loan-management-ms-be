@@ -575,7 +575,7 @@ public class LoanLiquidationService {
 
             } else if (loanCopy.getTenorValue() > 0) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true,
                         loanLiquidationModel.getIsPrincipalRepayment(), BigDecimal.ZERO);
             }
 
