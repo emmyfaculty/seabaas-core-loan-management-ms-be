@@ -621,6 +621,8 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             if (skip.get(i)) {
+                dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
+                dto.setLoanStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
@@ -887,6 +889,8 @@ public class LoanRepaymentScheduleServiceV1 {
                         .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
             }
             if (skip.get(i)) {
+                dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
+                dto.setLoanStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                 dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                 BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
                                 .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
@@ -1138,6 +1142,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 }
 
                 if (skip.get(i)) {
+                    dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
+                    dto.setLoanStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                     dto.setOpeningPrincialBalance(roundBigDecimalAmount(amortizationBalance));
                     BigDecimal interestThis = loanPrincipal.multiply(loanDetails.getInterestRate()
                                     .divide(new BigDecimal(CommonUtil.maxPercent), DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
@@ -1706,6 +1712,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 model.setPrincipal(dto.getPrincipal());
                 model.setInterest(dto.getInterest());
                 model.setPaymentStatus(dto.getPaymentStatus());
+                model.setLoanStatus(dto.getLoanStatus());
                 model.setCreatedBy(dto.getCreatedBy());
                 model.setCreatedById(dto.getCreatedById());
                 model.setDateCreated(dto.getDateCreated());
@@ -1753,6 +1760,7 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
             loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
             loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
+            loanRepaymentScheduleModel.setLoanStatus(LoanRepaymentScheduleDto.getLoanStatus());
             loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
             loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
             loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
@@ -1805,6 +1813,7 @@ public class LoanRepaymentScheduleServiceV1 {
             model.setPrincipal(dto.getPrincipal());
             model.setInterest(dto.getInterest());
             model.setPaymentStatus(dto.getPaymentStatus());
+            model.setLoanStatus(dto.getLoanStatus());
             model.setCreatedBy(dto.getCreatedBy());
             model.setCreatedById(dto.getCreatedById());
             model.setDateCreated(dto.getDateCreated());
@@ -2034,6 +2043,7 @@ public class LoanRepaymentScheduleServiceV1 {
         dto.setCurrency(loanDetails.getCurrency());
         dto.setGracePeriod(dueDate.plusDays(gracePeriodAddition));
         dto.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+        dto.setLoanStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setOutstandingFeesBalance(BigDecimal.ZERO);
         dto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
         dto.setTotalOutstandingBalance(BigDecimal.ZERO);
