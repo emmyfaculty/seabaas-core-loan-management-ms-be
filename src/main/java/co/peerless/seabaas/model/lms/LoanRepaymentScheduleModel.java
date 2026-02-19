@@ -113,6 +113,15 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_payment_status")
     private LoanRepaymentStatus paymentStatus;
 
+
+
+    @Convert(converter = LoanRepaymentStatusConverter.class)
+    @Basic(optional = false)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_loan_status")
+    private LoanRepaymentStatus loanStatus;
+
+
     @Column(name = "lm_deleted_date")
     private LocalDateTime deletedDate;
 

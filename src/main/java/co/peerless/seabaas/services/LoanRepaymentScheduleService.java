@@ -1533,6 +1533,8 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleDto.setGracePeriod(loanRepaymentScheduleModel.getGracePeriod());
             loanRepaymentScheduleDto.setDateFullyPaid(loanRepaymentScheduleModel.getDateFullyPaid());
             loanRepaymentScheduleDto.setOpeningPrincialBalance(loanRepaymentScheduleModel.getOpeningPrincipalBalance());
+            loanRepaymentScheduleDto.setClosingPrincipalBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance());
+            loanRepaymentScheduleDto.setLoanStatus(loanRepaymentScheduleModel.getLoanStatus());
             BigDecimal outStandingFeesBalance = loanRepaymentScheduleModel.getFees() == null ? BigDecimal.ZERO
                     : loanRepaymentScheduleModel.getFees()
                             .subtract(loanRepaymentScheduleModel.getFeesPaid() == null ? BigDecimal.ZERO
