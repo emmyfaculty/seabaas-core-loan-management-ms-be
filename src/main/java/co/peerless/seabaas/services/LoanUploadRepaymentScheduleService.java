@@ -278,13 +278,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -515,13 +520,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -768,13 +778,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
