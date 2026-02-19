@@ -1,5 +1,8 @@
 package co.peerless.seabaas.enums;
 
+
+//loanStatus -PAYMENT_HOLIDAY, NOT_DUE, DUE, GRACE, PAST_DUE
+// paymentStatus - PAYMENT_HOLIDAY, NOT_PAID, PARTIALLY_PAID, PAID
 public enum LoanRepaymentStatus {
 
     NOT_DUE, DUE, LATE, PAID, PARTIALLY_PAID,
