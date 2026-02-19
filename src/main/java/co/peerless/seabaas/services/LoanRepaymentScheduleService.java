@@ -126,6 +126,7 @@ public class LoanRepaymentScheduleService {
     private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
     private final ProductRepository productRepository;
     private final LoanActivityRepository loanActivityRepository;
+    private final CamsService camsService;
 
     public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY";
     public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY  = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
@@ -139,7 +140,8 @@ public class LoanRepaymentScheduleService {
             LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
             CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
                                         RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails,
-                                        ProductRepository productRepository, LoanActivityRepository loanActivityRepository) {
+                                        ProductRepository productRepository, LoanActivityRepository loanActivityRepository,
+                                        CamsService camsService) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -154,6 +156,7 @@ public class LoanRepaymentScheduleService {
         this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
         this.productRepository = productRepository;
         this.loanActivityRepository = loanActivityRepository;
+        this.camsService = camsService;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1447,6 +1450,7 @@ public class LoanRepaymentScheduleService {
     public LoanRepaymentScheduleResponseDto generateLoanRepaymentDetails(LoanModel loan) {
         List<LoanRepaymentScheduleModel> rawLoanSchedule = loanRepaymentScheduleRepository
                 .findByLoanIdOrderByDueDateAsc(loan.getLoanId());
+        LocalDate businessDate = CommonUtil.businessDate(camsService);
         List<LoanRepaymentScheduleDto> loanRepaymentScheduleDtoList = new ArrayList<LoanRepaymentScheduleDto>();
         BigDecimal openingPrincialBalance = loan.getPrincipal();
 
@@ -1542,13 +1546,16 @@ public class LoanRepaymentScheduleService {
                             .subtract(loanRepaymentScheduleModel.getPenaltyPaid() == null ? BigDecimal.ZERO
                                     : loanRepaymentScheduleModel.getPenaltyPaid());
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
-            boolean isPastMaturity = loan.getLoanMaturityDate() != null && loan.getLoanMaturityDate().toLocalDateTime().toLocalDate().isBefore(LocalDate.now());
+            boolean isPastMaturity = loan.getLoanMaturityDate() != null
+                    && loanRepaymentScheduleDto.getGracePeriod().isBefore(businessDate);
+
             boolean isNotPaid = !List.of(LoanRepaymentStatus.PAID, LoanRepaymentStatus.FULL_LIQUIDATION).contains(loanRepaymentScheduleModel.getPaymentStatus());
+
 
             if (isPastMaturity && isNotPaid) {
                 loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getInterestPaid())));
                 loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getPenaltyPaid())));
-                loanRepaymentScheduleDto.setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().subtract(loanRepaymentScheduleModel.getPrincipalPaid()));
+                loanRepaymentScheduleDto.setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().subtract(safeDecimal(loanRepaymentScheduleModel.getPrincipalPaid())));
             }else {
                 loanRepaymentScheduleDto.setOutstandingInterestBalance(BigDecimal.ZERO);
                 loanRepaymentScheduleDto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
