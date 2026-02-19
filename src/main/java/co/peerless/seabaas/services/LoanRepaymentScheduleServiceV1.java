@@ -264,14 +264,15 @@ public class LoanRepaymentScheduleServiceV1 {
             // Determine cycle anchor for modification (use repaymentStartDate with fallback)
             LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
 
-            // Fallback to interestValueScheduledDate or disburseDate if repaymentStartDate is null
-            if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null) {
-                cycleAnchor = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
-            }
             if (cycleAnchor == null && loanDetails.getDisburseDate() != null
                     && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 cycleAnchor = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
             }
+            // Fallback to interestValueScheduledDate or disburseDate if repaymentStartDate is null
+            if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null) {
+                cycleAnchor = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+            }
+
             if (cycleAnchor == null) {
                 throw new BadRequestException(
                         "Repayment start date, interest value scheduled date, or disburse date is required."
