@@ -612,7 +612,12 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(thisRepaymentAmount));
                 nextLoanSchedule.setPrincipal(roundBigDecimalAmount(installmentPrincipal));
                 nextLoanSchedule.setInterest(roundBigDecimalAmount(installmentInterest));
-                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                LoanRepaymentStatus moratoriumStatus = (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())
+                        && i < repaymentDateDto.getMoratoriumTenure())
+                        ? LoanRepaymentStatus.PAYMENT_HOLIDAY
+                        : LoanRepaymentStatus.NOT_DUE;
+                nextLoanSchedule.setPaymentStatus(moratoriumStatus);
+                nextLoanSchedule.setLoanStatus(moratoriumStatus);
                 nextLoanSchedule
                         .setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
@@ -832,7 +837,12 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setDueDate(dueDate);
                 nextLoanSchedule.setScheduleStartDate(scheduleStartDate);
                 nextLoanSchedule.setGracePeriod(dueDate.plusDays(graceperiodAddition));
-                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                LoanRepaymentStatus moratoriumStatus = (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())
+                        && i < repaymentDateDto.getMoratoriumTenure())
+                        ? LoanRepaymentStatus.PAYMENT_HOLIDAY
+                        : LoanRepaymentStatus.NOT_DUE;
+                nextLoanSchedule.setPaymentStatus(moratoriumStatus);
+                nextLoanSchedule.setLoanStatus(moratoriumStatus);
                 nextLoanSchedule
                         .setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
@@ -970,7 +980,12 @@ public class LoanRepaymentScheduleService {
                 nextLoanSchedule.setTotalAmount(roundBigDecimalAmount(periodicRepaymentAmount));
                 nextLoanSchedule.setPrincipal(roundBigDecimalAmount(princpalPerSchedule));
                 nextLoanSchedule.setInterest(roundBigDecimalAmount(interestPerSchedule));
-                nextLoanSchedule.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+                LoanRepaymentStatus moratoriumStatus = (Boolean.TRUE.equals(loanDetails.getIsMoratoriumReq())
+                        && i < repaymentDateDto.getMoratoriumTenure())
+                        ? LoanRepaymentStatus.PAYMENT_HOLIDAY
+                        : LoanRepaymentStatus.NOT_DUE;
+                nextLoanSchedule.setPaymentStatus(moratoriumStatus);
+                nextLoanSchedule.setLoanStatus(moratoriumStatus);
                 nextLoanSchedule
                         .setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
                 nextLoanSchedule.setCreatedById(userProfile.getId());
@@ -1655,6 +1670,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleModel.setPrincipal(LoanRepaymentScheduleDto.getPrincipal());
             loanRepaymentScheduleModel.setInterest(LoanRepaymentScheduleDto.getInterest());
             loanRepaymentScheduleModel.setPaymentStatus(LoanRepaymentScheduleDto.getPaymentStatus());
+            loanRepaymentScheduleModel.setLoanStatus(LoanRepaymentScheduleDto.getLoanStatus());
             loanRepaymentScheduleModel.setCreatedBy(LoanRepaymentScheduleDto.getCreatedBy());
             loanRepaymentScheduleModel.setCreatedById(LoanRepaymentScheduleDto.getCreatedById());
             loanRepaymentScheduleModel.setDateCreated(LoanRepaymentScheduleDto.getDateCreated());
