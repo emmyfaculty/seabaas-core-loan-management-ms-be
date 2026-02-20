@@ -1521,7 +1521,7 @@ public class LoanRepaymentScheduleService {
                     ? loanRepaymentScheduleModel.getTotalAmount().add(totalLoanRepaymentAmount)
                     : totalLoanRepaymentAmount;
 
-            if (List.of(LoanRepaymentStatus.PARTIALLY_PAID, LoanRepaymentStatus.LATE, LoanRepaymentStatus.DUE)
+            if (loanRepaymentScheduleModel.getPaymentStatus() != null && List.of(LoanRepaymentStatus.PARTIALLY_PAID, LoanRepaymentStatus.LATE,  LoanRepaymentStatus.DUE, LoanRepaymentStatus.GRACE, LoanRepaymentStatus.PAST_DUE, LoanRepaymentStatus.NOT_PAID)
                     .contains(loanRepaymentScheduleModel.getPaymentStatus())) {
                 totalPastDueObligationAmount = totalPastDueObligationAmount
                         .add(getTotalAmountOfPastDueObligation(loanRepaymentScheduleModel));
@@ -1566,7 +1566,7 @@ public class LoanRepaymentScheduleService {
             boolean isPastMaturity = loan.getLoanMaturityDate() != null
                     && loanRepaymentScheduleDto.getGracePeriod().isBefore(businessDate);
 
-            boolean isNotPaid = !List.of(LoanRepaymentStatus.PAID, LoanRepaymentStatus.FULL_LIQUIDATION).contains(loanRepaymentScheduleModel.getPaymentStatus());
+            boolean isNotPaid = loanRepaymentScheduleModel.getPaymentStatus() != null && !List.of(LoanRepaymentStatus.PAID, LoanRepaymentStatus.FULL_LIQUIDATION).contains(loanRepaymentScheduleModel.getPaymentStatus());
 
 
             if (isPastMaturity && isNotPaid) {
