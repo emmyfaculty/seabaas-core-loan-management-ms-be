@@ -4,6 +4,8 @@ import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
+import java.util.Locale;
+
 @Converter(autoApply = true)
 public class LoanRepaymentStatusConverter implements AttributeConverter<LoanRepaymentStatus, String> {
 
@@ -17,11 +19,18 @@ public class LoanRepaymentStatusConverter implements AttributeConverter<LoanRepa
 
     @Override
     public LoanRepaymentStatus convertToEntityAttribute(String dbData) {
+        if (dbData == null) {
+            return null;
+        }
+
+        String normalized = dbData.trim();
+        if (normalized.isEmpty() || "null".equalsIgnoreCase(normalized)) {
+            return null;
+        }
+
         try {
-            // Try to match the string value from the database with the enum
-            return LoanRepaymentStatus.valueOf(dbData);
+            return LoanRepaymentStatus.valueOf(normalized.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
-            // If invalid value, default to a safe fallback value
             return LoanRepaymentStatus.NOT_DUE;
         }
     }
