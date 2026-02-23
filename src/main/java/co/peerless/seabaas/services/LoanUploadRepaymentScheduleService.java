@@ -1433,7 +1433,6 @@ public class LoanUploadRepaymentScheduleService {
         dto.setTenantId(userProfile.getTenant_id());
         dto.setCurrency(loanDetails.getCurrency());
         dto.setGracePeriod(dueDate.plusDays(gracePeriodAddition));
-        dto.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setLoanStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setOutstandingFeesBalance(BigDecimal.ZERO);
         dto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
