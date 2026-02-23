@@ -488,7 +488,7 @@ class LoanRepaymentScheduleServiceV1Test {
         List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         List<LoanRepaymentScheduleDto> newEntries = result.stream()
-                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus()))
+                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus()))
                 .toList();
         assertFalse(newEntries.isEmpty(), "Expected at least one newly generated NOT_DUE entry");
         assertEquals(notDueAccrual, newEntries.get(0).getAccuredInterest(),
@@ -508,7 +508,7 @@ class LoanRepaymentScheduleServiceV1Test {
         List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, false, existing);
 
         List<LoanRepaymentScheduleDto> newEntries = result.stream()
-                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus()))
+                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus()))
                 .toList();
         assertFalse(newEntries.isEmpty(), "Expected at least one newly generated NOT_DUE entry");
         assertEquals(BigDecimal.ZERO, newEntries.get(0).getAccuredInterest(),
@@ -622,7 +622,7 @@ class LoanRepaymentScheduleServiceV1Test {
         List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
 
         List<LoanRepaymentScheduleDto> newEntries = result.stream()
-                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus()))
+                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus()))
                 .toList();
         assertFalse(newEntries.isEmpty(), "Expected newly generated NOT_DUE entries");
         assertEquals(new BigDecimal("550"), newEntries.get(0).getAccuredInterest(),
@@ -705,7 +705,7 @@ class LoanRepaymentScheduleServiceV1Test {
         List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, false, List.of());
 
         assertFalse(result.isEmpty(), "Should return newly generated schedule entries");
-        assertTrue(result.stream().allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus())),
+        assertTrue(result.stream().allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus())),
                 "All entries should be NOT_DUE when no existing schedules");
     }
 
@@ -724,7 +724,7 @@ class LoanRepaymentScheduleServiceV1Test {
         );
 
         List<LoanRepaymentScheduleDto> newEntries = result.stream()
-                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus()))
+                .filter(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus()))
                 .toList();
         assertFalse(newEntries.isEmpty());
         assertEquals(BigDecimal.ZERO, newEntries.get(0).getAccuredInterest(),
@@ -780,7 +780,7 @@ class LoanRepaymentScheduleServiceV1Test {
         // Remaining entries are newly generated NOT_DUE
         assertTrue(result.size() > 3);
         assertTrue(result.subList(3, result.size()).stream()
-                .allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getPaymentStatus())));
+                .allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus())));
     }
 
     @Test

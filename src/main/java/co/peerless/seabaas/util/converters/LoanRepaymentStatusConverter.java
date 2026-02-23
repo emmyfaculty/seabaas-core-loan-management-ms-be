@@ -3,6 +3,7 @@ package co.peerless.seabaas.util.converters;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import jakarta.validation.constraints.Null;
 
 import java.util.Locale;
 
@@ -31,7 +32,7 @@ public class LoanRepaymentStatusConverter implements AttributeConverter<LoanRepa
         try {
             return LoanRepaymentStatus.valueOf(normalized.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
-            return LoanRepaymentStatus.NOT_DUE;
+            return null;
         }
     }
 }
