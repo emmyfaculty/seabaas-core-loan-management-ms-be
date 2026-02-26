@@ -5,13 +5,13 @@ import co.peerless.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import co.peerless.seabaas.client.notificationTemplates.EmailNotificationSender;
 import co.peerless.seabaas.client.user.RetrieveAllUsersByUserIdsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
-import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
-import co.peerless.seabaas.dto.LoanRepaymentScheduleDto;
+import co.peerless.seabaas.dto.*;
 import co.peerless.seabaas.dto.request.EmailNotificationRequestDto;
 import co.peerless.seabaas.dto.request.Personalization;
 import co.peerless.seabaas.dto.response.EmailNotificationResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
@@ -27,6 +27,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.StringUtils;
 import org.json.JSONObject;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+
+import static co.peerless.seabaas.util.CommonUtil.containsValidEmail;
 
 /**
  * Service class responsible for sending email notifications to customer and/or loan officers.
@@ -93,6 +96,22 @@ public class EmailNotificationService {
     @Value("${notifications.email.templateCodes.loan-restructure-template}")
     private String loanRestructureTemplate;
     private final AsyncTaskExecutor notificationTaskExecutor;
+
+    @Value("${notifications.email.templateCodes.loan-full-liquidation-template}")
+    private String fullLiquidationApprovedTemplate;
+
+    @Value("${notifications.email-subject.loan-full-liquidation-template-subject}")
+    private String fullLiquidationApprovedSubject;
+
+    @Value("${notifications.email.internal-notification-email-address}")
+    private String internalNotificationEmailAddress;
+
+    @Value("${notifications.email.templateCodes.loan-part-liquidation-template}")
+    private String partialLiquidationApprovedTemplate;
+
+    @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
+    private String partialLiquidationApprovedSubject;
+
 //    @Autowired
 //    private LoggerUtil log;
 
@@ -725,6 +744,174 @@ public class EmailNotificationService {
                 });
 
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), emailNotificationResponse);
+    }
+
+    private List<Personalization> buildRecipients(
+            String customerName,
+            String relationshipOfficerEmail,
+            String relationshipOfficerName,
+            Object emailsField,
+            String internalEmail
+    ) {
+        List<Personalization> recipients = new LinkedList<>();
+        if (StringUtils.isNotBlank(relationshipOfficerEmail)) {
+            recipients.add(Personalization.builder()
+                    .name(StringUtils.isNotBlank(relationshipOfficerName) ? relationshipOfficerName : relationshipOfficerEmail)
+                    .address(relationshipOfficerEmail)
+                    .build());
+        }
+        if (emailsField != null) {
+            String emailsStr = String.valueOf(emailsField);
+
+            if (containsValidEmail(emailsStr)) {
+                if (emailsStr.contains("[")) {
+                    try {
+                        List<String> emails = objectMapper.readValue(emailsStr, new TypeReference<List<String>>() {});
+                        for (String email : emails) {
+                            String sanitized = CommonUtil.sanitizeEmail(email);
+                            if (sanitized != null) {
+                                recipients.add(Personalization.builder()
+                                        .name(customerName)
+                                        .address(sanitized)
+                                        .build());
+                            }
+                        }
+                    } catch (Exception ignore) {
+                        String sanitized = CommonUtil.sanitizeEmail(emailsStr);
+                        if (sanitized != null) {
+                            recipients.add(Personalization.builder()
+                                    .name(customerName)
+                                    .address(sanitized)
+                                    .build());
+                        }
+                    }
+                } else {
+                    String sanitized = CommonUtil.sanitizeEmail(emailsStr);
+                    if (sanitized != null) {
+                        recipients.add(Personalization.builder()
+                                .name(customerName)
+                                .address(sanitized)
+                                .build());
+                    }
+                }
+            }
+        }
+        if (containsValidEmail(internalEmail)) {
+            recipients.add(Personalization.builder()
+                    .name("All")
+                    .address(internalEmail)
+                    .build());
+        }
+
+        return recipients;
+    }
+
+    @Async("asyncTaskExecutor")
+    public void sendLoanLiquidationNotification(LoanLiquidationNotificationDto dto) {
+
+        try {
+            CompletableFuture.runAsync(() -> {
+
+                SecurityContext context = SecurityContextHolder.getContext();
+                SecurityContextHolder.setContext(context);
+
+                final String CLASS_NAME = "EmailNotificationService.sendLoanLiquidationNotification";
+
+                List<Personalization> recipients = buildRecipients(
+                        dto.getCustomerName(),
+                        dto.getRelationshipOfficerEmail(),
+                        dto.getRelationshipOfficerName(),
+                        dto.getCustomerEmails(),
+                        internalNotificationEmailAddress
+                );
+
+                if (recipients.isEmpty()) {
+                    log.info("{} | No recipients found for loanId={}", CLASS_NAME, dto.getLoanId());
+                    return;
+                }
+
+                JSONObject requestData = new JSONObject();
+                requestData.put("customerName", dto.getCustomerName());
+                requestData.put("facilityAccountNumber", dto.getFacilityAccountNumber());
+                requestData.put("facilityType", dto.getFacilityType());
+                requestData.put("liquidationAmount",
+                        CommonUtil.totalAmountFormat(dto.getLiquidationAmount()));
+                requestData.put("liquidationDate", String.valueOf(dto.getLiquidationDate()));
+                requestData.put("contactEmail", internalNotificationEmailAddress);
+
+                if (dto.getLiquidationType().equals(LiquidationEvent.FULL_LIQUIDATION)) {
+                    requestData.put("outstandingBalance", "None");
+                } else {
+                    requestData.put("outstandingBalance",
+                            CommonUtil.totalAmountFormat(dto.getOutstandingBalance()));
+                }
+
+                String template;
+                String subject;
+                NotificationEventType eventType;
+
+                if (dto.getLiquidationType().equals(LiquidationEvent.FULL_LIQUIDATION)) {
+                    template = fullLiquidationApprovedTemplate;
+                    subject = fullLiquidationApprovedSubject;
+                    eventType = NotificationEventType.FULL_LIQUIDATION_EVENT;
+                } else {
+                    template = partialLiquidationApprovedTemplate;
+                    subject = partialLiquidationApprovedSubject;
+                    eventType = NotificationEventType.PARTIAL_LIQUIDATION_EVENT;
+                }
+
+                EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
+                emailDto.setMedium(EMAIL_MEDIUM);
+                emailDto.setService(Constants.SYSTEM_NAME);
+                emailDto.setSubject(
+                        subject.replace("[Facility/Account Number]",
+                                dto.getFacilityAccountNumber())
+                );
+                emailDto.setTemplateCode(template);
+                emailDto.setData(requestData.toMap());
+
+                EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                meta.setPersonalizations(recipients);
+                emailDto.setMeta(meta);
+
+                try {
+                    log.info("LOAN LIQUIDATION REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException(e);
+                }
+                ResponseEntity<JsonNode> response =
+                        emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailDto);
+
+                try {
+                    log.info("LOAN LIQUIDATION RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException(e);
+                }
+
+                String errors = null;
+                if (response != null && !response.getStatusCode().is2xxSuccessful()) {
+                    if (response.getBody() != null && response.getBody().has(MESSAGE)) {
+                        errors = response.getBody().get(MESSAGE).asText();
+                    }
+                }
+
+                commonUtil.persistEmailNotifications(
+                        dto.getLoanId(),
+                        null,
+                        null,
+                        recipients,
+                        eventType,
+                        requestData,
+                        response,
+                        errors
+                );
+
+            }, notificationTaskExecutor);
+
+        } catch (Exception e) {
+            log.error("EmailNotificationService | sendLoanLiquidationNotification | Error: {}",
+                    e.getMessage(), e);
+        }
     }
 
     public ResponseStatusDto createResponseStatusDto() {
