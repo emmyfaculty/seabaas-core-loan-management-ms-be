@@ -3,6 +3,7 @@ package co.peerless.seabaas.client.user;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -55,6 +56,11 @@ public class UserProfileDto {
     private String sessionId;
     private String tenant_id;
     private List<String> permissions;
+    private String customer_id;
+    private Boolean is_relationship_manager;
+    private String gender;
+    private String gender_custom;
+    private String gender_display;
 
     // if username is null or "" the use email as username
     public void setUsername(String username) {

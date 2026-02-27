@@ -115,11 +115,15 @@ public class LoanRepaymentObligationNearingMaturityEmailReminderSender implement
                                 .build();
                         recipientEmails.add(personalization);
                     }
+                    String totalAmount = CommonUtil.totalAmountFormat(schedule.getTotalAmount());
+
+                    log.info("Total amount: {}", totalAmount);
 
                     if (!recipientEmails.isEmpty()) {
                         JSONObject requestData = new JSONObject();
                         requestData.put("name", schedule.getCustomerName());
-                        requestData.put("totalOutstanding", schedule.getTotalAmount());
+                        requestData.put("currency", schedule.getCurrency());
+                        requestData.put("totalOutstanding", totalAmount);
                         requestData.put("expiryDate", String.valueOf(schedule.getGracePeriod()));
 
                         EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();

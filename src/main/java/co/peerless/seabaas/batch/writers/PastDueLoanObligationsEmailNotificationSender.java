@@ -136,10 +136,14 @@ public class PastDueLoanObligationsEmailNotificationSender implements ItemWriter
                         recipientEmails.add(personalization);
                     }
 
+                    String totalAmount = CommonUtil.totalAmountFormat(schedule.getTotalAmount());
+                    log.info("Total amount: {}", totalAmount);
+
                     if (!recipientEmails.isEmpty()) {
                         JSONObject requestData = new JSONObject();
                         requestData.put("name", schedule.getCustomerName());
-                        requestData.put("totalOutstanding", schedule.getTotalAmount());
+                        requestData.put("totalOutstanding", totalAmount);
+                        requestData.put("currency", schedule.getCurrency());
                         requestData.put("expiryDate", String.valueOf(schedule.getGracePeriod()));
                         requestData.put("penaltyDate", String.valueOf(penaltyDate));
 

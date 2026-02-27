@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "Bulk Loan Controller",
+    "description": "Bulk Loan Upload APIs for managing bulk loan operations",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "your-access-token-here",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Bulk Upload Loans from Excel File",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "",
+              "description": "Excel file (.xlsx, .xls) or CSV file containing loan records to upload"
+            },
+            {
+              "key": "loanType",
+              "value": "INDIVIDUAL",
+              "type": "text",
+              "description": "Type of loan being uploaded (optional). Values: INDIVIDUAL, CORPORATE"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans", "upload"]
+        },
+        "description": "Uploads an Excel file containing multiple loan records for bulk processing. The file is validated and processed asynchronously in the background. Returns immediately with validation results while processing continues."
+      },
+      "response": []
+    },
+    {
+      "name": "Upload Loan Template Document",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "",
+              "description": "Template file to upload (CSV or Excel)"
+            },
+            {
+              "key": "providerName",
+              "value": "AWS_S3",
+              "type": "text",
+              "description": "Storage provider name (e.g., AWS_S3)"
+            },
+            {
+              "key": "documentType",
+              "value": "LOAN_TEMPLATE",
+              "type": "text",
+              "description": "Type of document being uploaded"
+            },
+            {
+              "key": "serviceName",
+              "value": "loan-management",
+              "type": "text",
+              "description": "Name of the service uploading the document"
+            },
+            {
+              "key": "base64String",
+              "value": "",
+              "type": "text",
+              "description": "Optional base64 encoded string of the file",
+              "disabled": true
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans/template/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans", "template", "upload"]
+        },
+        "description": "Uploads a loan template document (CSV/Excel) to the document management service. The file is stored and a URL is returned for accessing the uploaded document."
+      },
+      "response": []
+    },
+    {
+      "name": "Approve or Reject Bulk Uploaded Loans",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"batchId\": \"your-batch-id-here\",\n    \"status\": \"APPROVE\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans/approve",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans", "approve"]
+        },
+        "description": "Process approval or rejection for all loans in a bulk upload batch. Takes a batch ID and status (APPROVE or REJECT) to process all pending loans in the batch."
+      },
+      "response": []
+    },
+    {
+      "name": "List Bulk Upload Summaries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans?page=0&size=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans"],
+          "query": [
+            {
+              "key": "page",
+              "value": "0",
+              "description": "Page number (0-based)"
+            },
+            {
+              "key": "size",
+              "value": "20",
+              "description": "Page size"
+            }
+          ]
+        },
+        "description": "Retrieves a paginated list of bulk upload summaries ordered by creation date."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Bulk Loan Request by ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans/:requestId",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans", ":requestId"],
+          "variable": [
+            {
+              "key": "requestId",
+              "value": "550e8400-e29b-41d4-a716-446655440000",
+              "description": "Bulk loan request ID (UUID)"
+            }
+          ]
+        },
+        "description": "Retrieves a single bulk loan request by its unique identifier."
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Bulk Loan Requests",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"requestIds\": [\n        \"550e8400-e29b-41d4-a716-446655440000\",\n        \"550e8400-e29b-41d4-a716-446655440001\"\n    ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans"]
+        },
+        "description": "Soft deletes one or more bulk loan requests by setting isDeleted to true."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Batch Details by Batch ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/bulk-loans/batch/:batchId?includeDeleted=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "bulk-loans", "batch", ":batchId"],
+          "query": [
+            {
+              "key": "includeDeleted",
+              "value": "false",
+              "description": "Include deleted items in the response (default: false)"
+            }
+          ],
+          "variable": [
+            {
+              "key": "batchId",
+              "value": "batch-123-456",
+              "description": "Batch ID to retrieve"
+            }
+          ]
+        },
+        "description": "Retrieves the batch summary and all bulk loan requests in the batch. Returns comprehensive information including upload status, file details, and all loan items. By default, only non-deleted items are returned. Set includeDeleted=true to include deleted items."
+      },
+      "response": []
+    }
+  ]
+}

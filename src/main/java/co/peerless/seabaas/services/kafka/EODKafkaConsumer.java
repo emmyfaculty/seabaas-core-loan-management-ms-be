@@ -10,7 +10,7 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.services.EODInterestAccrualService;
 import co.peerless.seabaas.services.EODLoanRepaymentService;
-import co.peerless.seabaas.services.EODOverdraftService;
+//import co.peerless.seabaas.services.EODOverdraftService;
 import co.peerless.seabaas.util.LoggerUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -34,7 +34,7 @@ import java.util.UUID;
 //@Slf4j
 public class EODKafkaConsumer {
     private final EODInterestAccrualService eodInterestAccrualService;
-    private final EODOverdraftService eodOverdraftService;
+//    private final EODOverdraftService eodOverdraftService;
     private final EODLoanRepaymentService eodLoanRepaymentService;
     private final ObjectMapper objectMapper;
     @Autowired
@@ -43,9 +43,11 @@ public class EODKafkaConsumer {
     Map<UUID, ProductResponseDto> inMemoryProductCache = new HashMap<>();
 
 
-    public EODKafkaConsumer(EODInterestAccrualService eodInterestAccrualService, EODOverdraftService eodOverdraftService, LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODLoanRepaymentService eodLoanRepaymentService, ObjectMapper objectMapper) {
+    public EODKafkaConsumer(EODInterestAccrualService eodInterestAccrualService,
+//                            EODOverdraftService eodOverdraftService,
+                            LoanRepository loanRepository, OverdraftContractRepository overdraftContractRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, EODLoanRepaymentService eodLoanRepaymentService, ObjectMapper objectMapper) {
         this.eodInterestAccrualService = eodInterestAccrualService;
-        this.eodOverdraftService = eodOverdraftService;
+//        this.eodOverdraftService = eodOverdraftService;
         this.eodLoanRepaymentService = eodLoanRepaymentService;
         this.objectMapper = objectMapper;
     }
@@ -113,7 +115,7 @@ public class EODKafkaConsumer {
             OverdraftContractModel activeOverdraftContracts = objectMapper.convertValue(kafkaMessage.getPayload(), OverdraftContractModel.class);
 
             log.info("Consuming overdraft accrual message from Kafka: {}", objectMapper.writeValueAsString(eodRunTriggerDto));
-            eodOverdraftService.overdraftEODAccrualActivities(List.of(activeOverdraftContracts), eodRunTriggerDto, isLast);
+//            eodOverdraftService.overdraftEODAccrualActivities(List.of(activeOverdraftContracts), eodRunTriggerDto, isLast);
         } catch (JsonProcessingException e) {
             log.error("Error parsing eodRunTriggerDto JSON: {}", e.getMessage());
         } catch (ClassCastException e) {
@@ -185,7 +187,7 @@ public class EODKafkaConsumer {
             OverdraftContractModel activeOverdraftContracts = objectMapper.convertValue(kafkaMessage.getPayload(), OverdraftContractModel.class);
 
             log.info("Consuming overdraft capitalization message from Kafka: {}", objectMapper.writeValueAsString(eodRunTriggerDto));
-            eodOverdraftService.overdraftEODCapitalizationActivities(List.of(activeOverdraftContracts), eodRunTriggerDto, isLast);
+//            eodOverdraftService.overdraftEODCapitalizationActivities(List.of(activeOverdraftContracts), eodRunTriggerDto, isLast);
         } catch (JsonProcessingException e) {
             log.error("Error parsing eodRunTriggerDto JSON: {}", e.getMessage());
         } catch (ClassCastException e) {

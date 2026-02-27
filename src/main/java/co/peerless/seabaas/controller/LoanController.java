@@ -5,7 +5,6 @@ import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
-import co.peerless.seabaas.dto.request.RepaymentRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
@@ -22,6 +21,7 @@ import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanBookingChannel;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -114,8 +114,10 @@ public class LoanController {
         })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
+    @DuplicatePrevention(useTimeBasedPrevention = true, conditionalParam = "loan.loanBookingChannel", conditionalValue = "SMART_ADAPTER")
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> create(@Valid @RequestBody RequestBodyWrapperDto request,
-                                                                              BindingResult result, @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
+                                                                              BindingResult result,
+                                                                              @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType){
 
         if (result != null && result.hasErrors()) {
             // Handle validation errors
@@ -205,7 +207,7 @@ public class LoanController {
                     @Content(schema = @Schema(implementation = RequestBodyWrapperDto.class), mediaType = "application/json") }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) }),
             @ApiResponse(responseCode = "500", content = { @Content(schema = @Schema()) }) })
-//    @DuplicatePrevention
+    @DuplicatePrevention
     @PostMapping(value = "/confirm-action", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanResponseBodyDto>> confirmAction(@RequestBody LoanCheckerRequestDto request,
                  @RequestParam(value = "loanType", required = false) LoanTypesEnum loanType) {

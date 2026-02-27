@@ -9,4 +9,8 @@ public class UnProcessableEntityException extends RuntimeException{
     public UnProcessableEntityException(final String message) {
         super(message);
     }
+
+    public UnProcessableEntityException(final String message, final Throwable cause) {
+        super(message, cause);
+    }
 }

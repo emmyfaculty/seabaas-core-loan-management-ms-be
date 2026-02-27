@@ -73,4 +73,12 @@ public class PropConfigs {
     @Value("${kafka.bootstrap-servers}")
     private String bootStrapServers;
 
+    @Value("${postMigratedLoans}")
+    private boolean postMigratedLoans;
+
+    @Value("${mergeMigratedLoans}")
+    private boolean mergeMigratedLoans;
+
+
+
 }

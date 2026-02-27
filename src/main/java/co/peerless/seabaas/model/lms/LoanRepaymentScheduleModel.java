@@ -113,6 +113,15 @@ public class LoanRepaymentScheduleModel implements Serializable {
     @Column(name = "lm_payment_status")
     private LoanRepaymentStatus paymentStatus;
 
+
+
+    @Convert(converter = LoanRepaymentStatusConverter.class)
+    @Basic(optional = false)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_loan_status")
+    private LoanRepaymentStatus loanStatus;
+
+
     @Column(name = "lm_deleted_date")
     private LocalDateTime deletedDate;
 
@@ -169,5 +178,14 @@ public class LoanRepaymentScheduleModel implements Serializable {
 
     @Column(name = "lm_deferred_interest")
     private BigDecimal deferredInterest;
+
+    @Column(name = "lm_outstanding_penalty_balance")
+    private BigDecimal outstandingPenaltyBalance;
+
+    @Column(name = "lm_outstanding_interest_balance")
+    private BigDecimal outstandingInterestBalance;
+
+    @Column(name = "lm_total_outstanding_balance")
+    private BigDecimal totalOutstandingBalance;
 }
 

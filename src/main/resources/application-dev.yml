@@ -15,13 +15,14 @@ client:
 
         opening-and-closing-balance-uri: ${OPENING_CLOSING_BALANCE_URI:/Accounts/GetOpeningClosingBalances}
         transaction-journal-entry-creation-endpoint: ${CAMS_POST_JOURNAL_API_URL:https://peerless-seabaas-centraljournalposting.dev.bepeerless.co}
-        transaction-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal/postloan}
+        transaction-journal-entry-creation-uri: ${CUSTOMER_JOURNAL_ENTRY_CREATION_URI:/postjournal}
         fetch-charge-uri: ${FETCH_CHARGE_URI:/v1/charges}
         fetch-chargeAndTaxes-endpoint: ${PRODUCT_MGMT_API_URL:https://product-mgt-api.dev.bepeerless.co}
         fetch-product-endpoint: ${CREDIT_FACTORY_API_URL:https://loan-credit-factory-msa-be.dev.bepeerless.co}
         fetch-product-uri: ${FETCH_PRODUCT_URI:/api/products/getproductbyid}
         fetch-obligor-limit-uri: ${CREDIT_FACTORY_OBLIGOR_URI:/api/globalobligorlimit/getglobalobligorlimitbycustomercategory}
         fetch-individual-obligor-limit-uri: ${CREDIT_FACTORY_INDIVIDUAL_OBLIGOR_URI:/api/obligorlimit/individual}
+        fetch-product-by-code-uri: ${FETCH_PRODUCT_BY_CODE_URI:/api/products/getproductbycode}
         fetch-tax-uri: ${FETCH_TAX_URI:/v1/tax}
         fetch-transactions-by-date-uri: ${FETCH_TRANSACTIONS_URI:/Transactions/GetTransactionsByDate}
         internal-account-opening-endpoint: ${CAMS_ACCOUNT_OPENING_API_URL:https://peerless-seabaas-accountopening.dev.bepeerless.co}
@@ -53,6 +54,8 @@ client:
         end-of-cycle-notification-uri: ${ENDOFCYCLE_NOTIFICATION_URI:/EocRunNotifiers/AccrualNotifier}
         dms-fetch-collateral-endpoint: ${DOCUMENT_UPLOAD_API_URL:https://document-management.dev.bepeerless.co}
         dms-fetch-collateral-uri: ${DMS_URI:/api/v1/docs}
+        document-management-endpoint: ${DOCUMENT_MANAGEMENT_API_URL:https://develop-document-management.core.bepeerless.co}
+        document-upload-uri: ${DOCUMENT_UPLOAD_URI:/api/v1/docs/upload}
         customer-management-endpoint: ${CUSTOMER_MGMT_API_URL:https://customer-management-api.dev.bepeerless.co}
         customer-management-account-profile-uri: ${CUSTOMER_MANAGEMENT_ACCOUNT_PROFILE_URI:/v1/customer/profile}
         transaction-status-query-uri: ${TRANSACTION_STATUS_QUERY_URI:/Transactions/GetTransactionsByRequestId}
@@ -61,9 +64,16 @@ client:
         fiscal-period-endpoint: ${FISCAL_PERIOD_ENDPOINT:https://core-retailcore-fiscalperiod-api.seabaas.co/api/v2}
         date-info-count-uri: ${DATE_INFO_COUNT_URI:/fiscal-periods/date-info-count}
         date-info-uri: ${DATE_INFO_URI:/fiscal-periods/date-info}
+        current-period-uri: ${CURRENT_PERIOD_URI:/fiscal-periods/current-period}
 
-        cams-endpoint: ${CAMS_ENDPOINT:https://core-endofcycle.seabaas.co}
+        cams-endpoint: ${CAMS_ENDPOINT:https://endofcycle.dev.bepeerless.co}
         cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
+
+        customer-enquiries-endpoint: ${CUSTOMER_ENQUIRIES_API_URL:https://api-develop.core.bepeerless.co/customer-enquiries-api}
+        get-customer-by-id: ${GET_CUSTOMER_BY_ID:/v1/channel/getCustomerByCustomerId}
+
+        fetch-users-by-dao-code-uri: ${FETCH_USER_BY_DAO_CODE_URI:/api/v1/users/get-user-by-dao-code}
+
 feign:
     client:
         config:
@@ -74,9 +84,14 @@ job:
     schedules:
         loan-disbursement:
             enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
+        bulk-loan-completion:
+            enabled: ${BULK_LOAN_COMPLETION_JOB_ENABLED:false}
+            lock-at-most-for: ${BULK_LOAN_COMPLETION_LOCK_AT_MOST_FOR:1h 50m}
+            lock-at-least-for: ${BULK_LOAN_COMPLETION_LOCK_AT_LEAST_FOR:5m}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         loan-repayment-email-notification-cron: ${LOAN_REPAYMENT_NOTIFICATION:'0 0 8 * * *'} # Job will execute everyday at 8:00 AM
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
+        bulk-loan-completion-cron: ${BULK_LOAN_COMPLETION_JOB:0 0 */2 * * *} # Job will execute every 2 hours
 lm:
     openapi:
         dev-url: http://localhost:8082
@@ -196,7 +211,7 @@ spring:
                 maximum-pool-size: 10
                 minimum-idle: 5
             password: ${CAMS_DB_PASSWORD:Branchdb65#er1}
-            url: jdbc:postgresql://${CAMS_DB_HOST:172.20.110.23}:${CAMS_DB_PORT:6432}/${CAMS_DB_NAME:CAMS-Active_COA_JPDB}
+            url: jdbc:postgresql://${CAMS_DB_HOST:172.20.110.23}:${CAMS_DB_PORT:6432}/${CAMS_DB_NAME:CAMS-Active_COA_JPDB1}
             username: ${CAMS_DB_USER:cams_user}
     jpa:
         hibernate:
@@ -206,6 +221,10 @@ spring:
                 dialect: org.hibernate.dialect.PostgreSQLDialect
                 globally_quoted_identifiers: true
                 format-sql: true
+                jdbc:
+                    batch_size: 100
+                order_inserts: true
+                order_updates: true
         show-sql: true
     mvc:
         pathmatch:

@@ -20,4 +20,10 @@ public class ChargeApplicableTaxDto {
     @NotNull(message = "Tax name cannot be null")
     @JsonProperty("tax_name")
     private String taxName;
+
+    @JsonProperty("currency")
+    private String currency;
+
+    @JsonProperty("currency_id")
+    private UUID currencyId;
 }

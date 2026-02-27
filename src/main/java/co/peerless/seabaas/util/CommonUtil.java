@@ -4,7 +4,6 @@ import co.peerless.seabaas.client.account.management.AccountClosureRequestDto;
 import co.peerless.seabaas.client.account.management.AccountClosureResponseDto;
 import co.peerless.seabaas.client.account.management.AccountManagementClient;
 import co.peerless.seabaas.client.account.management.AccountUpdateRequestDto;
-import co.peerless.seabaas.client.account.management.AccountUpdateResponseDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
@@ -22,20 +21,11 @@ import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.*;
-import co.peerless.seabaas.dto.request.ImpactedLedgerDto;
-import co.peerless.seabaas.dto.request.OverdraftContractDto;
-import co.peerless.seabaas.dto.request.Personalization;
-import co.peerless.seabaas.dto.request.PricingConfiguration;
-import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
-import co.peerless.seabaas.dto.response.ChargeResponseBodyDto;
-import co.peerless.seabaas.dto.response.DisbursementTrancheResponseDto;
-import co.peerless.seabaas.dto.response.LoanContractResponseBodyDto;
-import co.peerless.seabaas.dto.response.LoanContractResponseBodyWrapperDto;
-import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
-import co.peerless.seabaas.dto.response.LoanResponseDto;
-import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
+import co.peerless.seabaas.dto.request.*;
+import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.EmailNotificationStatus;
@@ -55,12 +45,9 @@ import co.peerless.seabaas.enums.OverdraftContractStatus;
 import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
-import co.peerless.seabaas.exceptions.AccountOperationException;
-import co.peerless.seabaas.exceptions.BadRequestException;
-import co.peerless.seabaas.exceptions.CustomerKYCException;
-import co.peerless.seabaas.exceptions.InsufficientFundsException;
-import co.peerless.seabaas.exceptions.ObligorLimitException;
+import co.peerless.seabaas.exceptions.*;
 import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
+import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.model.lms.ConsumedPortfolioModel;
 import co.peerless.seabaas.model.lms.CustomerObligorLimitModel;
 import co.peerless.seabaas.model.lms.EmailNotification;
@@ -69,7 +56,6 @@ import co.peerless.seabaas.model.lms.LoanAssetModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
-import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.OverdraftContractModel;
 import co.peerless.seabaas.model.lms.PerformanceConfigurationModel;
@@ -84,11 +70,11 @@ import co.peerless.seabaas.repository.lms.LoanAssetRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.repository.lms.LoanRequestRepository;
-import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
 import co.peerless.seabaas.repository.lms.PerfomanceConfigurationRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
+import co.peerless.seabaas.services.CamsService;
 import co.peerless.seabaas.services.ChargeService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -139,6 +125,7 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.text.DecimalFormat;
+import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -330,6 +317,18 @@ public class CommonUtil {
             return PageRequest.of(0, Integer.MAX_VALUE, sort);
         }
         return PageRequest.of(page, size, sort);
+    }
+
+    public static Pageable overdraftPageable(int page, int size) {
+
+        Sort sort = Sort.by("dateCreated").descending(); // Sort by DateCreated in descending order
+        Pageable pageable;
+        if (page == 0 && size == 0) {
+            pageable = Pageable.unpaged(sort);
+        } else {
+            pageable = PageRequest.of(page, size, sort);
+        }
+        return pageable;
     }
 
     public LoanRequestModel updateGateKeeperFields(UserProfileDto userProfile,
@@ -1119,6 +1118,29 @@ public class CommonUtil {
         }
     }
 
+    /**
+     * Overloaded method to generate unique loan account number for bulk loan requests
+     */
+    public String generateUniqueLoanAccountNumber(BulkLoanRequestModel bulkLoanRequest,
+            LoanRepository loanRepository) {
+        while (true) {
+            String loanAccountNumber = LoanAccountNumberGenerator
+                    .generateLoanAccountNumber(bulkLoanRequest.getDateCreated(),
+                            bulkLoanRequest.getCustomerId(),
+                            bulkLoanRequest.getPrincipal(),
+                            bulkLoanRequest.getCurrency(),
+                            bulkLoanRequest.getProductId(), bulkLoanRequest.getRequestId());
+
+            loanAccountNumber = String.format("%s%s", "LM", loanAccountNumber);
+
+            Optional<LoanModel> loanModelOptional = loanRepository.findByLoanAccount(loanAccountNumber);
+            if (loanModelOptional.isEmpty()) {
+                return loanAccountNumber; // Unique loan account number found
+            }
+            // If loan account number already exists, generate a new one and loop again
+        }
+    }
+
     public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanRequestModel loanModel,
             PropConfigs propConfigs) {
 
@@ -1159,7 +1181,55 @@ public class CommonUtil {
         return accountOpeningRequestDto;
     }
 
-    public String getCustomerBranchCode(String accountNo) {
+    /**
+     * Overloaded method for LoanModel (used in bulk loan processing)
+     * Formulates account opening request DTO from loan model details
+     * 
+     * @param loanModel The loan model (not loan request)
+     * @param propConfigs Property configurations
+     * @return AccountOpeningRequestDto with all required fields populated
+     */
+    public AccountOpeningRequestDto formulateAccountOpeningRequest(LoanModel loanModel,
+            PropConfigs propConfigs) {
+
+        String branchCode = loanModel.getCustomerBranch();
+        log.info("Branch code of customer account now being used as branchCode: {}", branchCode);
+
+        AccountOpeningRequestDto accountOpeningRequestDto = new AccountOpeningRequestDto();
+        accountOpeningRequestDto.setAccountNo(loanModel.getLoanAccount());
+        accountOpeningRequestDto.setCustomerId(loanModel.getCustomerId());
+        accountOpeningRequestDto
+                .setAccountName(String.format("%s - %s", loanModel.getCustomerName(), loanModel.getLoanAccount()));
+        accountOpeningRequestDto.setAccountDescription("LOAN ACCOUNT");
+        accountOpeningRequestDto.setAccountType(propConfigs.getAccountType());
+        accountOpeningRequestDto.setBranchCode(branchCode);
+        accountOpeningRequestDto.setCurrencyCode(loanModel.getCurrency());
+        accountOpeningRequestDto.setPostedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setCreditBalanceUpdateFrequency(propConfigs.getCreditBalUpdateFreq());
+        accountOpeningRequestDto.setDebitBalanceUpdateFrequency(propConfigs.getDebitBalUpdateFreq());
+        accountOpeningRequestDto.setCreatedBy(loanModel.getCreatedBy());
+        accountOpeningRequestDto.setApprovedBy(loanModel.getReviewedBy());
+        accountOpeningRequestDto.setBranchCodeOfInitiator(loanModel.getInitiatorBranch());
+        accountOpeningRequestDto.setBranchCodeOfApprover(loanModel.getReviewerBranch());
+        accountOpeningRequestDto.setDateApproved(convertDateString(new Date().toString()));
+        accountOpeningRequestDto.setMinBalance(BigDecimal.valueOf(Long.parseLong(propConfigs.getMinBalance())));
+        accountOpeningRequestDto.setMaxBalance(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxDailyCredit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setMaxOneTimeDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto
+                .setMaxDailyDebit(BigDecimal.ZERO.subtract(BigDecimal.ONE));
+        accountOpeningRequestDto.setTenantId(loanModel.getTenantId());
+        accountOpeningRequestDto.setFreezeCode(propConfigs.getFreezeCode());
+        accountOpeningRequestDto
+                .setAccountCategory(BigDecimal.valueOf(Long.parseLong(propConfigs.getAccountCategory())));
+        accountOpeningRequestDto.setPrimaryRelationshipManager(loanModel.getRelationshipOfficerCode());
+
+        populateAccountParentAndSubLedgerIds(loanModel, accountOpeningRequestDto);
+
+        return accountOpeningRequestDto;
+    }
+
+    public AccountRetrieverResponseDto.AccountValue getCustomerBranchCodeAndValidateAccountNumber(DisbursementAccountSourceEnum disbursementAccountSource, String accountNo, String customerId) {
         try {
             String accessToken = CommonUtil.getCurrentUserToken();
             ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
@@ -1173,11 +1243,31 @@ public class CommonUtil {
                         accountNo);
                 log.error(msg);
                 throw new AccountOperationException(msg, HttpStatus.BAD_REQUEST);
+             }
+            String accountCustomerIdStr = accountDetails.getBody().getValue().getCustomerId();
+            if (accountCustomerIdStr == null) {
+                throw new BadRequestException("Account customer ID is null for account: " + accountNo);
             }
-            return accountDetails.getBody().getValue().getBranchCode();
+
+            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) && accountCustomerIdStr.equalsIgnoreCase("internal")) {
+                return accountDetails.getBody().getValue();
+            }
+
+            UUID accountCustomerId = UUID.fromString(accountCustomerIdStr);
+            if (!customerId.equals(accountCustomerId.toString())) {
+                String msg = String.format(
+                        "Account [%s] does not belong to customer [%s] during account booking",
+                        accountNo, customerId);
+                log.error(msg);
+                throw new BadRequestException(msg);
+            }
+
+            return accountDetails.getBody().getValue();
         } catch (HttpClientErrorException e) {
             throw new AccountOperationException("Client error when fetching account details: " + e.getMessage(),
                     HttpStatus.BAD_REQUEST);
+        }  catch (BadRequestException e) {
+            throw  e;
         } catch (HttpServerErrorException e) {
             throw new AccountOperationException("Server error when fetching account details: " + e.getMessage(),
                     HttpStatus.EXPECTATION_FAILED);
@@ -1185,14 +1275,34 @@ public class CommonUtil {
             throw new AccountOperationException("Network error when fetching account details: " + e.getMessage(),
                     HttpStatus.SERVICE_UNAVAILABLE);
         } catch (Exception e) {
-            return null;
+            String msg = String.format(
+                    "Unexpected error when fetching account details for account [%s]: %s",
+                    accountNo, e.getMessage());
+            log.error(msg, e);
+            throw new AccountOperationException(msg, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     private void populateAccountParentAndSubLedgerIds(LoanRequestModel loanModel,
             AccountOpeningRequestDto accountOpeningRequestDto) {
+        populateAccountParentAndSubLedgerIdsInternal(loanModel.getProductId(), accountOpeningRequestDto);
+    }
+
+    /**
+     * Overloaded method for LoanModel
+     */
+    private void populateAccountParentAndSubLedgerIds(LoanModel loanModel,
+            AccountOpeningRequestDto accountOpeningRequestDto) {
+        populateAccountParentAndSubLedgerIdsInternal(loanModel.getProductId(), accountOpeningRequestDto);
+    }
+
+    /**
+     * Internal method to populate account parent and sub-ledger IDs from product ID
+     */
+    private void populateAccountParentAndSubLedgerIdsInternal(UUID productId,
+            AccountOpeningRequestDto accountOpeningRequestDto) {
         try {
-            ProductResponseDto product = productDetails.retrieveProductDetails(loanModel.getProductId());
+            ProductResponseDto product = productDetails.retrieveProductDetails(productId);
 
             if (product != null && product.getResponseData() != null) {
                 accountOpeningRequestDto.setProductCode(product.getResponseData().getCode());
@@ -1959,13 +2069,15 @@ public class CommonUtil {
             }
 
             CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
-
-            // Don't fail if customer profile not found just skip validation for now
+            //Validate an throw for validation error.
             try {
                 customerProfileDto = customerProfileRetrieverService
-                        .retrieveCustomerProfile(request.getLoan().getCustomerId());
+                        .retrieveCustomerProfile("", request.getLoan().getCustomerId());
             } catch (Exception ex) {
                 log.warn("unable to retrieve customer details" + ex.getMessage());
+                throw new BadRequestException(
+                        "Unable to retrieve customer details: " + ex.getMessage()
+                );
             }
 
             if (customerProfileDto != null) {
@@ -2195,24 +2307,23 @@ public class CommonUtil {
                 loan.setApplicationStage(LoanActivityState.CLOSED);
                 loanRepository.save(loan);
 
-                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
-
-                // set account to post no debit
-                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
-                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
-                accountUpdateRequestDto.setPnd(true);
-                accountUpdateRequestDto.setPnc(true);
-
-                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
-                        mapper.writeValueAsString(accountUpdateRequestDto));
-                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
-                        .updateAccount(accountUpdateRequestDto, accessToken);
+//                UUID accountUUID = accountDetails.getBody().getValue().getAccountUUID();
+//
+//                // set account to post no debit
+//                AccountUpdateRequestDto accountUpdateRequestDto = new AccountUpdateRequestDto();
+//                accountUpdateRequestDto.setAccountUuid(accountUUID.toString());
+//                accountUpdateRequestDto.setPnd(true);
+//                accountUpdateRequestDto.setPnc(true);
+//
+//                log.info("EodActivitiesService | Set account to close paid off loan account: {}",
+//                        mapper.writeValueAsString(accountUpdateRequestDto));
+//                ResponseEntity<AccountUpdateResponseDto> response = accountManagementClient
+//                        .updateAccount(accountUpdateRequestDto, accessToken);
 
                 // set account to complete closure
                 AccountClosureRequestDto accountClosureRequestDto = new AccountClosureRequestDto();
                 accountClosureRequestDto.setAccountNo(loanAccount);
                 accountClosureRequestDto.setLastModifiedBy(account.getApprovedBy());
-
                 log.info("EodActivitiesService | Complete closure of loan account: {}",
                         mapper.writeValueAsString(accountClosureRequestDto));
                 ResponseEntity<AccountClosureResponseDto> accountClosureResponse = accountManagementClient.closeAccount(accountClosureRequestDto, accessToken);
@@ -2416,7 +2527,7 @@ public class CommonUtil {
         return totalDays.divide(BigDecimal.valueOf(DAYS_IN_WEEK), 2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal getActualMonthAverageDays() {
+    public static BigDecimal getActualMonthAverageDays() {
         return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
     }
 
@@ -2550,4 +2661,140 @@ public class CommonUtil {
         loanRequestModel.setPrincipal(newPrincipal);
         loanRequestModel.setPreviousPrincipal(newPrincipal);
     }
+
+    public static String totalAmountFormat(BigDecimal amount) {
+        if (amount == null) return "0.00";
+        NumberFormat formatter = NumberFormat.getNumberInstance(Locale.US);
+        formatter.setMinimumFractionDigits(2);
+        formatter.setMaximumFractionDigits(2);
+
+        return formatter.format(amount);
+    }
+
+    public static LocalDate businessDate(CamsService camsService){
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        log.info("Business Date: {}", businessData.getDate());
+        return LocalDate.parse(businessData.getDate());
+    }
+
+    public static void validateChargeTaxes(List<ChargeRequestDto> chargeRequestList,
+                                           String productCode) {
+        if (chargeRequestList == null || chargeRequestList.isEmpty()) {
+            return;
+        }
+
+        for (ChargeRequestDto charge : chargeRequestList) {
+            List<ChargeApplicableTaxWrapperDto> wrapperList = charge.getChargeApplicableTaxArray();
+            // If no tax wrapper provided, skip this charge
+            if (wrapperList == null || wrapperList.isEmpty()) {
+                continue;
+            }
+
+            for (ChargeApplicableTaxWrapperDto wrapper : wrapperList) {
+                List<ChargeApplicableTaxDto> taxes = wrapper.getChargeApplicableTaxes();
+
+                // If a wrapper is present, it MUST contain at least 1 tax
+                if (taxes == null || taxes.isEmpty()) {
+                    throw new BadRequestException(
+                            "Invalid tax configuration for charge '" + charge.getName()
+                                    + "'. 'charge_applicable_taxes' cannot be empty when 'charge_applicable_tax' is supplied." +
+                            "for product code: " + productCode);
+                }
+
+                for (ChargeApplicableTaxDto taxDto : taxes) {
+                    if (taxDto == null
+                            || taxDto.getTaxId() == null
+                            || taxDto.getTaxName() == null
+                            || taxDto.getTaxName().trim().isEmpty()) {
+
+                        throw new BadRequestException(
+                                "Invalid tax configuration for charge '" + charge.getName()
+                                        + "'. Each entry in 'charge_applicable_taxes' must contain non-null 'tax_id' and 'tax_name'." +
+                                        "for product code: " + productCode);
+                    }
+                }
+            }
+        }
+    }
+
+    public static BigDecimal safeDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * Resolves the branch code with a safe default fallback.
+     * Returns "HQ" if the provided branch code is null or empty.
+     * 
+     * @param branchCode The branch code to validate
+     * @return The branch code if valid, otherwise "HQ"
+     */
+    public static String resolveBranchCodeWithDefault(String branchCode) {
+        return (branchCode != null && !branchCode.trim().isEmpty()) ? branchCode : "HQ";
+    }
+
+    /**
+     * Resolves the branch code for an account with proper fallback handling.
+     * Attempts to fetch the branch code from the account table, with multiple fallback levels:
+     * 1. Fetches from account table using the account number and branch code
+     * 2. Falls back to the branch code from account value if fetch fails
+     * 3. Defaults to "HQ" if branch code is null or empty
+     * 
+     * @param accountNumber The account number
+     * @param accountValue The account value containing branch information
+     * @param commonUtil Instance of CommonUtil for account table lookup
+     * @param loggerUtil Logger instance for logging (can be LoggerUtil or org.slf4j.Logger)
+     * @return The resolved branch code, defaults to "HQ" if not found
+     */
+    public static String resolveBranchCodeFromAccount(
+            String accountNumber, 
+            AccountRetrieverResponseDto.AccountValue accountValue,
+            CommonUtil commonUtil,
+            Object loggerUtil) {
+        
+        String branchCode = accountValue != null ? accountValue.getBranchCode() : null;
+        
+        // Return default if branch code is null or empty
+        if (branchCode == null || branchCode.trim().isEmpty()) {
+            logWarn(loggerUtil, "Branch code is null or empty for Account No: {}. Defaulting to 'HQ'", accountNumber);
+            return "HQ";
+        }
+        
+        // Try to fetch from account table, fallback to account value on error
+        try {
+            Optional<String> resolvedBranch = commonUtil.getAccountNumberFromAccountTable(accountNumber, branchCode);
+            String result = resolvedBranch.orElse(branchCode);
+            logInfo(loggerUtil, "Branch code resolved for Account No {}: {}", accountNumber, result);
+            return result;
+        } catch (Exception e) {
+            logWarn(loggerUtil, "Error fetching branch code from account table for Account No {}: {}. Using branch code from account value: {}", 
+                    accountNumber, e.getMessage(), branchCode);
+            return branchCode;
+        }
+    }
+
+    /**
+     * Helper method to log info messages with different logger types
+     */
+    private static void logInfo(Object logger, String message, Object... args) {
+        if (logger instanceof LoggerUtil) {
+            ((LoggerUtil) logger).info(message, args);
+        } else if (logger instanceof org.slf4j.Logger) {
+            ((org.slf4j.Logger) logger).info(message, args);
+        }
+    }
+
+    /**
+     * Helper method to log warn messages with different logger types
+     */
+    private static void logWarn(Object logger, String message, Object... args) {
+        if (logger instanceof LoggerUtil) {
+            ((LoggerUtil) logger).warn(message, args);
+        } else if (logger instanceof org.slf4j.Logger) {
+            ((org.slf4j.Logger) logger).warn(message, args);
+        }
+    }
+
 }

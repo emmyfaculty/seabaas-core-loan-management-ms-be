@@ -299,4 +299,7 @@ public interface LoanModelInterface {
 
         String getLoanOriginatingBranch();
         void setLoanOriginatingBranch(String loanOriginatingBranch);
+
+        BigDecimal getPenalInterest();
+        void setPenalInterest(BigDecimal penalInterest);
 }

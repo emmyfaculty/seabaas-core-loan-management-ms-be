@@ -47,9 +47,20 @@ public class SystemUserAuthenticationService {
     public String getSystemUserToken() {
         TokenValidatorRequest tokenRequest = new TokenValidatorRequest();
         tokenRequest.setToken(systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT));
-        if (systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT) == null ||
-                !isTokenInvalid(authTokenValidatorClient.validateAuthToken(tokenRequest, Constants.MODULE_NAME))) {
-            ResponseEntity<UserAuthResponseDto> response;
+        // Refresh token if we don't have one cached or the existing one is invalid/expired
+        boolean shouldRefreshToken = systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT) == null;
+        
+        if (!shouldRefreshToken) {
+            try {
+                ResponseEntity<TokenValidatorResponse> validationResponse = authTokenValidatorClient.validateAuthToken(tokenRequest, Constants.MODULE_NAME);
+                shouldRefreshToken = isTokenInvalid(validationResponse);
+            } catch (Exception e) {
+                log.warn("SystemUserAuthenticationService | getSystemUserToken | Exception occurred while validating token: {}", e.getMessage());
+                shouldRefreshToken = true; // Treat exception as invalid token, refresh it
+            }
+        }
+        
+        if (shouldRefreshToken) {
             try {
                 UserLoginDto userLoginDto = UserLoginDto.builder()
                         .email(system_account_username)
@@ -98,6 +109,7 @@ public class SystemUserAuthenticationService {
     }
 
     public boolean isTokenInvalid(ResponseEntity<TokenValidatorResponse> response) {
-        return response != null && response.getStatusCode().equals(HttpStatusCode.valueOf(200));
+        // Token is considered invalid if response is null or status is not 200
+        return response == null || !response.getStatusCode().equals(HttpStatusCode.valueOf(200));
     }
 }

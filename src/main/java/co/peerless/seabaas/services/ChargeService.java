@@ -3,6 +3,7 @@ package co.peerless.seabaas.services;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.ChargeValue;
 import co.peerless.seabaas.dto.request.ChargeApplicableTaxDto;
+import co.peerless.seabaas.dto.request.ChargeApplicableTaxWrapperDto;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
 import co.peerless.seabaas.dto.request.ImpactedLedgerDto;
 import co.peerless.seabaas.dto.response.ChargeResponseDto;
@@ -224,36 +225,58 @@ public class ChargeService {
     }
 
     @Transactional(Transactional.TxType.REQUIRED)
-    public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel, List<ChargeApplicableTaxDto> applicableTaxList) {
+    public List<ChargeApplicableTaxModel> createTax(ChargeModel savedChargeModel,
+                                                    List<ChargeApplicableTaxWrapperDto> applicableTaxList) {
+
         UUID chargeId = savedChargeModel.getChargeId();
         List<ChargeApplicableTaxModel> chargeApplicableTaxModels = null;
         UserProfileDto userProfile = getCurrentUserProfile();
-        if (chargeId != null && applicableTaxList != null) {
+
+        if (chargeId != null && applicableTaxList != null && !applicableTaxList.isEmpty()) {
             try {
                 log.info("ChargeService | createTax  | request to create tax | payload {}", applicableTaxList);
 
-                Collection<ChargeApplicableTaxModel> chargeApplicableTaxModelCollection = new HashSet<>();
-                for (ChargeApplicableTaxDto chargeApplicableTax : applicableTaxList) {
-                    ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
-                            .taxId(chargeApplicableTax.getTaxId())
-                            .taxName(chargeApplicableTax.getTaxName())
-                            .createdBy(userProfile.getUsername())
-                            .createdById(userProfile.getId())
-                            .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                            .chargeId(savedChargeModel.getChargeId())
-                            .build();
-                    chargeApplicableTaxModelCollection.add(chargeApplicableTaxModel);
+                Collection<ChargeApplicableTaxModel> modelCollection = new HashSet<>();
+
+                for (ChargeApplicableTaxWrapperDto wrapper : applicableTaxList) {
+
+                    List<ChargeApplicableTaxDto> taxes = wrapper.getChargeApplicableTaxes();
+                    if (taxes == null || taxes.isEmpty()) {
+                        continue;
+                    }
+
+                    for (ChargeApplicableTaxDto taxDto : taxes) {
+                        if (taxDto.getTaxId() == null || taxDto.getTaxName() == null) {
+                            throw new InternalErrorException(
+                                    "Invalid tax configuration: tax_id and tax_name must not be null");
+                        }
+
+                        ChargeApplicableTaxModel taxModel = ChargeApplicableTaxModel.builder()
+                                .taxId(taxDto.getTaxId())
+                                .taxName(taxDto.getTaxName())
+                                .createdBy(userProfile.getUsername())
+                                .createdById(userProfile.getId())
+                                .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
+                                .chargeId(chargeId)
+                                .build();
+
+                        modelCollection.add(taxModel);
+                    }
                 }
 
-                chargeApplicableTaxModels = chargeApplicableTaxRepository.saveAll(chargeApplicableTaxModelCollection);
-                log.info("ChargeService | createTax  | Tax value created successfully");
+                if (!modelCollection.isEmpty()) {
+                    chargeApplicableTaxModels = chargeApplicableTaxRepository.saveAll(modelCollection);
+                    log.info("ChargeService | createTax  | Tax value(s) created successfully");
+                }
             } catch (Exception exception) {
                 log.error("ChargeService | createTax  | error creating tax value: {}", exception.getLocalizedMessage());
                 throw new InternalErrorException("Error occurred creating a tax value: " + exception.getLocalizedMessage());
             }
         }
+
         return chargeApplicableTaxModels;
     }
+
 
     @Transactional(Transactional.TxType.REQUIRED)
     public List<ChargeImpactedLedgerModel> createImpactedLedgers(ChargeModel chargeModel, List<ImpactedLedgerDto> impactedLedgerList) {
@@ -407,92 +430,118 @@ public class ChargeService {
     }
 
     @Transactional
-    public List<ChargeApplicableTaxModel> updateTaxByChargeId(UUID chargeId, List<ChargeApplicableTaxDto> chargeApplicableTaxDtoList) {
+    public List<ChargeApplicableTaxModel> updateTaxByChargeId(
+            UUID chargeId,
+            List<ChargeApplicableTaxWrapperDto> chargeApplicableTaxDtoList) {
 
-        List<ChargeApplicableTaxModel> chargeApplicableTaxList = chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+        List<ChargeApplicableTaxModel> existingTaxModels =
+                chargeApplicableTaxRepository.findAllByChargeId(chargeId);
         UserProfileDto userProfile = getCurrentUserProfile();
 
         try {
-            log.info("ChargeService | updateTaxByChargeId  | request to update tax | payload {}", objectMapper.writeValueAsString(chargeApplicableTaxDtoList));
-            List<UUID> taxIdsRequest;
-            List<UUID> droppedTaxIds;
-            List<UUID> newTaxIds;
+            log.info("ChargeService | updateTaxByChargeId  | request to update tax | payload {}",
+                    objectMapper.writeValueAsString(chargeApplicableTaxDtoList));
+
+            // If request sent null => clear all taxes
             if (chargeApplicableTaxDtoList == null) {
-                if (chargeApplicableTaxList != null) {
-                    droppedTaxIds = chargeApplicableTaxList.stream()
+                if (existingTaxModels != null && !existingTaxModels.isEmpty()) {
+                    List<UUID> droppedTaxIds = existingTaxModels.stream()
                             .map(ChargeApplicableTaxModel::getTaxId)
                             .collect(Collectors.toList());
-                    if (!droppedTaxIds.isEmpty()) {
-                        for (UUID taxId : droppedTaxIds) {
-                            chargeApplicableTaxRepository.markAsDeletedByTaxIdAndChargeId(taxId, chargeId);
-                        }
+
+                    for (UUID taxId : droppedTaxIds) {
+                        chargeApplicableTaxRepository.markAsDeletedByTaxIdAndChargeId(taxId, chargeId);
                     }
                 }
-            } else {
-                if (chargeApplicableTaxList == null) {
-                    // Persist the tax array into DB.
-                    for (ChargeApplicableTaxDto chargeApplicableTax : chargeApplicableTaxDtoList) {
-                        ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
-                                .taxId(chargeApplicableTax.getTaxId())
-                                .taxName(chargeApplicableTax.getTaxName())
-                                .createdBy(userProfile.getUsername())
-                                .createdById(userProfile.getId())
-                                .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                                .chargeId(chargeId)
-                                .build();
-                        chargeApplicableTaxRepository.save(chargeApplicableTaxModel);
-                    }
-                } else {
-                    List<UUID> existingTaxIds = chargeApplicableTaxList.stream()
+
+                log.info("ChargeService | updateTaxByChargeId  | Tax value updated successfully (all removed)");
+                return chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+            }
+
+            // Flatten requested taxes from wrappers
+            List<ChargeApplicableTaxDto> requestedTaxes = new ArrayList<>();
+            for (ChargeApplicableTaxWrapperDto wrapper : chargeApplicableTaxDtoList) {
+                if (wrapper.getChargeApplicableTaxes() != null) {
+                    requestedTaxes.addAll(wrapper.getChargeApplicableTaxes());
+                }
+            }
+
+            // If there were no taxes in the payload, treat as clear-all as well
+            if (requestedTaxes.isEmpty()) {
+                if (existingTaxModels != null && !existingTaxModels.isEmpty()) {
+                    List<UUID> droppedTaxIds = existingTaxModels.stream()
                             .map(ChargeApplicableTaxModel::getTaxId)
-                            .toList();
+                            .collect(Collectors.toList());
 
-                    taxIdsRequest = chargeApplicableTaxDtoList.stream()
-                            .map(ChargeApplicableTaxDto::getTaxId)
-                            .toList();
+                    for (UUID taxId : droppedTaxIds) {
+                        chargeApplicableTaxRepository.markAsDeletedByTaxIdAndChargeId(taxId, chargeId);
+                    }
+                }
 
-                    // Create a copy of list taxIdsRequest
-                    newTaxIds = new ArrayList<>(taxIdsRequest);
-                    // newTaxIds retains a list of newly added tax Ids.
-                    newTaxIds.removeAll(existingTaxIds);
+                log.info("ChargeService | updateTaxByChargeId  | Tax value updated successfully (no requested taxes)");
+                return chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+            }
 
-                    if (!newTaxIds.isEmpty()) {
-                        List<ChargeApplicableTaxDto> newTaxes = chargeApplicableTaxDtoList.stream()
-                                .filter(tax -> newTaxIds.contains(tax.getTaxId()))
-                                .toList();
+            // Extract existing + requested IDs
+            List<UUID> existingTaxIds = existingTaxModels == null
+                    ? new ArrayList<>()
+                    : existingTaxModels.stream()
+                    .map(ChargeApplicableTaxModel::getTaxId)
+                    .toList();
 
-                        for (ChargeApplicableTaxDto chargeApplicableTax : newTaxes) {
-                            ChargeApplicableTaxModel chargeApplicableTaxModel = ChargeApplicableTaxModel.builder()
-                                    .taxId(chargeApplicableTax.getTaxId())
-                                    .taxName(chargeApplicableTax.getTaxName())
-                                    .createdBy(userProfile.getUsername())
-                                    .createdById(userProfile.getId())
-                                    .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
-                                    .chargeId(chargeId)
-                                    .build();
-                            chargeApplicableTaxRepository.save(chargeApplicableTaxModel);
-                        }
+            List<UUID> requestedTaxIds = requestedTaxes.stream()
+                    .map(ChargeApplicableTaxDto::getTaxId)
+                    .toList();
+
+            // ---- Newly added taxes ----
+            List<UUID> newTaxIds = new ArrayList<>(requestedTaxIds);
+            newTaxIds.removeAll(existingTaxIds);
+
+            if (!newTaxIds.isEmpty()) {
+                List<ChargeApplicableTaxDto> newTaxes = requestedTaxes.stream()
+                        .filter(tax -> newTaxIds.contains(tax.getTaxId()))
+                        .toList();
+
+                for (ChargeApplicableTaxDto taxDto : newTaxes) {
+                    if (taxDto.getTaxId() == null || taxDto.getTaxName() == null) {
+                        throw new InternalErrorException(
+                                "Invalid tax configuration: tax_id and tax_name must not be null");
                     }
 
-                    // Create a copy of existingTaxIds
-                    droppedTaxIds = new ArrayList<>(existingTaxIds);
-                    // droppedTaxIds retains a list of tax Ids that have been removed from the charge.
-                    droppedTaxIds.removeAll(taxIdsRequest);
-                    if (!droppedTaxIds.isEmpty()) {
-                        for (UUID taxId : droppedTaxIds) {
-                            chargeApplicableTaxRepository.markAsDeletedByTaxIdAndChargeId(taxId, chargeId);
-                        }
-                    }
+                    ChargeApplicableTaxModel taxModel = ChargeApplicableTaxModel.builder()
+                            .taxId(taxDto.getTaxId())
+                            .taxName(taxDto.getTaxName())
+                            .createdBy(userProfile.getUsername())
+                            .createdById(userProfile.getId())
+                            .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
+                            .chargeId(chargeId)
+                            .build();
+
+                    chargeApplicableTaxRepository.save(taxModel);
+                }
+            }
+
+            // ---- Dropped / removed taxes ----
+            List<UUID> droppedTaxIds = new ArrayList<>(existingTaxIds);
+            droppedTaxIds.removeAll(requestedTaxIds);
+
+            if (!droppedTaxIds.isEmpty()) {
+                for (UUID taxId : droppedTaxIds) {
+                    chargeApplicableTaxRepository.markAsDeletedByTaxIdAndChargeId(taxId, chargeId);
                 }
             }
 
             log.info("ChargeService | updateTaxByChargeId  | Tax value updated successfully");
             return chargeApplicableTaxRepository.findAllByChargeId(chargeId);
+
         } catch (Exception exception) {
-            log.error("ChargeService | updateTaxByChargeId  | error updating tax value: {}", exception.getLocalizedMessage());
-            throw new InternalErrorException("Error occurred updating a tax value: " + exception.getLocalizedMessage());
+            log.error("ChargeService | updateTaxByChargeId  | error updating tax value: {}",
+                    exception.getLocalizedMessage());
+            throw new InternalErrorException(
+                    "Error occurred updating a tax value: " + exception.getLocalizedMessage());
         }
     }
+
 
     @Transactional
     public List<ChargeImpactedLedgerModel> updateImpactedLedgersByChargeId(UUID chargeId, List<ImpactedLedgerDto> impactedLedgerDtoList) {

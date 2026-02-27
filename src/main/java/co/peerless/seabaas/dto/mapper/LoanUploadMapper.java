@@ -2,6 +2,7 @@ package co.peerless.seabaas.dto.mapper;
 
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
+import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
@@ -25,6 +26,7 @@ import co.peerless.seabaas.enums.MoratoriumTypeEnum;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
+import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanUploadModel;
 import co.peerless.seabaas.util.CommonUtil;
@@ -44,6 +46,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 import static co.peerless.seabaas.util.LoanUploadUtil.getCellValue;
 import static co.peerless.seabaas.util.LoanUploadUtil.parseBoolean;
@@ -55,7 +59,14 @@ import static co.peerless.seabaas.util.LoanUploadUtil.parseUUID;
 @Component
 public class LoanUploadMapper {
 
+
+    private final CommonUtil commonUtil;
+
     DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+    public LoanUploadMapper(CommonUtil commonUtil) {
+        this.commonUtil = commonUtil;
+    }
 
     public Map<String, Integer> createHeaderMap(Row headerRow) {
         Map<String, Integer> headerMap = new HashMap<>();
@@ -149,19 +160,60 @@ public class LoanUploadMapper {
     }
 
 
-    public void setLoanCustomerDetails(LoanRequestModel loanRequestModel, CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
+    public void setLoanCustomerDetails(LoanRequestModel loanRequestModel, CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         loanRequestModel.setCustomerId(customerProfileResponseDto.getCustomerId());
-        ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
-        loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
-        loanRequestModel.setCustomerNumber(profileDtos.getMobileNumber());
+        
+        if (customerProfileResponseDto.getCustomer_profiles() == null || customerProfileResponseDto.getCustomer_profiles().isEmpty()) {
+            throw new IllegalArgumentException("Customer profile data is missing or empty");
+        }
+        
+        CustomerEnquiriesProfileResponseDto.CustomerProfileDetailDto profileDetail = customerProfileResponseDto.getCustomer_profiles().get(0);
+        
+        // Set customer name - use company name for corporate, or firstName + surname for individual
+        String customerName = profileDetail.getCompanyNameBusiness();
+        if (customerName == null || customerName.isEmpty()) {
+            // For individual customers, combine firstName and surname
+            StringBuilder nameBuilder = new StringBuilder();
+            if (profileDetail.getFirstName() != null) {
+                nameBuilder.append(profileDetail.getFirstName());
+            }
+            if (profileDetail.getSurname() != null) {
+                if (nameBuilder.length() > 0) {
+                    nameBuilder.append(" ");
+                }
+                nameBuilder.append(profileDetail.getSurname());
+            }
+            customerName = nameBuilder.length() > 0 ? nameBuilder.toString() : null;
+        }
+        loanRequestModel.setCustomerName(customerName);
+        
+        // Use customerNumber if available, otherwise use mobileNumber
+        String customerNumber = profileDetail.getCustomerNumber();
+        if (customerNumber == null || customerNumber.isEmpty()) {
+            customerNumber = profileDetail.getMobileNumber();
+        }
+        loanRequestModel.setCustomerNumber(customerNumber);
+        
         loanRequestModel.setCustomerBranch(customerProfileResponseDto.getBranch());
         loanRequestModel.setCustomerCategory(customerProfileResponseDto.getCategoryOfCustomer());
         loanRequestModel.setSkipCustomerKYCValidation(false);
-        loanRequestModel.setEmails(profileDtos.getEmail());
-        loanRequestModel.setBvn("");
-        if (profileDtos.getBvn() != null) {
-            loanRequestModel.setBvn(profileDtos.getBvn());
+        
+        // Use emailAddress from profileDetail, or check customerProfileData if available
+        String email = profileDetail.getEmailAddress();
+        if ((email == null || email.isEmpty()) && profileDetail.getCustomerProfileData() != null) {
+            email = profileDetail.getCustomerProfileData().getEmail();
+            if (email == null || email.isEmpty()) {
+                email = profileDetail.getCustomerProfileData().getEmailAddress();
+            }
         }
+        loanRequestModel.setEmails(email);
+        
+        // Set BVN - check profileDetail first, then customerProfileData
+        String bvn = profileDetail.getBvn();
+        if ((bvn == null || bvn.isEmpty()) && profileDetail.getCustomerProfileData() != null) {
+            bvn = profileDetail.getCustomerProfileData().getBvn();
+        }
+        loanRequestModel.setBvn(bvn != null ? bvn : "");
     }
 
     public void setLoanProductDetails(LoanRequestModel loanRequestModel, ProductResponseDto product) {
@@ -175,54 +227,64 @@ public class LoanUploadMapper {
         loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
         if (product.getResponseData().isHasPenalty()) {
             loanRequestModel.setPenalInterest(BigDecimal.valueOf(product.getResponseData().getChargeAndTaxResponse().getInterestRate()));
+        }else {
+            loanRequestModel.setPenalInterest(BigDecimal.ZERO);
         }
-
-
     }
 
 
-    public AccountRetrieverResponseDto.AccountValue getAccountDetails(String accountNo,
-                                                                      AccountRetrieverClient accountRetrieverClient,
-                                                                      String token, List<String> errors ) {
-        try {
-            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
-                    .fetchAccountDetails(accountNo, CommonUtil.prependBearerToAccessToken(token));
-            if(accountDetails.getStatusCode().is2xxSuccessful()){
-                if(Objects.nonNull(accountDetails.getBody()) && accountDetails.getBody().getValue() != null){
-                    return accountDetails.getBody().getValue();
-                }
-            }
-        }catch (Exception exception){
-            exception.printStackTrace();
-            errors.add("Error retrieving account details for account number: " + accountNo + " - " + exception.getMessage());
-        }
-        return null;
-    }
+
+
 
     public void seAccountDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel,
                                  AccountRetrieverResponseDto.AccountValue accountValue,
-                                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto,
+                                 CustomerEnquiriesProfileResponseDto.CustomerProfileDto  customerProfileResponseDto,
                                     List<String> errors
     ) {
         loanRequestModel.setAcctNo(uploadModel.getAcctNo());
         try {
-            ProfileDto profileDtos = customerProfileResponseDto.getCustomer_profiles().get(0);
-            loanRequestModel.setCurrency(accountValue.getCurrencyCode());
-            loanRequestModel.setCustomerBranch(accountValue.getBranchCode());
-            if (accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
-                loanRequestModel.setCustomerName(profileDtos.getCompanyNameBusiness());
-            } else {
-                if (profileDtos.getFirstName() != null && profileDtos.getSurname() != null) {
-                    loanRequestModel.setCustomerName(profileDtos.getFirstName() + " " + profileDtos.getSurname());
-                } else {
-                    loanRequestModel.setCustomerName("");
+            if (customerProfileResponseDto.getCustomer_profiles() == null || customerProfileResponseDto.getCustomer_profiles().isEmpty()) {
+                errors.add("Customer profile data is missing or empty for account number: " + loanRequestModel.getAcctNo());
+                return;
+            }
+
+            // Validate that customerId from accountValue matches the customerId from customer profile
+            String customerId = customerProfileResponseDto.getCustomerId();
+            if (customerId != null && accountValue.getCustomerId() != null) {
+                if (!accountValue.getCustomerId().toString().equals(customerId)) {
+                    errors.add("Account number " + loanRequestModel.getAcctNo() + " does not belong to customer " + customerId);
                 }
+            }
+            
+            CustomerEnquiriesProfileResponseDto.CustomerProfileDetailDto profileDetail = customerProfileResponseDto.getCustomer_profiles().get(0);
+            loanRequestModel.setCurrency(accountValue.getCurrencyCode());
+            Optional<String> branchCode =  commonUtil.getAccountNumberFromAccountTable(loanRequestModel.getAcctNo(), accountValue.getBranchCode());
+            loanRequestModel.setCustomerBranch(branchCode.orElseGet(accountValue::getBranchCode));
+            
+            // Set customer name based on account group
+            if (accountValue.getAccountGroup() != null && accountValue.getAccountGroup().equalsIgnoreCase("Corporate")) {
+                String companyName = profileDetail.getCompanyNameBusiness();
+                loanRequestModel.setCustomerName(companyName != null ? companyName : "");
+            } else {
+                // For individual customers, combine firstName and surname
+                StringBuilder nameBuilder = new StringBuilder();
+                if (profileDetail.getFirstName() != null) {
+                    nameBuilder.append(profileDetail.getFirstName());
+                }
+                if (profileDetail.getSurname() != null) {
+                    if (nameBuilder.length() > 0) {
+                        nameBuilder.append(" ");
+                    }
+                    nameBuilder.append(profileDetail.getSurname());
+                }
+                loanRequestModel.setCustomerName(nameBuilder.length() > 0 ? nameBuilder.toString() : "");
             }
         } catch (Exception ex) {
             errors.add("Error setting account details for account number: " + loanRequestModel.getAcctNo() + " - " + ex.getMessage());
         }
 
     }
+
 
     public void setLoanRequestDetails(LoanRequestModel loanRequestModel, LoanUploadModel uploadModel, EocDateChangeResponse.Value businessData) {
         loanRequestModel.setTranchedDisbursementEnabled(false);
@@ -233,6 +295,7 @@ public class LoanUploadMapper {
         loanRequestModel.setInterestRateType(InterestRateTypeEnum.FIXED);
         loanRequestModel.setRepaymentChannel("Direct Debit");
         loanRequestModel.setDisburseAmount(BigDecimal.ZERO);
+        loanRequestModel.setGraceValue(0);
         loanRequestModel.setPrincipalBeforeEquity(BigDecimal.valueOf(uploadModel.getPrincipal()));
         loanRequestModel.setIsLoanRequest(true);
         loanRequestModel.setIsLoanRecord(false);
@@ -307,7 +370,6 @@ public class LoanUploadMapper {
         loanRequestModel.setIsGraceReq(false);
     }
 
-
     public void setLoanUserDetails(LoanRequestModel loanRequestModel, UserProfileDto userProfile) {
         loanRequestModel.setSuperUser(userProfile.getIs_superuser());
         loanRequestModel.setTenantId(userProfile.getTenant_id());
@@ -320,12 +382,60 @@ public class LoanUploadMapper {
         loanRequestModel.setInitiatorBranch(userProfile.getBranch());
         loanRequestModel.setReviewerBranch(userProfile.getBranch());
         loanRequestModel.setReviewer(userProfile.getFirstname() + " " + userProfile.getFirstname());
-
     }
 
     private Cell getCell(Row row, Map<String, Integer> headerMap, String headerName) {
         Integer columnIndex = headerMap.get(headerName);
         return columnIndex != null ? row.getCell(columnIndex) : null;
+    }
+
+    /**
+     * Maps BulkLoanRequestModel to LoanModel for bulk loan approval processing
+     * 
+     * @param bulkLoanRequest The bulk loan request to map
+     * @param loanAccountNumber The generated unique loan account number
+     * @param comment Optional reviewer comment
+     * @return Populated LoanModel ready for saving
+     */
+    public LoanModel mapBulkLoanRequestToLoanModel(
+            co.peerless.seabaas.model.lms.BulkLoanRequestModel bulkLoanRequest,
+            String loanAccountNumber,
+            String comment) {
+        
+        LoanModel loanModel = new LoanModel();
+        org.springframework.beans.BeanUtils.copyProperties(bulkLoanRequest, loanModel);
+        
+        // Set loan account number
+        loanModel.setLoanAccount(loanAccountNumber);
+        
+        // Set loan status and type flags
+        loanModel.setStatus(LoanStatus.PENDING);
+        loanModel.setBatchId(bulkLoanRequest.getBatchId());
+        loanModel.setLoanBookingType("BULK");
+        loanModel.setRequestId(bulkLoanRequest.getRequestId());
+        loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setIsLoanRecord(true);
+        loanModel.setIsLoanRequest(false);
+        loanModel.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+
+        // Set reviewer details
+        loanModel.setReviewedBy(loanModel.getCreatedBy());
+        loanModel.setReviewedById(loanModel.getCreatedById());
+        loanModel.setBookingDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
+        loanModel.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(loanModel.getCustomerBranch()));
+        loanModel.setReviewerComment(comment != null && !comment.trim().isEmpty() 
+                ? comment : "Bulk loan upload approved");
+        
+        // Set last modified details
+        loanModel.setLastModifiedBy(loanModel.getCreatedBy());
+        loanModel.setLastModifiedById(loanModel.getCreatedById());
+        loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setTransactionSubSource(4);
+        
+        return loanModel;
     }
 
 

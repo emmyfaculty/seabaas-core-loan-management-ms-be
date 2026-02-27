@@ -515,7 +515,7 @@ public class LoanModel implements LoanModelInterface, Serializable {
 
 
     @Column(name = "lm_penal_interest")
-    private String penalInterest;
+    private BigDecimal penalInterest;
 
     @Column(name = "lm_originating_staff")
     private String loanOriginatingStaff;
@@ -523,14 +523,18 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_originating_branch")
     private String loanOriginatingBranch;
 
+    @Column(name = "lm_batch_id")
+    private String batchId;
+
+    @Column(name = "lm_loan_booking_type")
+    private String loanBookingType;
+
     @Column(name = "lm_is_slab")
     private Boolean isSlab = false;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "lm_custom_date_range", columnDefinition = "jsonb")
     private List<CustomRepaymentDateRange> repaymentDateRange;
-
-
 
     @Override
     public String getRepaymentFrequencyPeriod() {

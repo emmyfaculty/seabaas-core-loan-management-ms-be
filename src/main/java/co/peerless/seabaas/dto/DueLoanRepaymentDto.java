@@ -29,6 +29,7 @@ public class DueLoanRepaymentDto {
     private String relationshipOfficerId;
     private String relationshipOfficerEmail;
     private String relationshipOfficerName;
+    private String currency;
 }
 
 

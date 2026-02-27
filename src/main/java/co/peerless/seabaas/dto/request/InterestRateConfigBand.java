@@ -1,4 +1,4 @@
-package com.bazaratech.seabaas.dto.request;
+package co.peerless.seabaas.dto.request;
 
 
 import lombok.Data;

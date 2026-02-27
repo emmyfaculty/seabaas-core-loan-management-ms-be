@@ -5,12 +5,20 @@ spring:
         uris: ${ELASTIC_SEARCH_URL:http://172.20.150.166:9200}
         username: ${ELASTIC_SEARCH_USERNAME:bulkjour}
         password: ${ELASTIC_SEARCH_PASSWORD:bulkjour}
+    batch:
+        job:
+            enabled: {SPRING_BATCH_JOB_ENABLED:true}
 elasticsearch:
     index: loan-management-logs-${LOAN_MANAGEMENT_ENV:dev}
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
-isFiscalPeriodEnabled: ${IS_FISCAL_PERIOD_ENABLED:false}
+        feign.Logger: DEBUG
+        co.peerless.seabaas.client: DEBUG
+isFiscalPeriodEnabled: ${ENABLE_FISCAL_PERIOD:false}
+customerEnquiryAPIKey: ${CUSTOMER_ENQUIRY_API_KEY:48372dc3-75a6-40c4-8c2f-2c6cc7aa7e63}
+postMigratedLoans: ${POST_MIGRATED_LOANS:false}
+mergeMigratedLoans: ${MERGE_MIGRATED_LOANS:false}
 server:
     tomcat:
         threads:
@@ -24,3 +32,7 @@ server:
     error:
         whitelabel:
             enabled: false
+duplicate-prevention:
+    loan-creation-wait-time-in-minutes: ${LOAN_CREATION_DUPLICATE_WAIT_TIME_MINUTES:3}
+bulk-upload:
+    batch-size: ${BULK_UPLOAD_BATCH_SIZE:100}
