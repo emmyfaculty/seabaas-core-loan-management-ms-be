@@ -26,7 +26,6 @@ import co.peerless.seabaas.dto.request.CustomRepaymentSummaryRequest;
 import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanModificationRequest;
 import co.peerless.seabaas.dto.request.LoanPenalInterestRateDto;
-import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDraftDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperDto;
 import co.peerless.seabaas.dto.request.RequestBodyWrapperLoanRoutingDto;
@@ -50,7 +49,6 @@ import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanBookingChannel;
 import co.peerless.seabaas.enums.LoanFetchType;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
-import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -200,10 +198,6 @@ public class LoanService {
     private final AdditionalFacilityDetailsRepo additionalFacilityDetailsRepo;
     private final CustomerProfileRetrieverService customerProfileRetrieverService;
     private final PropConfigs propConfigs;
-    LocalDateTime startTime = LocalDateTime.now();
-    LoanActivityModel loanActivityModel = new LoanActivityModel();
-    ObjectMapper mapper = configuredObjectMapper();
-    Map<String, String> loanMap = new HashMap<>();
     private final CommonUtil commonUtil;
     private final ChargeService chargeService;
     private final RedisTemplate<String, String> redisTemplate;
@@ -217,8 +211,10 @@ public class LoanService {
     private final LoanRestructuringRepository loanRestructuringRepository;
     private final LoanRepaymentScheduleService legacyRepaymentSchedule;
     private final ChargeUtilityService chargeUtilityService;
-
-
+    LocalDateTime startTime = LocalDateTime.now();
+    LoanActivityModel loanActivityModel = new LoanActivityModel();
+    ObjectMapper mapper = configuredObjectMapper();
+    Map<String, String> loanMap = new HashMap<>();
     @Autowired
     private LoggerUtil log;
 
@@ -270,6 +266,15 @@ public class LoanService {
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.legacyRepaymentSchedule = legacyRepaymentSchedule;
         this.chargeUtilityService = chargeUtilityService;
+    }
+
+    public static ObjectMapper configuredObjectMapper() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.registerModule(new JavaTimeModule());
+        objectMapper.configure(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN, true);
+        objectMapper.enable(SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN);
+        objectMapper.setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
+        return objectMapper;
     }
 
     @SneakyThrows
@@ -527,7 +532,6 @@ public class LoanService {
         }
     }
 
-
     private void validateObligorLimit(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
         BigDecimal obligorLimit;
@@ -660,7 +664,6 @@ public class LoanService {
         return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanResponse);
     }
 
-
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> requestRestructuringModification(UUID loanId, LoanModificationRequest request) {
@@ -705,8 +708,8 @@ public class LoanService {
             loanRequestModel.setInterestValueScheduledDate(loan.getInterestValueScheduledDate());
             loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate()
                     != null ? request.getLoan().getInterestValueScheduledDate()
-                    :Timestamp.valueOf(startDate.atStartOfDay()));
-            if(request.getLoan().getGenerateAccount()) {
+                    : Timestamp.valueOf(startDate.atStartOfDay()));
+            if (request.getLoan().getGenerateAccount()) {
                 loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
             }
             BigDecimal difference = request.getLoan().getPrincipal().subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
@@ -813,7 +816,6 @@ public class LoanService {
         }
 
     }
-
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
@@ -1127,7 +1129,6 @@ public class LoanService {
             throw e;
         }
     }
-
 
     @Transactional(rollbackFor = Exception.class)
     public ResponseBodyWrapperDto<LoanResponseBodyDto> reviewLoanWriteOffRequest(RequestReviewDto requestReviewDto) {
@@ -1497,7 +1498,7 @@ public class LoanService {
     }
 
     private boolean isInterestRateValueChanged(LoanRequestModel loanRequestModel,
-                                                 LoanModel existingLoan) {
+                                               LoanModel existingLoan) {
 
         return loanRequestModel.getInterestRate() != null
                 && existingLoan.getInterestRate() != null
@@ -1527,7 +1528,6 @@ public class LoanService {
                 && !repaymentFrequencyChanged
                 && !repaymentPatternChanged;
     }
-
 
     @SneakyThrows
     public ResponseBodyWrapperDto<LoanResponseBodyDto> updateLoan(UUID loanId, RequestBodyWrapperDto request) {
@@ -2625,7 +2625,6 @@ public class LoanService {
         return modelMapper.map(loanDraftDto, LoanRequestModel.class);
     }
 
-
     /**
      * Gets an early date by specified period and periodType
      *
@@ -2689,10 +2688,10 @@ public class LoanService {
                 interestRateChanged || repaymentFrequencyChanged || repaymentPatternChanged;
     }
 
-
     private boolean isTenorPeriodChanged(LoanRequestModel request, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         return !Objects.equals(request.getTenorPeriod(), LoanTenorPeriod.DAYS);
     }
+
     private boolean isTenorValueChanged(LoanRequestModel request, LoanOutstandingBalanceDto loanOutstandingBalanceDto) {
         return !Objects.equals(request.getTenorValue(), loanOutstandingBalanceDto.getRemainingTenorCountInDays());
     }
@@ -2798,7 +2797,6 @@ public class LoanService {
         }
     }
 
-
     private void validateThatUserHasLoanModificationCreationWriteOffAuthority(UserProfileDto userProfileDto, boolean isARequest, boolean waiverObjectIsNull) {
 
         String errorMessage = "";
@@ -2833,7 +2831,6 @@ public class LoanService {
                 HttpStatus.FORBIDDEN);
     }
 
-
     private void validateThatNoModificationRequestExists(UUID loanId) {
         Optional<LoanRequestModel> optionalLoanRequestModel = loanRequestRepository
                 .findByLoanIdAndLoanRequestTypeInAndApplicationStage(loanId,
@@ -2844,7 +2841,6 @@ public class LoanService {
         }
     }
 
-
     private LoanModel getLoanForModification(UUID loanId, String activity) {
         LoanModel loanModel = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new BadRequestException("Invalid loan id: " + loanId));
@@ -2854,7 +2850,6 @@ public class LoanService {
         }
         return loanModel;
     }
-
 
     private LoanModel getDisbursedLoan(UUID loanId, String activity) {
         LoanModel loan = loanRepository.findByLoanId(loanId)
@@ -2890,7 +2885,6 @@ public class LoanService {
         }
     }
 
-
     private LoanDto convertToLoanDto(LoanModel loanModel) {
         // Convert LoanModel to LoanDto
         LoanDto loanDto = new LoanDto();
@@ -2904,15 +2898,6 @@ public class LoanService {
         LoanDto loanDto = new LoanDto();
         BeanUtils.copyProperties(loanRequestModel, loanDto);
         return loanDto;
-    }
-
-    public static ObjectMapper configuredObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.configure(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN, true);
-        objectMapper.enable(SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN);
-        objectMapper.setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
-        return objectMapper;
     }
 
 //    public ObjectNode getChangedFieldsV2(LoanDto original, LoanDto updated) throws JsonProcessingException {
@@ -2956,7 +2941,6 @@ public class LoanService {
 //
 //        return response;
 //    }
-
 
     private Map<String, String> getChangedFields(LoanDto original, LoanDto updated) {
         Map<String, String> changes = new HashMap<>();
