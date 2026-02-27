@@ -10,6 +10,7 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
+import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -132,6 +133,7 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
         loan.setTenorValue(2);
         loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+        loan.setLoanRequestType(LoanRequestType.BOOKING);
         loan.setIsMoratoriumReq(false);
         loan.setIsSlab(false);
         loan.setInterestValueScheduledDate(Timestamp.valueOf(backdatedStart.atStartOfDay()));
@@ -205,6 +207,8 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
         loan.setTenorValue(3);
         loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+        loan.setLoanRequestType(LoanRequestType.MODIFICATION);
+        loan.setLoanMaturityDate(Timestamp.valueOf(LocalDate.of(2026, 5, 5).atStartOfDay()));
         // cycle anchor: 5th of each month
         loan.setRepaymentStartDate(LocalDate.of(2026, 1, 5));
         loan.setIsMoratoriumReq(false);
@@ -278,6 +282,7 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
         loan.setTenorValue(2);
         loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+        loan.setLoanRequestType(LoanRequestType.BOOKING);
         loan.setIsMoratoriumReq(true);
         loan.setMoratoriumValue(moratoriumValue);
         loan.setMoratoriumPeriod(moratoriumPeriod);
@@ -549,6 +554,8 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
         loan.setTenorValue(3);
         loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
+        loan.setLoanRequestType(LoanRequestType.MODIFICATION);
+        loan.setLoanMaturityDate(Timestamp.valueOf(LocalDate.of(2026, 5, 5).atStartOfDay()));
         loan.setRepaymentStartDate(LocalDate.of(2026, 1, 5));
         loan.setIsMoratoriumReq(false);
         loan.setIsSlab(false);

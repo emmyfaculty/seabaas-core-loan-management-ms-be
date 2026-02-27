@@ -338,6 +338,7 @@ public class LoanRestructuringService {
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
 
             log.info("Loan maturity date: {}", loanOutstandingBalanceDto.getLastDueDate());
+            loanRequestModel.setLoanRequestType(LoanRequestType.RESTRUCTURING);
             LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
                     auditMetaInfoDto);
 

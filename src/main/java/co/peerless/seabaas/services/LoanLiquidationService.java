@@ -567,6 +567,7 @@ public class LoanLiquidationService {
             loanCopy.setEquityContributionRequired(false);
             loanCopy.setEquityContribution(null);
             loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+            loanCopy.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
 
             //In case the partial liquidation fully liquidates the loan
             if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
@@ -1157,7 +1158,7 @@ public class LoanLiquidationService {
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                     BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                     model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
-                    model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
+                    model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()));
                     model.setDateFullyPaid(LocalDate.now());
                     break;
                 }
@@ -1191,7 +1192,8 @@ public class LoanLiquidationService {
                 BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
                 BigDecimal obppsPenaltyPaid = obpps.getPenaltyPaid() != null ? obpps.getPenaltyPaid() : BigDecimal.ZERO;
                 model.setPenaltyPaid(currentPenaltyPaid.add(obppsPenaltyPaid));
-                model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
+//                model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()).add(model.getPenaltyPaid()));
+                model.setTotalAmountPaid(model.getPrincipalPaid().add(model.getInterestPaid()));
                 model.setDateFullyPaid(LocalDate.now());
             }
         }
