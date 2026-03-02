@@ -225,12 +225,10 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
 
-
-
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleForModification(LoanModel loanDetails,
-                                                                        Boolean isLoanRequest,
-                                                                        Boolean isLoanModification,
-                                                                        Boolean moveAccrualsToNewSchedule) {
+                                                                                       Boolean isLoanRequest,
+                                                                                       Boolean isLoanModification,
+                                                                                       Boolean moveAccrualsToNewSchedule) {
         return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
                 false, moveAccrualsToNewSchedule, loanDetails.getPrincipal());
     }
@@ -299,21 +297,12 @@ public class LoanRepaymentScheduleServiceV1 {
                                 "Use standard frequencies (MONTHLY, QUARTERLY, etc.) or slab mechanism."
                 );
             }
-
-
-
-            if (loanDetails.getLoanMaturityDate() == null) {
-                throw new BadRequestException("Loan maturity date is required for loan modification schedule generation.");
+            LocalDate endDate;
+            if (loanDetails.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
+                endDate = calculateLoanEndDate(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
+            } else {
+                endDate = loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
             }
-
-            LocalDate endDate = loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
-
-            // Calculate loan end date
-//            LocalDate endDate = calculateLoanEndDate(
-//                    startDate,
-//                    loanDetails.getTenorValue(),
-//                    loanDetails.getTenorPeriod().name()
-//            );
 
             // Calculate next scheduled due date based on original cycle
             LocalDate nextDueDate = calculateNextScheduledDueDate(
@@ -379,12 +368,12 @@ public class LoanRepaymentScheduleServiceV1 {
                 httpServletRequest);
 
         if (!isLoanRequest) {
-             updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
+            updateLoanRepaymentSchedule(loanDetails.getLoanId(), schedule, loanDetails,
                     startDate, moveAccrualsToNewSchedule, isLoanModification);
         }
 
         if (isLoanRequest && Boolean.TRUE.equals(isLoanModification)
-                &&  moveAccrualsToNewSchedule && loanDetails.getLoanId() != null) {
+                && moveAccrualsToNewSchedule && loanDetails.getLoanId() != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
 
@@ -414,9 +403,9 @@ public class LoanRepaymentScheduleServiceV1 {
             if (!newEntries.isEmpty()) {
                 BigDecimal accruedFromNotDue = Boolean.TRUE.equals(moveAccrualsToNewSchedule)
                         ? allExisting.stream()
-                                .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
-                                .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
+                        .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
                         : BigDecimal.ZERO;
                 newEntries.get(0).setAccuredInterest(accruedFromNotDue);
             }
@@ -1647,7 +1636,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                              LoanModel loanDetails, LocalDate startDate, boolean moveAccrualsToNewSchedule,
                                              Boolean isLoanModification) {
 
-        if (Boolean.TRUE.equals(isLoanModification)  && moveAccrualsToNewSchedule && loanId != null) {
+        if (Boolean.TRUE.equals(isLoanModification) && moveAccrualsToNewSchedule && loanId != null) {
             List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
@@ -1666,9 +1655,9 @@ public class LoanRepaymentScheduleServiceV1 {
             if (!newEntries.isEmpty()) {
                 BigDecimal accruedFromNotDue = Boolean.TRUE.equals(moveAccrualsToNewSchedule)
                         ? allExisting.stream()
-                                .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
-                                .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
+                        .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
                         : BigDecimal.ZERO;
                 newEntries.get(0).setAccuredInterest(accruedFromNotDue);
             }
@@ -1761,8 +1750,8 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
     private void updateLoanRepaymentScheduleForModification(UUID loanId, List<LoanRepaymentScheduleDto> newSchedule,
-                                                             LoanModel loanDetails, LocalDate startDate,
-                                                             boolean moveAccrualsToNewSchedule) {
+                                                            LoanModel loanDetails, LocalDate startDate,
+                                                            boolean moveAccrualsToNewSchedule) {
         if (moveAccrualsToNewSchedule) {
             List<LoanRepaymentScheduleModel> notDueSchedules = loanRepaymentScheduleRepository
                     .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(loanId, LoanRepaymentStatus.NOT_DUE);
@@ -2702,12 +2691,12 @@ public class LoanRepaymentScheduleServiceV1 {
             int tenor
     ) {
         if (context.isModification()) {
-            if (loanDetails.getLoanMaturityDate() == null) {
-                throw new BadRequestException("Loan maturity date is required for loan modification schedule generation.");
+            if (loanDetails.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
+               return calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
+            } else {
+                return loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
             }
-            return loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
         }
-
         return calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
     }
 
