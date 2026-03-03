@@ -297,12 +297,16 @@ public class LoanRepaymentScheduleServiceV1 {
                                 "Use standard frequencies (MONTHLY, QUARTERLY, etc.) or slab mechanism."
                 );
             }
-            LocalDate endDate;
-            if (loanDetails.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-                endDate = calculateLoanEndDate(startDate, loanDetails.getTenorValue(), loanDetails.getTenorPeriod().name());
-            } else {
-                endDate = loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
-            }
+            // Resolve end date for modification:
+            // - must respect the (possibly extended) tenor selected during modification
+            // - must stay aligned to the original cycle day-of-month (e.g., 13th) for month-based frequencies
+            // - must not be before the first computed due date, otherwise all due dates can cap to the same date
+            LocalDate endDate = resolveModificationEndDate(
+                    loanDetails,
+                    startDate,   // tenor anchor for "remaining tenor from modification date"
+                    loanDetails.getTenorValue(),
+                    cycleAnchor
+            );
 
             // Calculate next scheduled due date based on original cycle
             LocalDate nextDueDate = calculateNextScheduledDueDate(
@@ -312,11 +316,16 @@ public class LoanRepaymentScheduleServiceV1 {
                     endDate
             );
 
+            // Guard: ensure endDate cannot be earlier than the next due date (prevents repeated/capped due dates)
+            if (endDate.isBefore(nextDueDate)) {
+                endDate = nextDueDate;
+            }
+
             // Calculate partial period days
             int partialDays = (int) ChronoUnit.DAYS.between(startDate, nextDueDate);
 
             // Create modification context
-            scheduleContext = new ScheduleGenerationContext(nextDueDate, partialDays);
+            scheduleContext = new ScheduleGenerationContext(nextDueDate, partialDays, cycleAnchor);
         } else {
             boolean isInterestBackdated = loanDetails.getInterestValueScheduledDate() != null && startDate.isBefore(businessDate);
             if (isInterestBackdated) {
@@ -2691,13 +2700,68 @@ public class LoanRepaymentScheduleServiceV1 {
             int tenor
     ) {
         if (context.isModification()) {
-            if (loanDetails.getLoanRequestType().equals(LoanRequestType.RESTRUCTURING)) {
-               return calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
-            } else {
-                return loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate();
+            LocalDate cycleAnchor = context.getCycleAnchor();
+            if (cycleAnchor == null) {
+                // Fallback: if cycle anchor is missing, at least respect the tenor from the provided anchor.
+                return calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
             }
+            return resolveModificationEndDate(loanDetails, tenorAnchorStartDate, tenor, cycleAnchor);
         }
         return calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
+    }
+
+    /**
+     * Resolves a modification end date that respects tenor changes while keeping the original repayment cycle.
+     *
+     * Notes:
+     * - We compute a tenor-based end date anchored on the provided {@code tenorAnchorStartDate} (typically the
+     *   modification/business date for remaining-tenor flows).
+     * - We then align it to the original cycle day-of-month for month-based frequencies (MONTHLY/QUARTERLY/etc)
+     *   so due dates stay on the same cycle day (e.g., 13th).
+     * - If an existing maturity date exists on the loan, we take the later of (existing maturity, computed).
+     */
+    private LocalDate resolveModificationEndDate(
+            LoanModel loanDetails,
+            LocalDate tenorAnchorStartDate,
+            int tenor,
+            LocalDate cycleAnchor
+    ) {
+        LocalDate computed = calculateLoanEndDate(tenorAnchorStartDate, tenor, loanDetails.getTenorPeriod().name());
+        LocalDate aligned = alignToCycle(computed, cycleAnchor, loanDetails.getRepaymentFrequency());
+
+        LocalDate existing = loanDetails.getLoanMaturityDate() != null
+                ? loanDetails.getLoanMaturityDate().toLocalDateTime().toLocalDate()
+                : null;
+
+        if (existing == null) {
+            return aligned;
+        }
+        // Never shorten the loan compared to an already-stored maturity; pick the later date.
+        return existing.isAfter(aligned) ? existing : aligned;
+    }
+
+    /**
+     * Align an end date to the original cycle day-of-month for month-based repayment frequencies.
+     * Returns the next cycle-aligned date that is >= baseEnd.
+     */
+    private LocalDate alignToCycle(LocalDate baseEnd, LocalDate cycleAnchor, LoanRepaymentFrequency frequency) {
+        if (baseEnd == null || cycleAnchor == null || frequency == null) return baseEnd;
+
+        int targetDom = cycleAnchor.getDayOfMonth();
+        return switch (frequency) {
+            case MONTHLY -> nextCycleDomOnOrAfter(baseEnd, targetDom, 1);
+            case QUARTERLY -> nextCycleDomOnOrAfter(baseEnd, targetDom, 3);
+            case BI_ANNUALLY -> nextCycleDomOnOrAfter(baseEnd, targetDom, 6);
+            case ANNUALLY -> nextCycleDomOnOrAfter(baseEnd, targetDom, 12);
+            default -> baseEnd; // DAILY/WEEKLY (and CUSTOM not allowed for modification) don't use DOM alignment
+        };
+    }
+
+    private LocalDate nextCycleDomOnOrAfter(LocalDate base, int targetDom, int monthsStep) {
+        LocalDate candidate = preserveDayOfMonth(base, targetDom);
+        if (!candidate.isBefore(base)) return candidate;
+        // If aligning the day-of-month moved us backwards within the same month, advance by one cycle.
+        return preserveDayOfMonth(base.plusMonths(monthsStep), targetDom);
     }
 
     /**
@@ -2784,6 +2848,7 @@ public class LoanRepaymentScheduleServiceV1 {
         private final LocalDate tenorAnchorStartDate;
         private final LocalDate firstDueDate;
         private final Integer partialPeriodDays;
+        private final LocalDate cycleAnchor;
 
         // Constructor for normal loans
         public ScheduleGenerationContext() {
@@ -2792,15 +2857,17 @@ public class LoanRepaymentScheduleServiceV1 {
             this.tenorAnchorStartDate = null;
             this.firstDueDate = null;
             this.partialPeriodDays = null;
+            this.cycleAnchor = null;
         }
 
         // Constructor for loan modifications
-        public ScheduleGenerationContext(LocalDate firstDueDate, Integer partialDays) {
+        public ScheduleGenerationContext(LocalDate firstDueDate, Integer partialDays, LocalDate cycleAnchor) {
             this.isModification = true;
             this.isBackdatedStart = false;
             this.tenorAnchorStartDate = null;
             this.firstDueDate = firstDueDate;
             this.partialPeriodDays = partialDays;
+            this.cycleAnchor = cycleAnchor;
         }
 
         private ScheduleGenerationContext(LocalDate tenorAnchorStartDate) {
@@ -2809,6 +2876,7 @@ public class LoanRepaymentScheduleServiceV1 {
             this.tenorAnchorStartDate = tenorAnchorStartDate;
             this.firstDueDate = null;
             this.partialPeriodDays = null;
+            this.cycleAnchor = null;
         }
 
         public static ScheduleGenerationContext forBackdatedStart(LocalDate tenorAnchorStartDate) {
@@ -2837,6 +2905,10 @@ public class LoanRepaymentScheduleServiceV1 {
 
         public boolean hasPartialPeriod() {
             return isModification && partialPeriodDays != null && partialPeriodDays > 0;
+        }
+
+        public LocalDate getCycleAnchor() {
+            return cycleAnchor;
         }
     }
 
