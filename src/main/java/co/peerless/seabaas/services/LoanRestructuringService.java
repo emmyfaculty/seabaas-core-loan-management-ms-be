@@ -213,6 +213,7 @@ public class LoanRestructuringService {
         loanDto.setPrincipal(request.getNewPrincipal());
         loanDto.setPreviousPrincipal(oldLoan.getPreviousPrincipal());
         loanDto.setBvn(oldLoan.getBvn());
+        loanDto.setInterestValueScheduledDate(oldLoan.getInterestValueScheduledDate());
         loanDto.setInterestRate(request.getInterestRate());
         loanDto.setTenorValue(request.getTenorValue());
         loanDto.setTenorPeriod(request.getTenorPeriod());

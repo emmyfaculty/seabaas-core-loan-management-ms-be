@@ -388,7 +388,9 @@ public class LoanRepaymentScheduleServiceV1 {
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
 
             List<LoanRepaymentScheduleModel> keptModels = allExisting.stream()
-                    .filter(m -> m.getPaymentStatus() != LoanRepaymentStatus.NOT_DUE)
+                    // Treat null paymentStatus as NOT_DUE so we don't "keep" future schedule rows in preview.
+                    // Preview should show: historical paid/due schedules + newly generated future schedules.
+                    .filter(m -> m.getPaymentStatus() != null && m.getPaymentStatus() != LoanRepaymentStatus.NOT_DUE)
                     .toList();
 
             Set<LocalDate> keptDueDates = keptModels.stream()
@@ -413,7 +415,7 @@ public class LoanRepaymentScheduleServiceV1 {
             if (!newEntries.isEmpty()) {
                 BigDecimal accruedFromNotDue = Boolean.TRUE.equals(moveAccrualsToNewSchedule)
                         ? allExisting.stream()
-                        .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
+                        .filter(m -> m.getLoanStatus() == null || m.getLoanStatus() == LoanRepaymentStatus.NOT_DUE)
                         .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
                         .reduce(BigDecimal.ZERO, BigDecimal::add)
                         : BigDecimal.ZERO;
@@ -1696,7 +1698,8 @@ public class LoanRepaymentScheduleServiceV1 {
                     .findByLoanIdOrderByDueDateAsc(loanId);
 
             List<LoanRepaymentScheduleModel> keptModels = allExisting.stream()
-                    .filter(m -> m.getPaymentStatus() != LoanRepaymentStatus.NOT_DUE)
+                    // Treat null paymentStatus as NOT_DUE (historical data / incomplete mapping)
+                    .filter(m -> m.getPaymentStatus() != null && m.getPaymentStatus() != LoanRepaymentStatus.NOT_DUE)
                     .toList();
 
             Set<LocalDate> keptDueDates = keptModels.stream()
@@ -1710,7 +1713,7 @@ public class LoanRepaymentScheduleServiceV1 {
             if (!newEntries.isEmpty()) {
                 BigDecimal accruedFromNotDue = Boolean.TRUE.equals(moveAccrualsToNewSchedule)
                         ? allExisting.stream()
-                        .filter(m -> m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
+                        .filter(m -> m.getPaymentStatus() == null || m.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
                         .map(m -> m.getInterestAccrued() != null ? m.getInterestAccrued() : BigDecimal.ZERO)
                         .reduce(BigDecimal.ZERO, BigDecimal::add)
                         : BigDecimal.ZERO;
@@ -1808,9 +1811,11 @@ public class LoanRepaymentScheduleServiceV1 {
                                                             LoanModel loanDetails, LocalDate startDate,
                                                             boolean moveAccrualsToNewSchedule) {
         if (moveAccrualsToNewSchedule) {
-            List<LoanRepaymentScheduleModel> notDueSchedules = loanRepaymentScheduleRepository
-                    .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(loanId, LoanRepaymentStatus.NOT_DUE);
-            BigDecimal accruedFromNotDue = notDueSchedules.stream()
+            // Include historical null paymentStatus rows as NOT_DUE
+            List<LoanRepaymentScheduleModel> allExisting = loanRepaymentScheduleRepository
+                    .findByLoanIdOrderByDueDateAsc(loanId);
+            BigDecimal accruedFromNotDue = allExisting.stream()
+                    .filter(s -> s.getPaymentStatus() == null || s.getPaymentStatus() == LoanRepaymentStatus.NOT_DUE)
                     .map(s -> s.getInterestAccrued() != null ? s.getInterestAccrued() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             newSchedule.get(0).setAccuredInterest(accruedFromNotDue);
@@ -1818,7 +1823,7 @@ public class LoanRepaymentScheduleServiceV1 {
             newSchedule.get(0).setAccuredInterest(BigDecimal.ZERO);
         }
 
-        // Only soft-delete NOT_DUE schedules; DUE, PAID, PARTIALLY_PAID schedules remain
+        // Only soft-delete future schedules; DUE/PAID/PARTIALLY_PAID schedules remain
         loanRepaymentScheduleRepository.deleteNotDueByLoanId(loanId);
 
         List<LoanRepaymentScheduleModel> models = new ArrayList<>();
@@ -1998,35 +2003,77 @@ public class LoanRepaymentScheduleServiceV1 {
         LoanModel existingLoan = loanRepository.findById(request.getLoanId())
                 .orElseThrow(() -> new NotFoundException("Loan not found"));
 
-        existingLoan.setInterestRate(request.getInterestRate());
-        existingLoan.setTenorValue(request.getTenorValue());
-        existingLoan.setTenorPeriod(request.getTenorPeriod());
-        existingLoan.setIsMoratoriumReq(request.getIsMoratoriumReq());
-        existingLoan.setMoratoriumValue(request.getMoratoriumValue());
-        existingLoan.setMoratoriumPeriod(request.getMoratoriumPeriod());
-        existingLoan.setMoratoriumDuration(request.getMoratoriumDuration());
-        existingLoan.setRepaymentFrequency(request.getRepaymentFrequency());
-        existingLoan.setPrincipal(request.getPrincipal());
-        existingLoan.setEquityContribution(request.getEquityContribution());
-        existingLoan.setRepaymentPattern(request.getRepaymentPattern());
-        existingLoan.setGracePeriod(request.getGracePeriod());
-        existingLoan.setIsGraceReq(request.getIsGraceReq());
-        existingLoan.setBulletType(request.getBulletType());
-        existingLoan.setGraceValue(request.getGraceValue());
-        existingLoan.setProductId(request.getProductId());
-        checkRepaymentPatternChange(existingLoan, request);
-        existingLoan.setCustomTenor(request.getCustomTenor());
-        existingLoan.setCustomTenorDuration(request.getCustomTenorDuration());
-        existingLoan.setLoanRequestType(LoanRequestType.MODIFICATION);
-        existingLoan.setIsSlab(false);
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator
+                .calculate(existingLoan, true);
+        boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(request, existingLoan, loanOutstandingBalanceDto);
 
-        return generateLoanRepaymentScheduleForModification(existingLoan, isLoanRequest, true, moveAccrualsToNewSchedule);
+
+        if (shouldGenerateNewSchedule) {
+            LoanTermsDto loanTermRequest = new LoanTermsDto();
+            loanTermRequest.setPrincipal(request.getPrincipal());
+            loanTermRequest.setTenorValue(request.getTenorValue());
+            loanTermRequest.setTenorPeriod(request.getTenorPeriod());
+            loanTermRequest.setInterestRate(request.getInterestRate());
+            loanTermRequest.setRepaymentStartDate(request.getRepaymentStartDate());
+            loanTermRequest.setRepaymentPattern(request.getRepaymentPattern());
+            LoanTermsDto determinedLoanTerms = commonUtil
+                    .determineLoanTerms(loanTermRequest, existingLoan, loanOutstandingBalanceDto);
+            if (!determinedLoanTerms.getIsAtLeastOneLoanTermModified()) {
+                List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = loanRepaymentScheduleRepository
+                        .findAllByLoanIdAndPaymentStatusOrderByDueDateAsc(existingLoan.getLoanId(),
+                                LoanRepaymentStatus.NOT_DUE);
+                return loanRepaymentScheduleModels.stream()
+                        .map(model -> {
+                            LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
+                            dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+                            dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+                            return dto;
+                        })
+                        .toList();
+            }
+            existingLoan.setInterestRate(request.getInterestRate());
+            existingLoan.setTenorValue(request.getTenorValue());
+            existingLoan.setTenorPeriod(request.getTenorPeriod());
+            existingLoan.setIsMoratoriumReq(request.getIsMoratoriumReq());
+            existingLoan.setMoratoriumValue(request.getMoratoriumValue());
+            existingLoan.setMoratoriumPeriod(request.getMoratoriumPeriod());
+            existingLoan.setMoratoriumDuration(request.getMoratoriumDuration());
+            existingLoan.setRepaymentFrequency(request.getRepaymentFrequency());
+            existingLoan.setPrincipal(request.getPrincipal());
+            existingLoan.setEquityContribution(request.getEquityContribution());
+            existingLoan.setRepaymentPattern(request.getRepaymentPattern());
+            existingLoan.setGracePeriod(request.getGracePeriod());
+            existingLoan.setIsGraceReq(request.getIsGraceReq());
+            existingLoan.setBulletType(request.getBulletType());
+            existingLoan.setGraceValue(request.getGraceValue());
+            existingLoan.setProductId(request.getProductId());
+            checkRepaymentPatternChange(existingLoan, request);
+            existingLoan.setCustomTenor(request.getCustomTenor());
+            existingLoan.setCustomTenorDuration(request.getCustomTenorDuration());
+            existingLoan.setLoanRequestType(LoanRequestType.MODIFICATION);
+            existingLoan.setIsSlab(false);
+
+            return generateLoanRepaymentScheduleForModification(existingLoan, isLoanRequest, true, moveAccrualsToNewSchedule);
+        } else {
+            return loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(existingLoan.getLoanId())
+                    .stream()
+                    .map(model -> {
+                        LoanRepaymentScheduleDto dto = modelMapper.map(model, LoanRepaymentScheduleDto.class);
+                        dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+                        dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+                        return dto;
+                    })
+                    .toList();
+        }
     }
 
     private void checkRepaymentPatternChange(LoanModel oldLoanRequest, RepaymentScheduleRequestDto request) {
         if (request.getCustomStartDate() != null) {
             oldLoanRequest.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
-        } else {
+            return;
+        }
+        // For modifications, preserve the original repayment cycle anchor unless it's missing.
+        if (oldLoanRequest.getRepaymentStartDate() == null && request.getRepaymentStartDate() != null) {
             oldLoanRequest.setRepaymentStartDate(request.getRepaymentStartDate());
         }
 
@@ -2061,6 +2108,7 @@ public class LoanRepaymentScheduleServiceV1 {
         dto.setTenantId(userProfile.getTenant_id());
         dto.setCurrency(loanDetails.getCurrency());
         dto.setGracePeriod(dueDate.plusDays(gracePeriodAddition));
+        dto.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setLoanStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setOutstandingFeesBalance(BigDecimal.ZERO);
         dto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
