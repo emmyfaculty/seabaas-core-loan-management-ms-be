@@ -59,7 +59,9 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Transactional
     @Modifying
-    @Query("Update LoanRepaymentScheduleModel set isDeleted = true where loanId = ?1 and paymentStatus = 'NOT_DUE'")
+    // Delete future schedules. We key off paymentStatus because it is what EOD/liquidation flows update.
+    // Historical data sometimes has NULL paymentStatus for NOT_DUE rows, so we treat NULL as NOT_DUE.
+    @Query("Update LoanRepaymentScheduleModel set isDeleted = true where loanId = ?1 and (loanStatus = 'NOT_DUE' or loanStatus is null)")
     void deleteNotDueByLoanId(UUID loanId);
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and dueDate < ?2 and isDeleted = false")
