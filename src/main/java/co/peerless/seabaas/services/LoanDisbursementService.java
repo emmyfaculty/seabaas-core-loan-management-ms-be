@@ -168,7 +168,7 @@ public class LoanDisbursementService {
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
         }
-        LocalDate businesDate = LocalDate.parse(businessData.getDate());
+        LocalDate businessDate = LocalDate.parse(businessData.getDate());
 
 
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
@@ -195,7 +195,7 @@ public class LoanDisbursementService {
             if (loanRequest.isCreditLine()) {
                 persistLoanUpdates(loanRequest, tranches,
                         loanMap, auditMetaInfoDto, updatedTranchModels, null,
-                        null, equityContributionModels, chargeAndTaxModels);
+                        null, equityContributionModels, chargeAndTaxModels, businessDate);
             }
             else if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                     (tranches == null || tranches.isEmpty())) {
@@ -322,7 +322,7 @@ public class LoanDisbursementService {
 
                 if (!updatedTranchModels.isEmpty()) {
 
-                    String txnValueDate = String.valueOf(businesDate);
+                    String txnValueDate = String.valueOf(businessDate);
 
 //                    if(InterestValueEffectiveDateEnum.SCHEDULED_DATE.equals(loanRequest.getInterestValueEffectiveDate()) &&
 //                            loanRequest.getInterestValueScheduledDate() != null) {
@@ -419,7 +419,7 @@ public class LoanDisbursementService {
                             try {
                                 persistLoanUpdates(loanRequest, tranches,
                                         loanMap, auditMetaInfoDto, updatedTranchModels, journalStatusResponse,
-                                        customerJournalRequestString, equityContributionModels, chargeAndTaxModels);
+                                        customerJournalRequestString, equityContributionModels, chargeAndTaxModels, businessDate);
                             } catch (Exception exception) {
                                 log.error("LoanDisbursementService | disburseLoanInTranchesToCustomer | Exception occurred while persisting loan disbursements update into the database | Exception details: {}",
                                         exception.getLocalizedMessage());
@@ -467,7 +467,8 @@ public class LoanDisbursementService {
                                    Map<String, String> loanMap,
                                    AuditMetaInfoDto auditMetaInfoDto,
                                    Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
-                                   Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels) {
+                                   Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                   LocalDate businessDate) {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
         LoanModel updatedLoanModel = new LoanModel();
