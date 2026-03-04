@@ -259,9 +259,11 @@ public class LoanRepaymentScheduleServiceV1 {
         // Create schedule generation context
         ScheduleGenerationContext scheduleContext;
 
-        if (isLoanModification) {
-            // Determine cycle anchor for modification (use repaymentStartDate with fallback)
-            LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
+        if (isLoanModification || isPartialLiquidation) {
+            // Determine cycle anchor for modification:
+            // Prefer the existing schedule cycle (next unpaid due date day-of-month) because repaymentStartDate
+            // may be a booking/effective date and not the true repayment cycle day.
+            LocalDate cycleAnchor  = loanDetails.getRepaymentStartDate();
 
             // Fallback to interestValueScheduledDate or disburseDate if repaymentStartDate is null
             if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
@@ -2063,7 +2065,7 @@ public class LoanRepaymentScheduleServiceV1 {
         dto.setTenantId(userProfile.getTenant_id());
         dto.setCurrency(loanDetails.getCurrency());
         dto.setGracePeriod(dueDate.plusDays(gracePeriodAddition));
-        dto.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+        dto.setPaymentStatus(null);
         dto.setLoanStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setOutstandingFeesBalance(BigDecimal.ZERO);
         dto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
@@ -2842,6 +2844,13 @@ public class LoanRepaymentScheduleServiceV1 {
             LoanRepaymentFrequency frequency,
             LocalDate loanEndDate
     ) {
+        // If modification happens before the next scheduled cycle date, the next due date is the anchor itself.
+        // This is important when cycleAnchor represents an existing schedule due date (end of cycle),
+        // not the original booking/effective date.
+        if (currentDate.isBefore(cycleAnchor)) {
+            return cycleAnchor.isAfter(loanEndDate) ? loanEndDate : cycleAnchor;
+        }
+
         // Edge case: modification on exact cycle date
         if (currentDate.equals(cycleAnchor)) {
             LocalDate nextCycle = calculateDueDate(
