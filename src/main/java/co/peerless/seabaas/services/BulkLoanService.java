@@ -113,8 +113,16 @@ public class BulkLoanService {
     public List<BulkLoanRequestModel> processBulkUploadFileToBulkRequest(MultipartFile file, LoanTypesEnum loanType) {
         validateRequest(file);
 
+        // Create batchId up-front so we can rename the uploaded file deterministically before sending to DMS
+        final String batchId = UUID.randomUUID().toString();
+
+        // Keep the user-provided filename for audit/display; use a renamed filename for the DMS upload
+        final String originalFilename = file.getOriginalFilename();
+        final String renamedFilename = buildBulkLoanBookingUploadFilename(batchId, originalFilename);
+        final MultipartFile dmsFile = new co.peerless.seabaas.util.RenamedMultipartFile(file, renamedFilename);
+
         // Upload the file to document management service before processing
-        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(file);
+        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(dmsFile);
         String fileId = null;
         String fileUrl = null;
         String uploadFileName = null;
@@ -132,8 +140,21 @@ public class BulkLoanService {
             log.info("No valid bulk loan requests found to save.");
             throw new BadRequestException("No valid bulk loan requests found to process.");
         }
-        String fileName = file.getOriginalFilename();
-        return batchSaveBulkLoanRequests(bulkLoanRequests, loanType, fileName, fileId, fileUrl, uploadFileName);
+        return batchSaveBulkLoanRequests(bulkLoanRequests, batchId, loanType, originalFilename, fileId, fileUrl, uploadFileName);
+    }
+
+    private String buildBulkLoanBookingUploadFilename(String batchId, String originalFilename) {
+        // Preserve extension if present; default to .csv (bulk loan booking upload validation requires CSV)
+        String ext = ".csv";
+        if (originalFilename != null) {
+            int dot = originalFilename.lastIndexOf('.');
+            if (dot >= 0 && dot < originalFilename.length() - 1) {
+                ext = originalFilename.substring(dot).toLowerCase();
+            }
+        }
+        String ts = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        return "BULK_LOAN_BOOKING_" + batchId + "_" + ts + ext;
     }
 
     private List<BulkLoanRequestModel> parseBulkUploadCsvToBulkRequest(File tempFile, LoanTypesEnum loanType) {
@@ -369,11 +390,12 @@ public class BulkLoanService {
         return String.join("; ", errors);
     }
 
-    private List<BulkLoanRequestModel> batchSaveBulkLoanRequests(List<BulkLoanRequestModel> bulkLoanRequests, LoanTypesEnum loanType,
+    private List<BulkLoanRequestModel> batchSaveBulkLoanRequests(List<BulkLoanRequestModel> bulkLoanRequests,
+                                                                 String batchId,
+                                                                 LoanTypesEnum loanType,
                                                                  String fileName, String fileId, String fileUrl, String uploadFileName) {
         int batchSize = bulkUploadProperties.getBatchSize();
         List<BulkLoanRequestModel> savedLoans = new ArrayList<>();
-        String batchId = UUID.randomUUID().toString();
 
         // Get user profile for created by info
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
