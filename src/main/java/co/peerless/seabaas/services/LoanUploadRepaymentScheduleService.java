@@ -270,12 +270,7 @@ public class LoanUploadRepaymentScheduleService {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360 && (
-                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
-                )) {
+                if (isActual360 && shouldUseFixedActual360Days(loanDetails, cursor, next, interval)) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),
@@ -283,13 +278,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -514,12 +514,7 @@ public class LoanUploadRepaymentScheduleService {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360 && (
-                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
-                )) {
+                if (isActual360 && shouldUseFixedActual360Days(loanDetails, cursor, next, interval)) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),
@@ -527,13 +522,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -774,13 +774,7 @@ public class LoanUploadRepaymentScheduleService {
                         isActual360
                 );
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
-                if (isActual360 && (
-                        !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
-                                !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
-                                loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
-                )) {
+                if (isActual360 && shouldUseFixedActual360Days(loanDetails, cursor, next, interval)) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
                             loanDetails.getCustomTenorDuration(),
@@ -788,13 +782,18 @@ public class LoanUploadRepaymentScheduleService {
                     );
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
-                    totalPeriods = totalPeriods - 1;
                     continue;
                 }
                 dueDates.add(next);
                 effectiveDays.add(days);
                 cursor = next;
             }
+        }
+
+        totalPeriods = dueDates.size();
+        repaymentPeriods = totalPeriods - moratoriumPeriods;
+        if (repaymentPeriods <= 0) {
+            throw new IllegalArgumentException("Moratorium periods cannot exceed or equal generated total periods.");
         }
 
         List<Boolean> skip = new ArrayList<>(Collections.nCopies(totalPeriods, false));
@@ -940,6 +939,45 @@ public class LoanUploadRepaymentScheduleService {
             }
             default -> throw new IllegalArgumentException("Unsupported repayment frequency: " + frequency);
         };
+    }
+
+    private boolean shouldUseFixedActual360Days(
+            LoanModel loanDetails,
+            LocalDate periodStart,
+            LocalDate periodEnd,
+            int interval
+    ) {
+        LoanRepaymentFrequency frequency = loanDetails.getRepaymentFrequency();
+        LoanCustomTenorPeriod customUnit = loanDetails.getCustomTenorDuration();
+
+        boolean isMonthBasedPeriod = switch (frequency) {
+            case MONTHLY, QUARTERLY, BI_ANNUALLY, ANNUALLY -> true;
+            case CUSTOM -> customUnit == LoanCustomTenorPeriod.MONTHS
+                    || customUnit == LoanCustomTenorPeriod.QUARTERS
+                    || customUnit == LoanCustomTenorPeriod.YEARS;
+            default -> false;
+        };
+
+        if (!isMonthBasedPeriod) {
+            return false;
+        }
+
+        LocalDate nominalEnd = switch (frequency) {
+            case MONTHLY -> periodStart.plusMonths(1);
+            case QUARTERLY -> periodStart.plusMonths(3);
+            case BI_ANNUALLY -> periodStart.plusMonths(6);
+            case ANNUALLY -> periodStart.plusYears(1);
+            case CUSTOM -> switch (customUnit) {
+                case MONTHS -> periodStart.plusMonths(interval);
+                case QUARTERS -> periodStart.plusMonths(interval * 3L);
+                case YEARS -> periodStart.plusYears(interval);
+                default -> periodEnd;
+            };
+            default -> periodEnd;
+        };
+
+        // If the schedule end is truncated before the nominal period end, use exact day count.
+        return !periodEnd.isBefore(nominalEnd);
     }
 
 
@@ -1143,6 +1181,13 @@ public class LoanUploadRepaymentScheduleService {
             }
             dueDates.add(periodEnd);
             long daysBetween = ChronoUnit.DAYS.between(periodStart, periodEnd);
+            if (isActual360 && shouldUseFixedActual360Days(loanDetails, periodStart, periodEnd, interval)) {
+                daysBetween = calculateDaysPerRepaymentPeriod(
+                        loanDetails.getRepaymentFrequency(),
+                        loanDetails.getCustomTenorDuration(),
+                        interval
+                );
+            }
             effectiveDays.add(daysBetween);
             periodStart = periodEnd;
             if (periodEnd.equals(endDate) || periodStart.isAfter(endDate)) {
