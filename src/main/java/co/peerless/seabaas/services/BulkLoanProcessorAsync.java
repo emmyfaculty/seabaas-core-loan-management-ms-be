@@ -302,6 +302,9 @@ public class BulkLoanProcessorAsync {
                     bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
                 }
 
+                // validate that accountNumber, disburse account and repayment account all belong to the same customer
+                validateAccountsBelongToSameCustomer(bulkLoan, accountValue, errors);
+
                 if (bulkLoan.getRelationshipOfficerCode() != null && !bulkLoan.getRelationshipOfficerCode().trim().isEmpty()) {
                     try {
                         // Get system user token for auth service call
@@ -1151,6 +1154,62 @@ public class BulkLoanProcessorAsync {
         if (!productCustomerCategory.trim().equalsIgnoreCase(customerCategory.trim())) {
             errors.add(String.format("Customer category mismatch: product requires %s but customer is %s",
                     productCustomerCategory.trim(), customerCategory.trim()));
+        }
+    }
+
+    private void validateAccountsBelongToSameCustomer(BulkLoanRequestModel bulkLoan,
+                                                      AccountRetrieverResponseDto.AccountValue mainAccountValue,
+                                                      List<String> errors) {
+        if (bulkLoan == null || mainAccountValue == null) {
+            return;
+        }
+
+        String mainAccountCustomerId = mainAccountValue.getCustomerId() == null
+                ? null
+                : mainAccountValue.getCustomerId().trim();
+
+        if (mainAccountCustomerId == null || mainAccountCustomerId.isEmpty()) {
+            errors.add("Customer ID not found for account number " + bulkLoan.getAcctNo());
+            return;
+        }
+
+        validateLinkedAccountCustomer(bulkLoan.getAcctNo(), bulkLoan.getDisburseAcct(), mainAccountCustomerId,
+                "Disbursement account", errors);
+        validateLinkedAccountCustomer(bulkLoan.getAcctNo(), bulkLoan.getRepaymentAcct(), mainAccountCustomerId,
+                "Repayment account", errors);
+    }
+
+    private void validateLinkedAccountCustomer(String mainAccountNumber,
+                                               String linkedAccountNumber,
+                                               String expectedCustomerId,
+                                               String accountLabel,
+                                               List<String> errors) {
+        if (linkedAccountNumber == null || linkedAccountNumber.trim().isEmpty()) {
+            return;
+        }
+
+        String trimmedLinkedAccountNumber = linkedAccountNumber.trim();
+        if (mainAccountNumber != null && trimmedLinkedAccountNumber.equals(mainAccountNumber.trim())) {
+            return;
+        }
+
+        try {
+            AccountRetrieverResponseDto linkedAccountDetails = commonUtil.fetchAccountDetails(trimmedLinkedAccountNumber);
+            if (linkedAccountDetails == null || linkedAccountDetails.getValue() == null
+                    || linkedAccountDetails.getValue().getCustomerId() == null
+                    || linkedAccountDetails.getValue().getCustomerId().trim().isEmpty()) {
+                errors.add(accountLabel + " customer details not found for account " + trimmedLinkedAccountNumber);
+                return;
+            }
+
+            String linkedAccountCustomerId = linkedAccountDetails.getValue().getCustomerId().trim();
+            if (!expectedCustomerId.equalsIgnoreCase(linkedAccountCustomerId)) {
+                errors.add(accountLabel + " does not belong to the same customer as account number " + mainAccountNumber);
+            }
+        } catch (Exception ex) {
+            log.error("Failed to validate {} ownership for account {}: {}", accountLabel, trimmedLinkedAccountNumber,
+                    ex.getMessage(), ex);
+            errors.add("Unable to validate " + accountLabel.toLowerCase() + " ownership for account " + trimmedLinkedAccountNumber);
         }
     }
 
