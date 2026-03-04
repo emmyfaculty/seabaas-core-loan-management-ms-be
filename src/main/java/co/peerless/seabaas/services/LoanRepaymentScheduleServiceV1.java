@@ -16,6 +16,7 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
@@ -250,7 +251,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if (!isLoanModification && loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
             startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
         }
-        if (!isLoanModification && loanDetails.getInterestValueScheduledDate() != null) {
+        if (!isLoanModification && loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }
         ProductResponseDto product = getProduct(loanDetails);
@@ -263,7 +264,7 @@ public class LoanRepaymentScheduleServiceV1 {
             LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
 
             // Fallback to interestValueScheduledDate or disburseDate if repaymentStartDate is null
-            if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null) {
+            if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
                 cycleAnchor = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
             }
             if (cycleAnchor == null && loanDetails.getDisburseDate() != null
@@ -327,7 +328,7 @@ public class LoanRepaymentScheduleServiceV1 {
             // Create modification context
             scheduleContext = new ScheduleGenerationContext(nextDueDate, partialDays, cycleAnchor);
         } else {
-            boolean isInterestBackdated = loanDetails.getInterestValueScheduledDate() != null && startDate.isBefore(businessDate);
+            boolean isInterestBackdated = loanDetails.getInterestValueScheduledDate() != null  &&  !String.valueOf(loanDetails.getInterestValueScheduledDate()).isEmpty()  &&  loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE) && startDate.isBefore(businessDate);
             if (isInterestBackdated) {
                 // Backdated interest value date should extend only the first period.
                 // Tenor/maturity remains anchored to current business date.
@@ -2205,7 +2206,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 || loan.getTenorValue() == 0 || loan.getTenorPeriod() == null) {
             throw new BadRequestException("Invalid loan repayment pattern, frequency, tenor or tenor value");
         }
-        if (isLoanRequest && LoanRequestType.BOOKING.equals(loan.getLoanRequestType()) && loan.getInterestValueScheduledDate() != null) {
+        if (isLoanRequest && LoanRequestType.BOOKING.equals(loan.getLoanRequestType()) && loan.getInterestValueScheduledDate() != null && !String.valueOf(loan.getInterestValueScheduledDate()).isEmpty()
+                && loan.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)) {
             LocalDate interestValueScheduledDate = loan.getInterestValueScheduledDate().toLocalDateTime().toLocalDate();
             if (!fiscalPolicyService.isBusinessDay(interestValueScheduledDate)) {
                 throw new BadRequestException("Interest value scheduled date must be a business day");
@@ -2214,7 +2216,8 @@ public class LoanRepaymentScheduleServiceV1 {
                 throw new BadRequestException("Interest value scheduled date must be within current fiscal period");
             }
         }
-        if ((loan.getInterestValueScheduledDate() != null && String.valueOf(loan.getInterestValueScheduledDate()).isEmpty())
+        if ((loan.getInterestValueScheduledDate() != null && String.valueOf(loan.getInterestValueScheduledDate()).isEmpty()
+                && loan.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE))
                 && (loan.getDisburseDate() != null || String.valueOf(loan.getDisburseDate()).isEmpty())
                 && loan.getInterestValueScheduledDate().toLocalDateTime().isBefore(loan.getDisburseDate().toLocalDateTime())) {
             throw new BadRequestException("Interest value scheduled date cannot be before disbursement date");
@@ -2224,6 +2227,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 && loan.getMoratoriumValue() != null && loan.getMoratoriumValue() > 0
                 && loan.getMoratoriumPeriod() != null
                 && loan.getInterestValueScheduledDate() != null
+                && loan.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
                 && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loan.getMoratoriumDuration())) {
             LocalDate bookingDate = getAndValidateBusinessDate();
             LocalDate scheduledDate = loan.getInterestValueScheduledDate().toLocalDateTime().toLocalDate();
