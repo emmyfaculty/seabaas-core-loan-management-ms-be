@@ -1181,7 +1181,7 @@ public class BulkLoanProcessorAsync {
             ProductResponseDto.ProductDataDto productDataDto = product.getResponseData();
             String productTypeName = productDataDto.getProductTypeName();
 
-    
+
             if (productTypeName == null
                     || (!"Corporate".equalsIgnoreCase(productTypeName.trim())
                     && !"Individual".equalsIgnoreCase(productTypeName.trim()))
