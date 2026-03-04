@@ -273,12 +273,13 @@ public class BulkLoanProcessorAsync {
 
                 // Step 2: Get and validate product info
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
-                ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
+                ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors, bulkLoan.getLoanTypeName());
 
                 // Step 3: Validate using LoanDto for validation checks
                 LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
                 validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
                 validatePrincipalAmount(loanDto, product, errors);
+
 
 
                 setPenaltyOnLoan(product.getResponseData(), loanDto);
@@ -1224,7 +1225,7 @@ public class BulkLoanProcessorAsync {
      * @param errors      List to collect validation errors
      * @return ProductResponseDto if found, null otherwise
      */
-    private ProductResponseDto validateRequestAndFetchProductDetails(AccountRetrieverResponseDto.AccountValue accountValue, String productCode, List<String> errors) {
+    private ProductResponseDto validateRequestAndFetchProductDetails(AccountRetrieverResponseDto.AccountValue accountValue, String productCode, List<String> errors, String loanType) {
         ProductResponseDto product = null;
         try {
             String accessToken = TokenContextHolder.getSystemToken();
@@ -1255,6 +1256,10 @@ public class BulkLoanProcessorAsync {
 
             if (!productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
                 errors.add("Product currency mismatch");
+            }
+
+            if(!productDataDto.getProductCategoryName().equalsIgnoreCase(loanType)) {
+                errors.add("incorrect product code");
             }
 
         } catch (Exception ex) {
