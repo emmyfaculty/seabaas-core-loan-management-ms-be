@@ -128,6 +128,7 @@ public class LoanDto {
     private List<CustomRepaymentDateRange> repaymentDateRange;
     private Boolean generateAccount = Boolean.TRUE;
     private BigDecimal previousPrincipal;
+    private BigDecimal penalInterest;
 
     @Setter
     @Getter
