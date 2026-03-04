@@ -12,6 +12,7 @@ import co.peerless.seabaas.repository.lms.DocumentUploadRepository;
 import co.peerless.seabaas.specification.DocumentUploadSpecification;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.LoggerUtil;
+import co.peerless.seabaas.util.RenamedMultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -82,10 +83,11 @@ public class DocumentUploadService {
                                                       String serviceName,
                                                       String base64String,
                                                       String uploadType) {
-        log.info("Uploading document to document management service: {}, uploadType: {}", file.getOriginalFilename(), uploadType);
+        MultipartFile fileToUpload = new RenamedMultipartFile(file, generateUploadFileName(file.getOriginalFilename()));
+        log.info("Uploading document to document management service: {}, uploadType: {}", fileToUpload.getOriginalFilename(), uploadType);
 
         DocumentUploadResponse response = documentUploadClient.uploadDocument(
-                file,
+                fileToUpload,
                 providerName,
                 documentType,
                 serviceName,
@@ -103,6 +105,10 @@ public class DocumentUploadService {
             throw new BadRequestException("Failed to upload document: " + errorMessage);
         }
 
+        if (response.getData() != null && response.getData().getOriginalFilename() != null && !response.getData().getOriginalFilename().isBlank()) {
+            response.getData().setFileName(response.getData().getOriginalFilename());
+        }
+
         log.info("Document uploaded successfully, saving response to database");
 
         DocumentUploadModel savedModel = saveDocumentUploadResponse(response, uploadType);
@@ -110,6 +116,17 @@ public class DocumentUploadService {
         log.info("Document upload response saved with id: {}", savedModel.getId());
 
         return savedModel;
+    }
+
+    private String generateUploadFileName(String originalFileName) {
+        String extension = "";
+        if (originalFileName != null) {
+            int extensionIndex = originalFileName.lastIndexOf('.');
+            if (extensionIndex > -1 && extensionIndex < originalFileName.length() - 1) {
+                extension = originalFileName.substring(extensionIndex);
+            }
+        }
+        return "Bulk loan booking" + extension;
     }
 
     /**
