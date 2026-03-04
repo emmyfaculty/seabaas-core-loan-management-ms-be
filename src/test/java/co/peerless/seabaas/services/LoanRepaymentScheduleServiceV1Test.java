@@ -13,6 +13,7 @@ import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
+import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
@@ -137,6 +138,7 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setIsMoratoriumReq(false);
         loan.setIsSlab(false);
         loan.setInterestValueScheduledDate(Timestamp.valueOf(backdatedStart.atStartOfDay()));
+        loan.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.SCHEDULED_DATE);
         loan.setBookingDate(Timestamp.valueOf(businessDate.atStartOfDay()));
         loan.setCustomerNumber("CUST-1");
         loan.setAcctNo("0011223344");
@@ -289,6 +291,7 @@ class LoanRepaymentScheduleServiceV1Test {
         loan.setMoratoriumDuration(duration);
         loan.setIsSlab(false);
         loan.setInterestValueScheduledDate(Timestamp.valueOf(scheduledDate.atStartOfDay()));
+        loan.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.SCHEDULED_DATE);
         loan.setBookingDate(Timestamp.valueOf(businessDate.atStartOfDay()));
         loan.setCustomerNumber("CUST-1");
         loan.setAcctNo("0011223344");
