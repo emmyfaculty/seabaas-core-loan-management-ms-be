@@ -264,14 +264,14 @@ public class BulkLoanService {
         // Repayment pattern -> repayment_pattern
         String repaymentPattern = getValueByHeader(values, headerMap, "Repayment pattern");
         if (repaymentPattern != null && !repaymentPattern.trim().isEmpty()) {
-            String normalizedPattern = repaymentPattern.trim().toUpperCase().replace(" ", "_").replace("-", "_");
-            if (normalizedPattern.equals("Equal Principal (Reducing Balance)") || normalizedPattern.contains("BALANCE")) {
+            String normalizedPattern = repaymentPattern.trim().toUpperCase();
+            if (normalizedPattern.equalsIgnoreCase("Equal Principal (Reducing Balance)")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE);
-            } else if (normalizedPattern.equals("Equal Installment (Fixed)")) {
+            } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Fixed)")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.FIXED);
-            } else if (normalizedPattern.equals("BULLET")) {
+            } else if (normalizedPattern.equalsIgnoreCase("BULLET")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.BULLET);
-            } else if (normalizedPattern.equals("Equal Installment (Reducing Balance)")) {
+            } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Reducing Balance)")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL);
             } else {
                 errors.add("Incorrect repayment pattern");
