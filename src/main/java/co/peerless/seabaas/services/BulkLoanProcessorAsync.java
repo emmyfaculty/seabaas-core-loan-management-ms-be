@@ -255,6 +255,9 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
+                        if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                            errors.add("Invalid Account Number");
+                        }
                         bulkLoan.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
                                 bulkLoan.getAcctNo(), accountValue, commonUtil, log));
 
@@ -273,7 +276,7 @@ public class BulkLoanProcessorAsync {
 
                 // Step 2: Get and validate product info
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
-                ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors, bulkLoan.getLoanTypeName());
+                ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
 
                 // Step 3: Validate using LoanDto for validation checks
                 LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
@@ -301,6 +304,10 @@ public class BulkLoanProcessorAsync {
                 CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors);
                 if (customerProfileResponseDto != null && bulkLoan.getCustomerName() == null) {
                     bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
+                    String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
+                    if (emailAddress != null && !emailAddress.isEmpty()) {
+                        bulkLoan.setEmails(emailAddress);
+                    }
                 }
 
                 // validate that accountNumber, disburse account and repayment account all belong to the same customer
@@ -1125,9 +1132,9 @@ public class BulkLoanProcessorAsync {
 
     private String resolveCustomerCategory(BulkLoanRequestModel bulkLoan,
                                            CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
-        if (customerProfileResponseDto != null && customerProfileResponseDto.getCategoryOfCustomer() != null
-                && !customerProfileResponseDto.getCategoryOfCustomer().trim().isEmpty()) {
-            return customerProfileResponseDto.getCategoryOfCustomer().trim();
+        if (customerProfileResponseDto != null && customerProfileResponseDto.getCustomerType() != null
+                && !customerProfileResponseDto.getCustomerType().trim().isEmpty()) {
+            return customerProfileResponseDto.getCustomerType().trim();
         }
 
         if (bulkLoan.getCustomerCategory() != null && !bulkLoan.getCustomerCategory().trim().isEmpty()) {
@@ -1225,7 +1232,7 @@ public class BulkLoanProcessorAsync {
      * @param errors      List to collect validation errors
      * @return ProductResponseDto if found, null otherwise
      */
-    private ProductResponseDto validateRequestAndFetchProductDetails(AccountRetrieverResponseDto.AccountValue accountValue, String productCode, List<String> errors, String loanType) {
+    private ProductResponseDto validateRequestAndFetchProductDetails(AccountRetrieverResponseDto.AccountValue accountValue, String productCode, List<String> errors) {
         ProductResponseDto product = null;
         try {
             String accessToken = TokenContextHolder.getSystemToken();
@@ -1256,10 +1263,6 @@ public class BulkLoanProcessorAsync {
 
             if (!productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
                 errors.add("Product currency mismatch");
-            }
-
-            if(!productDataDto.getProductCategoryName().equalsIgnoreCase(loanType)) {
-                errors.add("incorrect product code");
             }
 
         } catch (Exception ex) {

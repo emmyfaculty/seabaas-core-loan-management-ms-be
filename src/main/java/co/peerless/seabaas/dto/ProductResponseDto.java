@@ -38,6 +38,7 @@ public class ProductResponseDto {
         private String name;
         private String description;
         private String code;
+        private String status;
         private String currency;
         private UUID currencyId;
         private double maxLoanTenure;
@@ -53,6 +54,7 @@ public class ProductResponseDto {
         private String customerCategory;
         private boolean allowMultipleReq;
         private boolean isDraft;
+        @JsonProperty("isActive")
         private boolean isActive;
         private LocalDateTime dateCreated;
         private LocalDateTime lastModifiedDate;
