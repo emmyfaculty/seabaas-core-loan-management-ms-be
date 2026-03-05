@@ -566,7 +566,13 @@ public class LoanLiquidationService {
             loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
             loanCopy.setEquityContributionRequired(false);
             loanCopy.setEquityContribution(null);
+            // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
+            // so partial liquidation recomputes amounts without shifting/removing installments.
+            if (loanOutstandingBalanceDto.getNextRepaymentDate() != null) {
+                loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getNextRepaymentDate());
+            } else {
             loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+            }
             loanCopy.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
 
             //In case the partial liquidation fully liquidates the loan
@@ -576,7 +582,8 @@ public class LoanLiquidationService {
 
             } else if (loanCopy.getTenorValue() > 0) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true,
+                // IMPORTANT: this is not a "loan modification" schedule; we want to preserve existing due dates.
+                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
                         loanLiquidationModel.getIsPrincipalRepayment(), BigDecimal.ZERO);
             }
 

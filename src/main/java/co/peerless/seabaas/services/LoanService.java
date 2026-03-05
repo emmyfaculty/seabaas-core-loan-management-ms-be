@@ -706,9 +706,6 @@ public class LoanService {
             loanRequestModel.setBookingDate(loan.getBookingDate());
             loanRequestModel.setDisburseDate(loan.getDisburseDate());
             loanRequestModel.setInterestValueScheduledDate(loan.getInterestValueScheduledDate());
-            loanRequestModel.setInterestValueScheduledDate(request.getLoan().getInterestValueScheduledDate()
-                    != null ? request.getLoan().getInterestValueScheduledDate()
-                    : Timestamp.valueOf(startDate.atStartOfDay()));
             if (request.getLoan().getGenerateAccount()) {
                 loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
             }
