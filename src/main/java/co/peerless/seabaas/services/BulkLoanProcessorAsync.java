@@ -859,6 +859,7 @@ public class BulkLoanProcessorAsync {
         model.setPrincipal(dto.getPrincipal());
         model.setInterest(dto.getInterest());
         model.setPaymentStatus(dto.getPaymentStatus());
+        model.setLoanStatus(dto.getLoanStatus());
         model.setCreatedBy(dto.getCreatedBy());
         model.setCreatedById(dto.getCreatedById());
         model.setDateCreated(dto.getDateCreated());
