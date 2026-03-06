@@ -214,7 +214,7 @@ public class LoanUploadService {
                     LoanRequestModel loanRequestModel = new LoanRequestModel();
                     loanUploadMapper.setLoanRequestDetails(loanRequestModel, uploadModel, businessData);
                     loanUploadMapper.setLoanUserDetails(loanRequestModel, userProfile);
-                    CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors);
+                    CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(String.valueOf(uploadModel.getCustomerId()), errors, this.accessToken);
                     if (customerProfileResponseDto != null) {
                         loanUploadMapper.setLoanCustomerDetails(loanRequestModel, customerProfileResponseDto);
                         AccountRetrieverResponseDto.AccountValue accountResponse = getAccountDetails(uploadModel.getAcctNo(),
@@ -919,11 +919,11 @@ public class LoanUploadService {
         }
     }
 
-    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
+    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
         CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
             customerProfileDto = customerEnquiriesProfileRetrieverService
-                    .retrieveCustomerProfile(customerId);
+                    .retrieveCustomerProfile(customerId, token);
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage()) ;
             log.error("unable to retrieve customer details" + ex.getMessage());
