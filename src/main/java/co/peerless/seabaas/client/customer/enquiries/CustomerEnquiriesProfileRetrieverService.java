@@ -29,10 +29,11 @@ public class CustomerEnquiriesProfileRetrieverService {
         this.apiKey = apiKey;
     }
 
-    public CustomerEnquiriesProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String customerId) {
+    public CustomerEnquiriesProfileResponseDto.CustomerProfileDto retrieveCustomerProfile(String customerId, String token) {
         try {
             log.info("CustomerEnquiriesProfileRetrieverService | retrieveCustomerProfile | Calling fetchCustomerById endpoint for customerId [{}]", customerId);
-            ResponseEntity<CustomerEnquiriesProfileResponseDto> response = customerEnquiriesClient.fetchCustomerById(customerId, apiKey);
+            String accessToken = "Bearer " + token;
+            ResponseEntity<CustomerEnquiriesProfileResponseDto> response = customerEnquiriesClient.fetchCustomerById(customerId, accessToken);
             log.info("CustomerEnquiriesProfileRetrieverService | retrieveCustomerProfile | fetchCustomerById endpoint called successfully for customerId [{}]", customerId);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().getData() != null) {
                 return response.getBody().getData();
