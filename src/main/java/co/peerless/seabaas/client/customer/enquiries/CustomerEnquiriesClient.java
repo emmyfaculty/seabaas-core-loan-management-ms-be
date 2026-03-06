@@ -12,5 +12,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 public interface CustomerEnquiriesClient {
 
     @GetMapping(value = "${client.integrations.get-customer-by-id}/{customerId}", produces = MediaType.APPLICATION_JSON_VALUE )
-    ResponseEntity<CustomerEnquiriesProfileResponseDto> fetchCustomerById(@PathVariable("customerId") String customerId, @RequestHeader("x-api-key") String apiKey);
+//    ResponseEntity<CustomerEnquiriesProfileResponseDto> fetchCustomerById(@PathVariable("customerId") String customerId, @RequestHeader("x-api-key") String apiKey);
+    ResponseEntity<CustomerEnquiriesProfileResponseDto> fetchCustomerById(@PathVariable("customerId") String customerId,  @RequestHeader("Authorization") String token);
 }

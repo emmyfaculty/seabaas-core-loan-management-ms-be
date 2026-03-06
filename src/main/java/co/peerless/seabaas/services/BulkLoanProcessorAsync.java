@@ -301,14 +301,15 @@ public class BulkLoanProcessorAsync {
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
-                CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors);
-                if (customerProfileResponseDto != null && bulkLoan.getCustomerName() == null) {
+                CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
+                if (customerProfileResponseDto != null) {
                     bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
                     String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
                     if (emailAddress != null && !emailAddress.isEmpty()) {
                         bulkLoan.setEmails(emailAddress);
                     }
                 }
+
 
                 // validate that accountNumber, disburse account and repayment account all belong to the same customer
                 validateAccountsBelongToSameCustomer(bulkLoan, accountValue, errors);
@@ -344,6 +345,9 @@ public class BulkLoanProcessorAsync {
 
 
                 String customerCategory = resolveCustomerCategory(bulkLoan, customerProfileResponseDto);
+                if(customerCategory.isEmpty() || !customerCategory.equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                    errors.add("Customer Type ("+customerCategory+") does not match with loan type" + bulkLoan.getLoanTypeName());
+                }
                 bulkLoan.setCustomerCategory(customerCategory);
                 validateCustomerCategory(customerCategory, product, errors);
 
@@ -871,11 +875,11 @@ public class BulkLoanProcessorAsync {
         model.setPeriodsInDay(dto.getPeriodsInDay());
     }
 
-    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors) {
+    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
         CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
             customerProfileDto = customerEnquiriesProfileRetrieverService
-                    .retrieveCustomerProfile(customerId);
+                    .retrieveCustomerProfile(customerId, token);
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage());
             log.error("unable to retrieve customer details" + ex.getMessage());
@@ -1135,13 +1139,9 @@ public class BulkLoanProcessorAsync {
         if (customerProfileResponseDto != null && customerProfileResponseDto.getCustomerType() != null
                 && !customerProfileResponseDto.getCustomerType().trim().isEmpty()) {
             return customerProfileResponseDto.getCustomerType().trim();
+        }else {
+            return  "";
         }
-
-        if (bulkLoan.getCustomerCategory() != null && !bulkLoan.getCustomerCategory().trim().isEmpty()) {
-            return bulkLoan.getCustomerCategory().trim();
-        }
-
-        return "Individual";
     }
 
     private void validateCustomerCategory(String customerCategory, ProductResponseDto product, List<String> errors) {
