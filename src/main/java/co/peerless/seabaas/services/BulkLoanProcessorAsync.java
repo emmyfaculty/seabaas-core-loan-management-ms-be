@@ -352,9 +352,6 @@ public class BulkLoanProcessorAsync {
 
 
                 String customerCategory = resolveCustomerCategory(bulkLoan, customerProfileResponseDto);
-                if(customerCategory.isEmpty() || !customerCategory.equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add("Customer Type ("+customerCategory+") does not match with loan type" + bulkLoan.getLoanTypeName());
-                }
                 bulkLoan.setCustomerCategory(customerCategory);
                 validateCustomerCategory(customerCategory, product, errors);
 
