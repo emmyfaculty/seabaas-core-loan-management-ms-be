@@ -352,9 +352,6 @@ public class BulkLoanProcessorAsync {
 
 
                 String customerCategory = resolveCustomerCategory(bulkLoan, customerProfileResponseDto);
-                if(customerCategory.isEmpty() || !customerCategory.equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add("Customer Type ("+customerCategory+") does not match with loan type" + bulkLoan.getLoanTypeName());
-                }
                 bulkLoan.setCustomerCategory(customerCategory);
                 validateCustomerCategory(customerCategory, product, errors);
 
@@ -1159,16 +1156,6 @@ public class BulkLoanProcessorAsync {
         String productCustomerCategory = product.getResponseData().getCustomerCategory();
         if (productCustomerCategory == null || productCustomerCategory.trim().isEmpty()) {
             return;
-        }
-
-        if (customerCategory == null || customerCategory.trim().isEmpty()) {
-            errors.add("Customer category is required");
-            return;
-        }
-
-        if (!productCustomerCategory.trim().equalsIgnoreCase(customerCategory.trim())) {
-            errors.add(String.format("Customer category mismatch: product requires %s but customer is %s",
-                    productCustomerCategory.trim(), customerCategory.trim()));
         }
     }
 
