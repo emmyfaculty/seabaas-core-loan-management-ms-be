@@ -71,7 +71,7 @@ client:
         cams-get-business-date-uri: ${CAMS_DATE_INFO_URI:/NextAutomaticEOCRun/GetBusinessDate}
 
         customer-enquiries-endpoint: ${CUSTOMER_ENQUIRIES_API_URL:https://api-develop.core.bepeerless.co/customer-management}
-        get-customer-by-id: ${GET_CUSTOMER_BY_ID:/v1/channel/getCustomerByCustomerId}
+        get-customer-by-id: ${GET_CUSTOMER_BY_ID:/v1/customer/profile}
 
         fetch-users-by-dao-code-uri: ${FETCH_USER_BY_DAO_CODE_URI:/api/v1/users/get-user-by-dao-code}
 
