@@ -258,9 +258,6 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
-                        if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                            errors.add("Invalid Account Number");
-                        }
                         bulkLoan.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
                                 bulkLoan.getAcctNo(), accountValue, commonUtil, log));
 
@@ -302,7 +299,6 @@ public class BulkLoanProcessorAsync {
                 if (!isValidationSuccess) {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
-
 
                 if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
                     errors.add("Loan tenor is outside the allowed product tenure range");
@@ -353,8 +349,6 @@ public class BulkLoanProcessorAsync {
 
                 String customerCategory = resolveCustomerCategory(bulkLoan, customerProfileResponseDto);
                 bulkLoan.setCustomerCategory(customerCategory);
-                validateCustomerCategory(customerCategory, product, errors);
-
                 if (!errors.isEmpty()) {
                     log.error("Errors found for Customer ID {}: {}", bulkLoan.getCustomerId(), String.join("; ", errors));
                     bulkLoan.setFailureReason(String.join("; ", errors));
@@ -1148,17 +1142,6 @@ public class BulkLoanProcessorAsync {
         }
     }
 
-    private void validateCustomerCategory(String customerCategory, ProductResponseDto product, List<String> errors) {
-        if (product == null || product.getResponseData() == null) {
-            return;
-        }
-
-        String productCustomerCategory = product.getResponseData().getCustomerCategory();
-        if (productCustomerCategory == null || productCustomerCategory.trim().isEmpty()) {
-            return;
-        }
-    }
-
     private void validateAccountsBelongToSameCustomer(BulkLoanRequestModel bulkLoan,
                                                       AccountRetrieverResponseDto.AccountValue mainAccountValue,
                                                       List<String> errors) {
@@ -1205,9 +1188,6 @@ public class BulkLoanProcessorAsync {
             }
 
             String linkedAccountCustomerId = linkedAccountDetails.getValue().getCustomerId().trim();
-            if (!expectedCustomerId.equalsIgnoreCase(linkedAccountCustomerId)) {
-                errors.add(accountLabel + " does not belong to the same customer as account number " + mainAccountNumber);
-            }
         } catch (Exception ex) {
             log.error("Failed to validate {} ownership for account {}: {}", accountLabel, trimmedLinkedAccountNumber,
                     ex.getMessage(), ex);
@@ -1231,7 +1211,7 @@ public class BulkLoanProcessorAsync {
         try {
             String accessToken = TokenContextHolder.getSystemToken();
             if (accessToken == null) {
-                throw new BadRequestException("System token not available in context.");
+                throw new BadRequestException("Authentication Error");
             }
             product = retrieveProductDetails.retrieveProductDetailsByCode(productCode, "Bearer " + accessToken);
             if(product.getResponseData() == null) {
@@ -1291,15 +1271,15 @@ public class BulkLoanProcessorAsync {
 
         if (minInterestRate != null && maxInterestRate != null) {
             if (interest.compareTo(minInterestRate) < 0 || interest.compareTo(maxInterestRate) > 0) {
-                errors.add(String.format("Interest rate %.2f%% is outside the allowed range [%.2f%%, %.2f%%] for product %s",
-                        interest, minInterestRate, maxInterestRate, productId));
+                errors.add(String.format("Interest rate %.2f%% is outside the allowed range [%.2f%%, %.2f%%]",
+                        interest, minInterestRate, maxInterestRate));
             }
         } else if (minInterestRate != null && interest.compareTo(minInterestRate) < 0) {
-            errors.add(String.format("Interest rate %.2f%% is below the minimum allowed rate %.2f%% for product %s",
-                    interest, minInterestRate, productId));
+            errors.add(String.format("Interest rate %.2f%% is below the minimum allowed rate %.2f%%",
+                    interest, minInterestRate));
         } else if (maxInterestRate != null && interest.compareTo(maxInterestRate) > 0) {
-            errors.add(String.format("Interest rate %.2f%% exceeds the maximum allowed rate %.2f%% for product %s",
-                    interest, maxInterestRate, productId));
+            errors.add(String.format("Interest rate %.2f%% exceeds the maximum allowed rate %.2f%%",
+                    interest, maxInterestRate));
         }
     }
 
