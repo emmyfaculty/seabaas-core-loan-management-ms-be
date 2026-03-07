@@ -1157,16 +1157,6 @@ public class BulkLoanProcessorAsync {
         if (productCustomerCategory == null || productCustomerCategory.trim().isEmpty()) {
             return;
         }
-
-        if (customerCategory == null || customerCategory.trim().isEmpty()) {
-            errors.add("Customer category is required");
-            return;
-        }
-
-        if (!productCustomerCategory.trim().equalsIgnoreCase(customerCategory.trim())) {
-            errors.add(String.format("Customer category mismatch: product requires %s but customer is %s",
-                    productCustomerCategory.trim(), customerCategory.trim()));
-        }
     }
 
     private void validateAccountsBelongToSameCustomer(BulkLoanRequestModel bulkLoan,
