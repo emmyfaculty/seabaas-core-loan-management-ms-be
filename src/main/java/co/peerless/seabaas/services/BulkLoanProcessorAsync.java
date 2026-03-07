@@ -286,6 +286,11 @@ public class BulkLoanProcessorAsync {
                 validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
                 validatePrincipalAmount(loanDto, product, errors);
 
+                bulkLoan.setProductId(product.getResponseData().getId());
+                bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                bulkLoan.setProductName(product.getResponseData().getName());
+
 
 
                 setPenaltyOnLoan(product.getResponseData(), loanDto);
@@ -306,7 +311,6 @@ public class BulkLoanProcessorAsync {
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
                 CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
                 if (customerProfileResponseDto != null) {
-                    bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
                     String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
                     if (emailAddress != null && !emailAddress.isEmpty()) {
                         bulkLoan.setEmails(emailAddress);
@@ -364,10 +368,6 @@ public class BulkLoanProcessorAsync {
 
                     // Enrich bulk loan request with product details
                     setBulkLoanPenalty(product.getResponseData(), bulkLoan);
-                    bulkLoan.setProductId(product.getResponseData().getId());
-                    bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
-                    bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
-                    bulkLoan.setProductName(product.getResponseData().getName());
                     bulkLoan.setStatus(LoanStatus.SUCCESSFUL);
                     bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
                     bulkLoan.setPreviousPrincipal(bulkLoan.getPrincipal());
