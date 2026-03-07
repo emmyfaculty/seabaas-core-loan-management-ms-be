@@ -7,6 +7,8 @@ import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
 import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileRetrieverService;
+import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
+import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService;
@@ -59,6 +61,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -104,7 +107,7 @@ public class BulkLoanProcessorAsync {
     private final ChargeService chargeService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
-    private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
+    private final CustomerManagementClient customerManagementClient;
     private final LoanRepository loanRepository;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService;
@@ -126,7 +129,7 @@ public class BulkLoanProcessorAsync {
                                   ModelMapper modelMapper, ChargeService chargeService,
                                   BulkLoanRequestRepository bulkLoanRequestRepository,
                                   BulkLoanSummaryRepository bulkLoanSummaryRepository,
-                                  CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
+                                  CustomerManagementClient customerManagementClient,
                                   LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
                                   LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
                                   LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -146,7 +149,7 @@ public class BulkLoanProcessorAsync {
         this.chargeService = chargeService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
         this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
-        this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
+        this.customerManagementClient = customerManagementClient;
         this.loanRepository = loanRepository;
         this.loanDisbursementService = loanDisbursementService;
         this.loanUploadRepaymentScheduleService = loanUploadRepaymentScheduleService;
@@ -301,7 +304,7 @@ public class BulkLoanProcessorAsync {
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
-                CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
+                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
                 if (customerProfileResponseDto != null) {
                     bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
                     String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
@@ -876,11 +879,14 @@ public class BulkLoanProcessorAsync {
         model.setPeriodsInDay(dto.getPeriodsInDay());
     }
 
-    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
-        CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+    private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
-            customerProfileDto = customerEnquiriesProfileRetrieverService
-                    .retrieveCustomerProfile(customerId, token);
+            ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient
+                    .fetchCustomerProfile(customerId, "Bearer " + token);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                customerProfileDto = response.getBody().getCustomerProfile();
+            }
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage());
             log.error("unable to retrieve customer details" + ex.getMessage());
@@ -1136,7 +1142,7 @@ public class BulkLoanProcessorAsync {
     }
 
     private String resolveCustomerCategory(BulkLoanRequestModel bulkLoan,
-                                           CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
+                                           CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         if (customerProfileResponseDto != null && customerProfileResponseDto.getCustomerType() != null
                 && !customerProfileResponseDto.getCustomerType().trim().isEmpty()) {
             return customerProfileResponseDto.getCustomerType().trim();
