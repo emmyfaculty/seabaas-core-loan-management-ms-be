@@ -13,6 +13,7 @@ import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
+import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.AuditMetaInfoDto;
@@ -76,6 +77,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static co.peerless.seabaas.services.LoanService.ACTIVE;
 import static co.peerless.seabaas.services.LoanService.APPROVED;
@@ -262,7 +265,6 @@ public class BulkLoanProcessorAsync {
                                 bulkLoan.getAcctNo(), accountValue, commonUtil, log));
 
                         bulkLoan.setBvn(accountValue.getBvn());
-                        bulkLoan.setCustomerName(accountValue.getAccountName());
                         bulkLoan.setAccountId(accountValue.getAccountUUID());
                     } catch (Exception e) {
                         log.error("Error retrieving account details for Account No {}: {}", bulkLoan.getAcctNo(), e.getMessage());
@@ -305,13 +307,7 @@ public class BulkLoanProcessorAsync {
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
-                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
-                if (customerProfileResponseDto != null) {
-                    String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
-                    if (emailAddress != null && !emailAddress.isEmpty()) {
-                        bulkLoan.setEmails(emailAddress);
-                    }
-                }
+                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAndEnrichCustomerProfile(bulkLoan, errors, decodeDto.getToken());
 
 
                 // validate that accountNumber, disburse account and repayment account all belong to the same customer
@@ -868,6 +864,33 @@ public class BulkLoanProcessorAsync {
         model.setInterestAccrued(dto.getAccuredInterest());
         model.setDeferredInterest(dto.getDeferredInterest());
         model.setPeriodsInDay(dto.getPeriodsInDay());
+    }
+
+    private CustomerProfileResponseDto.CustomerProfileDto validateAndEnrichCustomerProfile(BulkLoanRequestModel bulkLoan, List<String> errors, String token) {
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, token);
+        if (customerProfileResponseDto != null) {
+            List<ProfileDto> profiles = customerProfileResponseDto.getCustomer_profiles();
+            if (profiles != null && !profiles.isEmpty()) {
+                ProfileDto profile = profiles.get(0);
+
+                String emailAddress = profile.getEmailAddress();
+                if (emailAddress != null && !emailAddress.isEmpty()) {
+                    bulkLoan.setEmails(emailAddress);
+                }
+
+                if (bulkLoan.getCustomerName() == null) {
+                    String firstName = profile.getFirstName();
+                    String surName = profile.getSurname();
+                    String fullName = Stream.of(firstName, surName)
+                            .filter(s -> s != null && !s.isEmpty())
+                            .collect(Collectors.joining(" "));
+                    if (!fullName.isEmpty()) {
+                        bulkLoan.setCustomerName(fullName);
+                    }
+                }
+            }
+        }
+        return customerProfileResponseDto;
     }
 
     private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
