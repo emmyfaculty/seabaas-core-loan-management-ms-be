@@ -261,8 +261,13 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
+                        if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty()) {
+                            bulkLoan.setCustomerName(accountValue.getAccountName());
+                            log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
+                        }
+
                         if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                            errors.add(String.format("Account number %s does not match the specified loan type %s ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
+                            errors.add(String.format("Account number Group (%s) does not match the specified loan type (%s) ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
                         }
                         bulkLoan.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
                                 bulkLoan.getAcctNo(), accountValue, commonUtil, log));
@@ -283,7 +288,7 @@ public class BulkLoanProcessorAsync {
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
                 ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
                 if(!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add(String.format("Product type %s does not match the specified loan type %s ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
+                    errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
                 }
                 // Step 3: Validate using LoanDto for validation checks
                 LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
@@ -884,7 +889,7 @@ public class BulkLoanProcessorAsync {
                     bulkLoan.setEmails(emailAddress);
                 }
 
-                if (bulkLoan.getCustomerName() == null) {
+                if (bulkLoan.getLoanTypeName().equalsIgnoreCase("INDIVIDUAL")) {
                     String firstName = profile.getFirstName();
                     String surName = profile.getSurname();
                     String fullName = Stream.of(firstName, surName)
