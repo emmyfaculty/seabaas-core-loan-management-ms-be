@@ -337,9 +337,12 @@ public class LoanRepaymentScheduleServiceV1 {
         } else {
             boolean isInterestBackdated = loanDetails.getInterestValueScheduledDate() != null  &&  !String.valueOf(loanDetails.getInterestValueScheduledDate()).isEmpty()  &&  loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE) && startDate.isBefore(businessDate);
             if (isInterestBackdated) {
+                log.info("Is isInterestBackdated {} " , isInterestBackdated);
                 // Backdated interest value date should extend only the first period.
                 // Tenor/maturity remains anchored to current business date.
                 scheduleContext = ScheduleGenerationContext.forBackdatedStart(businessDate);
+                log.info(" scheduleContext  found is {} " , scheduleContext);
+
             } else {
                 // Normal loan - no partial period
                 scheduleContext = new ScheduleGenerationContext();
@@ -569,7 +572,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
-                            loanDetails.getCustomTenorDuration(),
+                            loanDetails.getTenorPeriod(),
                             interval
                     );
                 }
@@ -822,7 +825,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
-                            loanDetails.getCustomTenorDuration(),
+                            loanDetails.getTenorPeriod(),
                             interval
                     );
                 }
@@ -1069,8 +1072,10 @@ public class LoanRepaymentScheduleServiceV1 {
                     );
                 }
                 int days = (int) ChronoUnit.DAYS.between(cursor, next);
+                log.info("days before  backdating found is {} " , days);
                 if (i == 0 && context.isBackdatedStart()) {
                     days = (int) ChronoUnit.DAYS.between(startDate, next);
+                    log.info("days after  backdating found is {} " , days);
                 }
                 if (isActual360 && (
                         !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
@@ -1081,9 +1086,10 @@ public class LoanRepaymentScheduleServiceV1 {
                 )) {
                     days = calculateDaysPerRepaymentPeriod(
                             loanDetails.getRepaymentFrequency(),
-                            loanDetails.getCustomTenorDuration(),  // customUnit
+                            loanDetails.getTenorPeriod(),  // customUnit
                             interval
                     );
+                    log.info("calculateDaysPerRepaymentPeriod days {} ", days);
                 }
                 if (days == 0 && !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.DAILY)) {
                     totalPeriods = totalPeriods - 1;
@@ -1145,6 +1151,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
                 dto.setScheduleStartDate(scheduleStartDate);
                 int days = effectiveDays.get(i);
+                log.info("Effective days for period {} is {} ", i, days);
                 if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
                     days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
                 }
@@ -1256,7 +1263,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
     public static int calculateDaysPerRepaymentPeriod(
             LoanRepaymentFrequency frequency,
-            LoanCustomTenorPeriod customUnit,
+            LoanTenorPeriod customUnit,
             int interval
     ) {
 
@@ -1271,7 +1278,6 @@ public class LoanRepaymentScheduleServiceV1 {
                 case DAYS -> interval;
                 case WEEKS -> interval * 7;
                 case MONTHS -> interval * DAYS_IN_MONTH;
-                case QUARTERS -> interval * 3 * DAYS_IN_MONTH;
                 case YEARS -> interval * DAYS_IN_YEAR;
                 default -> throw new IllegalArgumentException("Unsupported custom unit: " + customUnit);
             };
