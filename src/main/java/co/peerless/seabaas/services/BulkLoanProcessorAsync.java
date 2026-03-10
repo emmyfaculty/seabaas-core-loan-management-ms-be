@@ -261,6 +261,11 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
+                        if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty()) {
+                            bulkLoan.setCustomerName(accountValue.getAccountName());
+                            log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
+                        }
+
                         if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
                             errors.add(String.format("Account number Group (%s) does not match the specified loan type (%s) ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
                         }
@@ -884,7 +889,7 @@ public class BulkLoanProcessorAsync {
                     bulkLoan.setEmails(emailAddress);
                 }
 
-                if (bulkLoan.getCustomerName() == null) {
+                if (bulkLoan.getLoanTypeName().equalsIgnoreCase("INDIVIDUAL")) {
                     String firstName = profile.getFirstName();
                     String surName = profile.getSurname();
                     String fullName = Stream.of(firstName, surName)
