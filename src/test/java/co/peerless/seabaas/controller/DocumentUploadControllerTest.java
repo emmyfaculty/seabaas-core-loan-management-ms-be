@@ -108,6 +108,7 @@ class DocumentUploadControllerTest {
                             "Others",
                             "loan management",
                             "BULK_LOAN_TEMPLATE",
+                            false,
                             null
                     );
 
@@ -165,6 +166,7 @@ class DocumentUploadControllerTest {
                             "Others",
                             "loan management",
                             "BULK_LOAN_TEMPLATE",
+                            false,
                             base64String
                     );
 
@@ -194,10 +196,11 @@ class DocumentUploadControllerTest {
                             "Others",
                             "loan management",
                             "BULK_LOAN_TEMPLATE",
+                            false,
                             null
                     ));
 
-            assertTrue(thrown.getMessage().contains("Error uploading document"));
+            assertTrue(thrown.getMessage().contains("Error processing document"));
             verify(documentUploadService).uploadAndSaveDocument(any(), any(), any(), any(), any(), any());
         }
 
@@ -215,6 +218,7 @@ class DocumentUploadControllerTest {
                             "InvalidType",
                             "loan management",
                             "BULK_LOAN_TEMPLATE",
+                            false,
                             null
                     ));
 
@@ -248,6 +252,7 @@ class DocumentUploadControllerTest {
                             "Others",
                             "loan management",
                             "BULK_LOAN_TEMPLATE",
+                            false,
                             null
                     );
 
@@ -286,6 +291,7 @@ class DocumentUploadControllerTest {
                             "Others",
                             "loan management",
                             "SUPPORTING_DOCUMENT",
+                            false,
                             null
                     );
 

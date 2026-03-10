@@ -273,6 +273,11 @@ public class LoanRepaymentScheduleServiceV1 {
                     && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 cycleAnchor = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
             }
+
+            if (cycleAnchor == null && loanDetails.getDisburseDate() != null) {
+                cycleAnchor = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
+            }
+
             if (cycleAnchor == null) {
                 throw new BadRequestException(
                         "Repayment start date, interest value scheduled date, or disburse date is required."

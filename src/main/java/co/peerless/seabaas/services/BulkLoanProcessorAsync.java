@@ -7,10 +7,13 @@ import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
 import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileRetrieverService;
+import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
+import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
+import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.AuditMetaInfoDto;
@@ -59,6 +62,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -73,6 +77,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static co.peerless.seabaas.services.LoanService.ACTIVE;
 import static co.peerless.seabaas.services.LoanService.APPROVED;
@@ -104,7 +110,7 @@ public class BulkLoanProcessorAsync {
     private final ChargeService chargeService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
-    private final CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService;
+    private final CustomerManagementClient customerManagementClient;
     private final LoanRepository loanRepository;
     private final LoanDisbursementService loanDisbursementService;
     private final LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService;
@@ -126,7 +132,7 @@ public class BulkLoanProcessorAsync {
                                   ModelMapper modelMapper, ChargeService chargeService,
                                   BulkLoanRequestRepository bulkLoanRequestRepository,
                                   BulkLoanSummaryRepository bulkLoanSummaryRepository,
-                                  CustomerEnquiriesProfileRetrieverService customerEnquiriesProfileRetrieverService,
+                                  CustomerManagementClient customerManagementClient,
                                   LoanRepository loanRepository, LoanDisbursementService loanDisbursementService,
                                   LoanUploadRepaymentScheduleService loanUploadRepaymentScheduleService,
                                   LoanRepaymentScheduleRepository loanRepaymentScheduleRepository,
@@ -146,7 +152,7 @@ public class BulkLoanProcessorAsync {
         this.chargeService = chargeService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
         this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
-        this.customerEnquiriesProfileRetrieverService = customerEnquiriesProfileRetrieverService;
+        this.customerManagementClient = customerManagementClient;
         this.loanRepository = loanRepository;
         this.loanDisbursementService = loanDisbursementService;
         this.loanUploadRepaymentScheduleService = loanUploadRepaymentScheduleService;
@@ -255,14 +261,18 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
+                        if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty()) {
+                            bulkLoan.setCustomerName(accountValue.getAccountName());
+                            log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
+                        }
+
                         if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                            errors.add("Invalid Account Number");
+                            errors.add(String.format("Account number Group (%s) does not match the specified loan type (%s) ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
                         }
                         bulkLoan.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
                                 bulkLoan.getAcctNo(), accountValue, commonUtil, log));
 
                         bulkLoan.setBvn(accountValue.getBvn());
-                        bulkLoan.setCustomerName(accountValue.getAccountName());
                         bulkLoan.setAccountId(accountValue.getAccountUUID());
                     } catch (Exception e) {
                         log.error("Error retrieving account details for Account No {}: {}", bulkLoan.getAcctNo(), e.getMessage());
@@ -277,11 +287,18 @@ public class BulkLoanProcessorAsync {
                 // Step 2: Get and validate product info
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
                 ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
-
+                if(!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                    errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
+                }
                 // Step 3: Validate using LoanDto for validation checks
                 LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
                 validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
                 validatePrincipalAmount(loanDto, product, errors);
+
+                bulkLoan.setProductId(product.getResponseData().getId());
+                bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                bulkLoan.setProductName(product.getResponseData().getName());
 
 
 
@@ -295,20 +312,12 @@ public class BulkLoanProcessorAsync {
                     throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
                 }
 
-
                 if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
                     errors.add("Loan tenor is outside the allowed product tenure range");
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
-                CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, decodeDto.getToken());
-                if (customerProfileResponseDto != null) {
-                    bulkLoan.setCustomerName(customerProfileResponseDto.getCustomerType());
-                    String emailAddress = customerProfileResponseDto.getCustomer_profiles().get(0).getEmailAddress();
-                    if (emailAddress != null && !emailAddress.isEmpty()) {
-                        bulkLoan.setEmails(emailAddress);
-                    }
-                }
+                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAndEnrichCustomerProfile(bulkLoan, errors, decodeDto.getToken());
 
 
                 // validate that accountNumber, disburse account and repayment account all belong to the same customer
@@ -326,7 +335,7 @@ public class BulkLoanProcessorAsync {
                         if (userProfile != null) {
                             bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficer(bulkLoan.getRelationshipOfficerCode().trim());
-                            bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch_code().get(0)));
+                            bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch()));
                             bulkLoan.setRelationshipOfficerName(
                                     String.format("%s %s", doaDetail.getFirstname(), doaDetail.getLastname())
                             );
@@ -345,12 +354,7 @@ public class BulkLoanProcessorAsync {
 
 
                 String customerCategory = resolveCustomerCategory(bulkLoan, customerProfileResponseDto);
-                if(customerCategory.isEmpty() || !customerCategory.equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add("Customer Type ("+customerCategory+") does not match with loan type" + bulkLoan.getLoanTypeName());
-                }
                 bulkLoan.setCustomerCategory(customerCategory);
-                validateCustomerCategory(customerCategory, product, errors);
-
                 if (!errors.isEmpty()) {
                     log.error("Errors found for Customer ID {}: {}", bulkLoan.getCustomerId(), String.join("; ", errors));
                     bulkLoan.setFailureReason(String.join("; ", errors));
@@ -361,10 +365,6 @@ public class BulkLoanProcessorAsync {
 
                     // Enrich bulk loan request with product details
                     setBulkLoanPenalty(product.getResponseData(), bulkLoan);
-                    bulkLoan.setProductId(product.getResponseData().getId());
-                    bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
-                    bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
-                    bulkLoan.setProductName(product.getResponseData().getName());
                     bulkLoan.setStatus(LoanStatus.SUCCESSFUL);
                     bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
                     bulkLoan.setPreviousPrincipal(bulkLoan.getPrincipal());
@@ -605,6 +605,8 @@ public class BulkLoanProcessorAsync {
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setApplicationStage(LoanActivityState.APPROVED);
+            loanModel.setLoanBookingType("BULK_LOAN_BOOKING");
+            loanModel.setLoanRequestType(LoanRequestType.BOOKING);
             loanRepository.save(loanModel);
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
             bulkLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
@@ -876,11 +878,41 @@ public class BulkLoanProcessorAsync {
         model.setPeriodsInDay(dto.getPeriodsInDay());
     }
 
-    private CustomerEnquiriesProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
-        CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileDto = null;
+    private CustomerProfileResponseDto.CustomerProfileDto validateAndEnrichCustomerProfile(BulkLoanRequestModel bulkLoan, List<String> errors, String token) {
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateCustomerKYCProfile(bulkLoan.getCustomerId(), errors, token);
+        if (customerProfileResponseDto != null) {
+            List<ProfileDto> profiles = customerProfileResponseDto.getCustomer_profiles();
+            if (profiles != null && !profiles.isEmpty()) {
+                ProfileDto profile = profiles.get(0);
+
+                String emailAddress = profile.getEmailAddress();
+                if (emailAddress != null && !emailAddress.isEmpty()) {
+                    bulkLoan.setEmails(emailAddress);
+                }
+
+                if (bulkLoan.getLoanTypeName().equalsIgnoreCase("INDIVIDUAL")) {
+                    String firstName = profile.getFirstName();
+                    String surName = profile.getSurname();
+                    String fullName = Stream.of(firstName, surName)
+                            .filter(s -> s != null && !s.isEmpty())
+                            .collect(Collectors.joining(" "));
+                    if (!fullName.isEmpty()) {
+                        bulkLoan.setCustomerName(fullName);
+                    }
+                }
+            }
+        }
+        return customerProfileResponseDto;
+    }
+
+    private CustomerProfileResponseDto.CustomerProfileDto validateCustomerKYCProfile(String customerId, List<String> errors, String token) {
+        CustomerProfileResponseDto.CustomerProfileDto customerProfileDto = null;
         try {
-            customerProfileDto = customerEnquiriesProfileRetrieverService
-                    .retrieveCustomerProfile(customerId, token);
+            ResponseEntity<CustomerProfileResponseDto> response = customerManagementClient
+                    .fetchCustomerProfile(customerId, "Bearer " + token);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                customerProfileDto = response.getBody().getCustomerProfile();
+            }
         } catch (Exception ex) {
             errors.add("unable to retrieve customer details for customer id " + customerId + " " + ex.getMessage());
             log.error("unable to retrieve customer details" + ex.getMessage());
@@ -1136,33 +1168,12 @@ public class BulkLoanProcessorAsync {
     }
 
     private String resolveCustomerCategory(BulkLoanRequestModel bulkLoan,
-                                           CustomerEnquiriesProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
+                                           CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto) {
         if (customerProfileResponseDto != null && customerProfileResponseDto.getCustomerType() != null
                 && !customerProfileResponseDto.getCustomerType().trim().isEmpty()) {
             return customerProfileResponseDto.getCustomerType().trim();
         }else {
             return  "";
-        }
-    }
-
-    private void validateCustomerCategory(String customerCategory, ProductResponseDto product, List<String> errors) {
-        if (product == null || product.getResponseData() == null) {
-            return;
-        }
-
-        String productCustomerCategory = product.getResponseData().getCustomerCategory();
-        if (productCustomerCategory == null || productCustomerCategory.trim().isEmpty()) {
-            return;
-        }
-
-        if (customerCategory == null || customerCategory.trim().isEmpty()) {
-            errors.add("Customer category is required");
-            return;
-        }
-
-        if (!productCustomerCategory.trim().equalsIgnoreCase(customerCategory.trim())) {
-            errors.add(String.format("Customer category mismatch: product requires %s but customer is %s",
-                    productCustomerCategory.trim(), customerCategory.trim()));
         }
     }
 
@@ -1212,9 +1223,6 @@ public class BulkLoanProcessorAsync {
             }
 
             String linkedAccountCustomerId = linkedAccountDetails.getValue().getCustomerId().trim();
-            if (!expectedCustomerId.equalsIgnoreCase(linkedAccountCustomerId)) {
-                errors.add(accountLabel + " does not belong to the same customer as account number " + mainAccountNumber);
-            }
         } catch (Exception ex) {
             log.error("Failed to validate {} ownership for account {}: {}", accountLabel, trimmedLinkedAccountNumber,
                     ex.getMessage(), ex);
@@ -1238,7 +1246,7 @@ public class BulkLoanProcessorAsync {
         try {
             String accessToken = TokenContextHolder.getSystemToken();
             if (accessToken == null) {
-                throw new BadRequestException("System token not available in context.");
+                throw new BadRequestException("Authentication Error");
             }
             product = retrieveProductDetails.retrieveProductDetailsByCode(productCode, "Bearer " + accessToken);
             if(product.getResponseData() == null) {
@@ -1298,15 +1306,15 @@ public class BulkLoanProcessorAsync {
 
         if (minInterestRate != null && maxInterestRate != null) {
             if (interest.compareTo(minInterestRate) < 0 || interest.compareTo(maxInterestRate) > 0) {
-                errors.add(String.format("Interest rate %.2f%% is outside the allowed range [%.2f%%, %.2f%%] for product %s",
-                        interest, minInterestRate, maxInterestRate, productId));
+                errors.add(String.format("Interest rate %.2f%% is outside the allowed range [%.2f%%, %.2f%%]",
+                        interest, minInterestRate, maxInterestRate));
             }
         } else if (minInterestRate != null && interest.compareTo(minInterestRate) < 0) {
-            errors.add(String.format("Interest rate %.2f%% is below the minimum allowed rate %.2f%% for product %s",
-                    interest, minInterestRate, productId));
+            errors.add(String.format("Interest rate %.2f%% is below the minimum allowed rate %.2f%%",
+                    interest, minInterestRate));
         } else if (maxInterestRate != null && interest.compareTo(maxInterestRate) > 0) {
-            errors.add(String.format("Interest rate %.2f%% exceeds the maximum allowed rate %.2f%% for product %s",
-                    interest, maxInterestRate, productId));
+            errors.add(String.format("Interest rate %.2f%% exceeds the maximum allowed rate %.2f%%",
+                    interest, maxInterestRate));
         }
     }
 

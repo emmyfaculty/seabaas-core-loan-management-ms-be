@@ -19,11 +19,14 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,13 +42,16 @@ public class DocumentUploadService {
     private final DocumentUploadClient documentUploadClient;
     private final DocumentUploadRepository documentUploadRepository;
     private final DocumentUploadMapper documentUploadMapper;
+    private final String loanManagementBaseUrl;
 
     public DocumentUploadService(DocumentUploadClient documentUploadClient,
                                   DocumentUploadRepository documentUploadRepository,
-                                  DocumentUploadMapper documentUploadMapper) {
+                                  DocumentUploadMapper documentUploadMapper,
+                                  @Value("${loan-management-base-url}") String loanManagementBaseUrl) {
         this.documentUploadClient = documentUploadClient;
         this.documentUploadRepository = documentUploadRepository;
         this.documentUploadMapper = documentUploadMapper;
+        this.loanManagementBaseUrl = loanManagementBaseUrl;
     }
 
     /**
@@ -116,6 +122,98 @@ public class DocumentUploadService {
         log.info("Document upload response saved with id: {}", savedModel.getId());
 
         return savedModel;
+    }
+
+    /**
+     * Save a document record (including its content as a base64 string) directly into this service database,
+     * without uploading to the document management service.
+     *
+     * @param file         The file to save
+     * @param providerName Storage provider name (kept for metadata compatibility)
+     * @param documentType Type of document being saved
+     * @param serviceName  Name of the service saving the document
+     * @param base64String Optional base64 encoded string of the file; if not provided, it is derived from {@code file}
+     * @param uploadType   Type of upload (e.g., BULK_LOAN_TEMPLATE)
+     * @return The saved DocumentUploadModel
+     */
+    public DocumentUploadModel saveDocumentToDatabase(MultipartFile file,
+                                                      String providerName,
+                                                      String documentType,
+                                                      String serviceName,
+                                                      String base64String,
+                                                      String uploadType) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("File is required");
+        }
+
+        String blob;
+        if (base64String != null && !base64String.isBlank()) {
+            blob = base64String;
+        } else {
+            try {
+                blob = Base64.getEncoder().encodeToString(file.getBytes());
+            } catch (IOException e) {
+                throw new BadRequestException("Failed to read file content: " + e.getMessage());
+            }
+        }
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+        DocumentUploadModel model = DocumentUploadModel.builder()
+                .success(true)
+                .message("Saved to database")
+                .uploadType(uploadType)
+                .tenantId(userProfile.getTenant_id())
+                .createdBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()))
+                .createdById(userProfile.getId())
+                .dateCreated(Timestamp.valueOf(LocalDateTime.now()))
+                .build();
+
+        model.setProviderName(providerName);
+        model.setDocumentType(documentType);
+        model.setServiceName(serviceName);
+        model.setOriginalFilename(file.getOriginalFilename());
+        model.setFileName(file.getOriginalFilename());
+        model.setBlobString(blob);
+
+        DocumentUploadModel saved = documentUploadRepository.save(model);
+        // Persist the download path as url so clients can fetch the file from this service
+        saved.setUrl(buildDownloadUrl(saved.getId()));
+        return documentUploadRepository.save(saved);
+    }
+
+    public byte[] getSavedDocumentBytes(UUID id) {
+        DocumentUploadModel model = getDocumentUploadById(id);
+        if (model.getBlobString() == null || model.getBlobString().isBlank()) {
+            throw new BadRequestException("File content not stored in database for id: " + id);
+        }
+        return decodeBase64(model.getBlobString());
+    }
+
+    private byte[] decodeBase64(String raw) {
+        String base64 = raw.trim();
+        // Allow data URI format: data:<mime>;base64,<payload>
+        int commaIdx = base64.indexOf(',');
+        if (base64.startsWith("data:") && commaIdx > -1) {
+            base64 = base64.substring(commaIdx + 1);
+        }
+        try {
+            return Base64.getDecoder().decode(base64);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Invalid base64 content: " + e.getMessage());
+        }
+    }
+
+    private String buildDownloadUrl(UUID id) {
+        String path = "/api/v1/documents/download/" + id;
+        if (loanManagementBaseUrl == null || loanManagementBaseUrl.isBlank()) {
+            return path;
+        }
+        String base = loanManagementBaseUrl.trim();
+        if (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + path;
     }
 
     private String generateUploadFileName(String originalFileName) {

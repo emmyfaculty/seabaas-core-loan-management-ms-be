@@ -42,8 +42,8 @@ public class BulkLoanCompletionScheduler {
     @Scheduled(cron = "${job.schedules.bulk-loan-completion-cron}")
     @SchedulerLock(
             name = "BulkLoanCompletionScheduler_processApprovedBulkLoans",
-            lockAtMostFor = "${job.schedules.bulk-loan-completion.lock-at-most-for:1h 50m}",
-            lockAtLeastFor = "${job.schedules.bulk-loan-completion.lock-at-least-for:5m}"
+            lockAtMostFor = "${job.schedules.bulk-loan-completion.lock-at-most-for}",
+            lockAtLeastFor = "${job.schedules.bulk-loan-completion.lock-at-least-for}"
     )
     public void processApprovedBulkLoans() {
         if (!enabled) {
