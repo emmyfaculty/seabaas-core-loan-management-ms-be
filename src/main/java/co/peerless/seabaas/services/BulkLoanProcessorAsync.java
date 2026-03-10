@@ -330,7 +330,7 @@ public class BulkLoanProcessorAsync {
                         if (userProfile != null) {
                             bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficer(bulkLoan.getRelationshipOfficerCode().trim());
-                            bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch_code().get(0)));
+                            bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch()));
                             bulkLoan.setRelationshipOfficerName(
                                     String.format("%s %s", doaDetail.getFirstname(), doaDetail.getLastname())
                             );
@@ -600,6 +600,7 @@ public class BulkLoanProcessorAsync {
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setApplicationStage(LoanActivityState.APPROVED);
+            loanModel.setLoanBookingType(LoanRequestType.BOOKING.name());
             loanRepository.save(loanModel);
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
             bulkLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
