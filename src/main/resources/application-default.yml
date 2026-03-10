@@ -73,7 +73,7 @@ job:
             enabled: ${LOAN_DISBURSEMENT_JOB_RUN:true}
         bulk-loan-completion:
             enabled: ${BULK_LOAN_COMPLETION_JOB_ENABLED:false}
-            lock-at-most-for: ${BULK_LOAN_COMPLETION_LOCK_AT_MOST_FOR:1h 50m}
+            lock-at-most-for: ${BULK_LOAN_COMPLETION_LOCK_AT_MOST_FOR:PT20M}
             lock-at-least-for: ${BULK_LOAN_COMPLETION_LOCK_AT_LEAST_FOR:5m}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM

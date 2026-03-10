@@ -18,17 +18,19 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.sql.Timestamp;
 import java.util.UUID;
 
 @Tag(name = "Document-Upload", description = "Document Upload APIs")
@@ -96,21 +98,18 @@ public class DocumentUploadController {
             @RequestParam("serviceName") String serviceName,
             @Parameter(description = "Upload type to categorize the document (e.g., BULK_LOAN_TEMPLATE)", required = true)
             @RequestParam("uploadType") String uploadType,
+            @Parameter(description = "If true, save the file content in this service DB (lm_document_upload) instead of uploading to DMS")
+            @RequestParam(value = "save", required = false, defaultValue = "false") boolean save,
             @Parameter(description = "Optional base64 encoded string of the file")
             @RequestParam(value = "base64String", required = false) String base64String) {
         try {
-            log.info("Uploading file: {} with uploadType: {} to document management service", file.getOriginalFilename(), uploadType);
+            log.info("Processing document: {} with uploadType: {}, saveToDb={}", file.getOriginalFilename(), uploadType, save);
 
-            DocumentUploadModel savedDocument = documentUploadService.uploadAndSaveDocument(
-                    file,
-                    providerName,
-                    documentType,
-                    serviceName,
-                    base64String,
-                    uploadType
-            );
+            DocumentUploadModel savedDocument = save
+                    ? documentUploadService.saveDocumentToDatabase(file, providerName, documentType, serviceName, base64String, uploadType)
+                    : documentUploadService.uploadAndSaveDocument(file, providerName, documentType, serviceName, base64String, uploadType);
 
-            log.info("Document uploaded and saved successfully with id: {}, uploadType: {}", savedDocument.getId(), uploadType);
+            log.info("Document processed successfully with id: {}, uploadType: {}, saveToDb={}", savedDocument.getId(), uploadType, save);
 
             // Convert entity to DTO
             DocumentUploadResponseDto responseDto = documentUploadMapper.toDto(savedDocument);
@@ -119,9 +118,50 @@ public class DocumentUploadController {
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error uploading document to document management service: {}", e.getMessage(), e);
-            throw new BadRequestException("Error uploading document: " + e.getMessage());
+            log.error("Error processing document: {}", e.getMessage(), e);
+            throw new BadRequestException("Error processing document: " + e.getMessage());
         }
+    }
+
+    @Operation(
+            summary = "Download a DB-saved document",
+            description = "Downloads a document saved in this service DB (lm_document_upload.lm_blob_string).",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "File downloaded successfully",
+                    content = @Content(mediaType = "application/octet-stream")
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Document not found or file content not stored in DB",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @GetMapping(value = "/download/{id}", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public ResponseEntity<byte[]> downloadSavedDocument(@PathVariable("id") UUID id) {
+        DocumentUploadModel model = documentUploadService.getDocumentUploadById(id);
+        byte[] bytes = documentUploadService.getSavedDocumentBytes(id);
+
+        String sourceName = model.getOriginalFilename();
+        if (sourceName == null || sourceName.isBlank()) {
+            sourceName = model.getFileName();
+        }
+        String extension = "";
+        if (sourceName != null) {
+            int extensionIndex = sourceName.lastIndexOf('.');
+            if (extensionIndex > -1 && extensionIndex < sourceName.length() - 1) {
+                extension = sourceName.substring(extensionIndex);
+            }
+        }
+        String filename = "Bulk loan booking" + extension;
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(bytes);
     }
 
     @Operation(
