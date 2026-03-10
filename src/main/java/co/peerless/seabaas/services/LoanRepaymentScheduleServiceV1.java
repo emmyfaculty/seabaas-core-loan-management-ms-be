@@ -1078,8 +1078,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     log.info("days after  backdating found is {} " , days);
                 }
                 if (isActual360 && (
-                        !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
-                                !loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.WEEKLY) ||
+                        loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.BI_ANNUALLY)
