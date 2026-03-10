@@ -564,7 +564,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 if (i == 0 && context.isBackdatedStart()) {
                     days = (int) ChronoUnit.DAYS.between(startDate, next);
                 }
-                if (isActual360 && (
+                if (!(i == 0 && context.isBackdatedStart()) && isActual360 && (
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
@@ -817,7 +817,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 if (i == 0 && context.isBackdatedStart()) {
                     days = (int) ChronoUnit.DAYS.between(startDate, next);
                 }
-                if (isActual360 && (
+                if (!(i == 0 && context.isBackdatedStart()) && isActual360 && (
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
@@ -1077,7 +1077,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     days = (int) ChronoUnit.DAYS.between(startDate, next);
                     log.info("days after  backdating found is {} " , days);
                 }
-                if (isActual360 && (
+                if (!(i == 0 && context.isBackdatedStart()) && isActual360 && (
                         loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.MONTHLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.QUARTERLY) ||
                                 loanDetails.getRepaymentFrequency().equals(LoanRepaymentFrequency.ANNUALLY) ||
