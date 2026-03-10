@@ -605,7 +605,8 @@ public class BulkLoanProcessorAsync {
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setApplicationStage(LoanActivityState.APPROVED);
-            loanModel.setLoanBookingType(LoanRequestType.BOOKING.name());
+            loanModel.setLoanBookingType("BULK_LOAN_BOOKING");
+            loanModel.setLoanRequestType(LoanRequestType.BOOKING);
             loanRepository.save(loanModel);
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
             bulkLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
