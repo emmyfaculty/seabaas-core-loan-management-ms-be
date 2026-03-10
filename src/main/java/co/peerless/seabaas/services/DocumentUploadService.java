@@ -19,6 +19,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -41,13 +42,16 @@ public class DocumentUploadService {
     private final DocumentUploadClient documentUploadClient;
     private final DocumentUploadRepository documentUploadRepository;
     private final DocumentUploadMapper documentUploadMapper;
+    private final String loanManagementBaseUrl;
 
     public DocumentUploadService(DocumentUploadClient documentUploadClient,
                                   DocumentUploadRepository documentUploadRepository,
-                                  DocumentUploadMapper documentUploadMapper) {
+                                  DocumentUploadMapper documentUploadMapper,
+                                  @Value("${loan-management-base-url}") String loanManagementBaseUrl) {
         this.documentUploadClient = documentUploadClient;
         this.documentUploadRepository = documentUploadRepository;
         this.documentUploadMapper = documentUploadMapper;
+        this.loanManagementBaseUrl = loanManagementBaseUrl;
     }
 
     /**
@@ -174,7 +178,7 @@ public class DocumentUploadService {
 
         DocumentUploadModel saved = documentUploadRepository.save(model);
         // Persist the download path as url so clients can fetch the file from this service
-        saved.setUrl("/api/v1/documents/download/" + saved.getId());
+        saved.setUrl(buildDownloadUrl(saved.getId()));
         return documentUploadRepository.save(saved);
     }
 
@@ -198,6 +202,18 @@ public class DocumentUploadService {
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid base64 content: " + e.getMessage());
         }
+    }
+
+    private String buildDownloadUrl(UUID id) {
+        String path = "/api/v1/documents/download/" + id;
+        if (loanManagementBaseUrl == null || loanManagementBaseUrl.isBlank()) {
+            return path;
+        }
+        String base = loanManagementBaseUrl.trim();
+        if (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + path;
     }
 
     private String generateUploadFileName(String originalFileName) {
