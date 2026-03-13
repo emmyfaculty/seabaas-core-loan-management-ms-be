@@ -931,6 +931,11 @@ public class LoanService {
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
+            loanRequestModel.setRelationshipOfficerName(loan.getRelationshipOfficerName());
+            loanRequestModel.setRelationshipOfficerBranch(loan.getRelationshipOfficerBranch());
+            loanRequestModel.setRelationshipOfficer(loan.getRelationshipOfficer());
+            loanRequestModel.setRelationshipOfficerEmail(loan.getRelationshipOfficerEmail());
+            loanRequestModel.setRelationshipOfficerCode(loan.getRelationshipOfficerCode());
             commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
             if (request.getWaiverRequest() != null) {
