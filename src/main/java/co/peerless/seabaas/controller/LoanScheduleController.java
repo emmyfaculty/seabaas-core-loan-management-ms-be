@@ -4,11 +4,16 @@ import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanInterestRateDto;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.response.BatchStatusResponse;
+import co.peerless.seabaas.dto.response.BulkValidationResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import co.peerless.seabaas.services.LoanRepaymentScheduleService;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
+import co.peerless.seabaas.services.LoanUpdateService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,6 +22,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -52,6 +58,7 @@ public class LoanScheduleController {
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
+    private final LoanUpdateService loanUpdateService;
     String token = "Token";
 
 
@@ -63,12 +70,13 @@ public class LoanScheduleController {
     @Autowired
     public LoanScheduleController(
             LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1,
-            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest, LoanUpdateService loanUpdateService) {
         this.loanRepaymentScheduleServiceV1 = loanRepaymentScheduleServiceV1;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
 
+        this.loanUpdateService = loanUpdateService;
     }
 
     /**
@@ -187,31 +195,49 @@ public class LoanScheduleController {
     }
 
     /**
-     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     * Defines an endpoint to upload CSV file containing loanAccount and interestRate.
      *
-     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * This endpoint allows the client to Upload a CSV file for validation of the interest rates and loan account before processing.
      * .
      *
      * @param file This is of type Multipart.
      *
      * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
      **/
-    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
+    @Operation(summary = "Upload CSV file", description = "Upload CSV file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Successful operation", content = {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
-        List<LoanInterestRateDto> result = loanRepaymentScheduleService.updateBulkLoanInterestRates(file);
+    public ResponseEntity<Map<String, Object>> processCsv(@RequestParam(name = "file") MultipartFile file) throws IOException {
+        String batchId = UUID.randomUUID().toString();
+        loanUpdateService.validateBulkLoanInterestRates(file, batchId);
+
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
-        response.put("statusDesc", "Success, File is being processed");
-        response.put("data", result);
-
+        response.put("statusDesc", "Success, Batch processing started");
+        response.put("data", batchId);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/batch/{batchId}")
+    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanInterestUploadModel>>> fetchBatchRecord(
+            @PathVariable String batchId,
+            @RequestParam("page") @Parameter(name = "page", description = "page number", example = "1") final int page,
+            @RequestParam("size") @Parameter(name = "size", description = "number of records to be displayed on a page", example = "10") final int size,
+            @RequestParam("sortBy") @Parameter(name = "sortBy", description = "sort page by which field", example = "lm_status") final String sortBy,
+            @RequestParam("sortOrder") @Parameter(name = "sortOrder", description = "order of sort", example = "ASC") final String sortOrder) {
+
+        return ResponseEntity.ok(loanUpdateService.getBatchRecords(batchId, page, size, sortBy, sortOrder));
+    }
+
+    @GetMapping("/summary/{batchId}/status")
+    public ResponseEntity<ResponseBodyWrapperDto<BatchStatusResponse>> getBatchStatus(
+            @PathVariable String batchId) {
+        return ResponseEntity.ok(loanUpdateService.getBatchStatus(batchId));
     }
 
     /**
@@ -233,7 +259,7 @@ public class LoanScheduleController {
     @PostMapping(value = "/single/interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateRequest(@RequestBody LoanInterestRateDto loanInterestRateDto) {
 
-        return ResponseEntity.ok(loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto));
+        return ResponseEntity.ok(loanUpdateService.updateSingleInterestRate(loanInterestRateDto));
     }
 
     /**
@@ -255,6 +281,29 @@ public class LoanScheduleController {
     @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
 
-        return ResponseEntity.ok(loanRepaymentScheduleService.reviewSingleInterestRate(requestReviewDto));
+        return ResponseEntity.ok(loanUpdateService.reviewSingleInterestRate(requestReviewDto));
+    }
+
+
+    /**
+     * Defines an endpoint to review bulk interest rate change using requestReviewDto .
+     *
+     * This endpoint allows a checker to approve an interest rate change request
+     * .
+     *
+     * @param requestReviewDto is of type LoanInterestRateDto .
+     *
+     * @return A {@link ResponseEntity} containing a {@link RequestReviewDto} as the response body.
+     **/
+    @Operation(summary = "Bulk loan interest rate update", description = "Receives the request of the loan")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> processBulkLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
+
+        return ResponseEntity.ok(loanUpdateService.reviewBulkInterestRate(requestReviewDto));
     }
 }
