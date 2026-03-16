@@ -260,7 +260,7 @@ notifications:
             loan-request-rejected-template: ${LOAN_REQUEST_REJECTED_TEMPLATE:loan-request-rejected}
             loan-disbursement-customer-template: ${LOAN_DISBURSEMENT_CUSTOMER_TEMPLATE:loan-disbursement}
             loan-modified-template: ${LOAN_MODIFIED_TEMPLATE:loan-modified-template}
-            loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructure}
+            loan-restructure-template: ${LOAN_RESTRUCTURE_TEMPLATE:loan-restructuring}
             loan-repayment-reminder-penal-charges-on-past-due-obligations: ${LOAN_REPAYMENT_PENAL_CHARGES_ON_PAST_DUE_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-three-days}
             loan-repayment-reminder-imminent-obligation-template: ${LOAN_REPAYMENT_REMINDER_IMMINENT_OBLIGATION_TEMPLATE:loan-repayment-reminder-due-in-seven-days}
             loan-full-liquidation-template: ${LOAN_FULL_LIQUIDATION_TEMPLATE:loan-full-liquidation}

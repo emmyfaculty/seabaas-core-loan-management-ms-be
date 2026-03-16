@@ -14,6 +14,7 @@ import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.repository.lms.EmailNotificationsRepository;
@@ -42,6 +43,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -401,6 +403,13 @@ public class EmailNotificationService {
                     }
                 }
 
+                Optional<LoanRepaymentScheduleModel> firstRepaymentScheduleOptional =
+                        loanRepaymentScheduleRepository.findFirstByLoanIdAndIsDeletedFalseOrderByDueDateAsc(newLoanId);
+
+                LocalDate firstRepaymentDate = firstRepaymentScheduleOptional
+                        .map(LoanRepaymentScheduleModel::getDueDate)
+                        .orElse(null);
+
                 if (recipientEmails.isEmpty()) {
                     log.info("EmailNotificationService | sendEmailNotificationUponLoanRestructuring | Email address(es) not found for [customer = {}] of [customerAccount ={}] and [loanId={}]  " +
                             "Skipping the sending of email notification", oldLoan.getCustomerName(), oldLoan.getAcctNo(), oldLoan.getLoanId());
@@ -414,19 +423,25 @@ public class EmailNotificationService {
                     LoanOutstandingBalanceDto newLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(newLoanOptional.get(), true);
                     LoanOutstandingBalanceDto oldLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
                     JSONObject requestData = new JSONObject();
-                    requestData.put("customerAccountNumber", oldLoan.getAcctNo());
-                    requestData.put("name", oldLoan.getCustomerName());
-                    requestData.put("customerAccountName", oldLoan.getCustomerName());
-                    requestData.put("productName", oldLoan.getProductName());
+                    requestData.put("accountNumber", oldLoan.getAcctNo());
+                    requestData.put("customerName", oldLoan.getCustomerName());
+                    requestData.put("currentDate", oldLoan.getDateCreated());
+                    requestData.put("facilityType", oldLoan.getProductName());
+                    requestData.put("interestRate", String.valueOf(loanRestructuring.getNewInterestRate()));
+                    requestData.put("repaymentFrequency", String.valueOf(loanRestructuring.getRepaymentFrequency()));
+                    requestData.put("firstRepaymentDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
+
+                    if (!loanRestructuring.getOldTenorValue().equals(loanRestructuring.getNewTenorValue()) &&
+                            !loanRestructuring.getOldTenorPeriod().equals(loanRestructuring.getNewTenorPeriod())) {
+                        requestData.put("tenor", loanRestructuring.getNewTenorValue() + " " + loanRestructuring.getNewTenorPeriod());
+                        loanTenorChanged = Boolean.TRUE;
+                    }
+
+
                     requestData.put("approvedPrinciple", String.valueOf(loanRestructuring.getOldPrincipal()));
                     requestData.put("newPrinciple", String.valueOf(loanRestructuring.getNewPrincipal()));
 
                     requestData.put("oldLoanTenorPeriod", loanRestructuring.getOldTenorValue() + " " + loanRestructuring.getOldTenorPeriod());
-                    if (!loanRestructuring.getOldTenorValue().equals(loanRestructuring.getNewTenorValue()) &&
-                            !loanRestructuring.getOldTenorPeriod().equals(loanRestructuring.getNewTenorPeriod())) {
-                        requestData.put("newLoanTenorPeriod", loanRestructuring.getNewTenorValue() + " " + loanRestructuring.getNewTenorPeriod());
-                        loanTenorChanged = Boolean.TRUE;
-                    }
 
                     BigDecimal totalRepaymentAmountForOldLoan = oldLoan.getPrincipal().add(oldLoanOutstandingBalanceDto.getTotalFullTermInterest());
                     BigDecimal totalRepaymentAmountForNewLoan = newLoanOptional.get().getPrincipal().add(newLoanOutstandingBalanceDto.getTotalFullTermInterest());
@@ -435,13 +450,6 @@ public class EmailNotificationService {
                         requestData.put("newTotalRepaymentAmount", String.valueOf(totalRepaymentAmountForNewLoan));
                         repaymentAmountChanged = Boolean.TRUE;
                     }
-
-                    requestData.put("bothTotalRepaymentAmount", repaymentAmountChanged);
-                    requestData.put("bothLoanTenorPeriod", loanTenorChanged);
-                    requestData.put("currencyCode", oldLoan.getCurrency());
-                    requestData.put("rateByPercentage", String.valueOf(loanRestructuring.getNewInterestRate()));
-                    //requestData.put("status", newLoan.getStatus());
-                    //requestData.put("initiatorName", newLoan.getCreatedBy());
 
                     EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                     emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
@@ -832,18 +840,21 @@ public class EmailNotificationService {
 
                 JSONObject requestData = new JSONObject();
                 requestData.put("customerName", dto.getCustomerName());
-                requestData.put("facilityAccountNumber", dto.getFacilityAccountNumber());
+                requestData.put("accountNumber", dto.getFacilityAccountNumber());
                 requestData.put("facilityType", dto.getFacilityType());
-                requestData.put("liquidationAmount",
-                        CommonUtil.totalAmountFormat(dto.getLiquidationAmount()));
-                requestData.put("liquidationDate", String.valueOf(dto.getLiquidationDate()));
-                requestData.put("contactEmail", internalNotificationEmailAddress);
+//                requestData.put("contactEmail", internalNotificationEmailAddress);
 
                 if (dto.getLiquidationType().equals(LiquidationEvent.FULL_LIQUIDATION)) {
+                    requestData.put("liquidationAmount",
+                            CommonUtil.totalAmountFormat(dto.getLiquidationAmount()));
+                    requestData.put("dateOfLiquidation", String.valueOf(dto.getLiquidationDate()));
                     requestData.put("outstandingBalance", "None");
                 } else {
+                    requestData.put("partLiquidationAmount",
+                            CommonUtil.totalAmountFormat(dto.getLiquidationAmount()));
                     requestData.put("outstandingBalance",
                             CommonUtil.totalAmountFormat(dto.getOutstandingBalance()));
+                    requestData.put("valueDate", String.valueOf(dto.getLiquidationDate()));
                 }
 
                 String template;
