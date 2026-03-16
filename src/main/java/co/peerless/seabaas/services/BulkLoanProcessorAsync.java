@@ -261,7 +261,7 @@ public class BulkLoanProcessorAsync {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
 
-                        if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty() && !bulkLoan.getLoanTypeName().equalsIgnoreCase("CORPORATE")) {
+                        if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty() && bulkLoan.getLoanTypeName().equalsIgnoreCase("CORPORATE")) {
                             bulkLoan.setCustomerName(accountValue.getAccountName());
                             log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
                         }
