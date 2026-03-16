@@ -400,6 +400,7 @@ public class LoanRestructuringService {
                     loanModel.setInterestValueScheduledDate(new Timestamp(System.currentTimeMillis()));
                     loanRepository.save(loanModel);
                 }
+
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
                 loanRestructuring.setLoanId(loanResponse.getLoanId());
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto, loanRestructuring);
@@ -753,6 +754,7 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
         loanRestructuring.setOldLoanId(initialLoanId);
         loanRestructuring.setDateCreated(getCurrentTimestamp());
+        loanRestructuring.setRepaymentFrequency(request.getRepaymentFrequency());
 
         loanRestructuring
                 .setCreatedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
