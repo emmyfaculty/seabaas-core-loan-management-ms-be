@@ -384,6 +384,7 @@ public class LoanRestructuringService {
                             request, auditMetaInfoDto, successfulJournalTransactionIds);
                     loan.setApplicationStage(LoanActivityState.INITIATED);
                     loan.setStatus(LoanStatus.DISBURSED);
+                    loan.setIsLoanRecord(true);
                     loanRepository.save(loan);
                 } else {
                     processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
@@ -400,6 +401,7 @@ public class LoanRestructuringService {
                     }
                     loan.setDisburseDate(new Timestamp(System.currentTimeMillis()));
                     loanModel.setInterestValueScheduledDate(new Timestamp(System.currentTimeMillis()));
+                    loan.setIsLoanRecord(true);
                     loanRepository.save(loanModel);
                 }
 
