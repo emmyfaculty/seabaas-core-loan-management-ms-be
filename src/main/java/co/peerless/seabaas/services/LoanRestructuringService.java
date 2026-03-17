@@ -222,6 +222,8 @@ public class LoanRestructuringService {
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setDisburseDate(oldLoan.getDisburseDate());
+        loanDto.setEmails(Collections.singletonList(oldLoan.getEmails()));
+
         if(request.getGenerateAccount()) {
             loanDto.setDisburseDate(new Timestamp(System.currentTimeMillis()));
         }
