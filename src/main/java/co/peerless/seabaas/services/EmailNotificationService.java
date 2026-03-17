@@ -12,6 +12,7 @@ import co.peerless.seabaas.dto.response.EmailNotificationResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.LiquidationEvent;
+import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
@@ -457,12 +458,26 @@ public class EmailNotificationService {
                     emailNotificationRequestDto.setSubject("Loan Restructuring Notification -- No Action Required");
                     emailNotificationRequestDto.setData(requestData.toMap());
                     emailNotificationRequestDto.setTemplateCode(loanRestructureTemplate);
+                    emailNotificationRequestDto.setRecipient(oldLoan.getEmails());
 
                     EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                     meta.setPersonalizations(recipientEmails);
                     emailNotificationRequestDto.setMeta(meta);
+
+                    log.info("Recipient Email: {}", oldLoan.getEmails());
+                    try {
+                        log.info("LOAN RESTRUCTURING REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailNotificationRequestDto));
+                    } catch (JsonProcessingException e) {
+                        throw new RuntimeException(e);
+                    }
                     // send email notification
                     ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+                    try {
+                        log.info("LOAN RESTRUCTURING RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                    } catch (JsonProcessingException e) {
+                        throw new RuntimeException(e);
+                    }
+
                     String errors = null;
                     if (!response.getStatusCode().is2xxSuccessful()) {
                         if (response.getBody().has(MESSAGE))
@@ -824,6 +839,9 @@ public class EmailNotificationService {
                 SecurityContextHolder.setContext(context);
 
                 final String CLASS_NAME = "EmailNotificationService.sendLoanLiquidationNotification";
+                String customerEmails = dto.getCustomerEmails() != null ? dto.getCustomerEmails() : null;
+                UUID loanId = dto.getLoanId() != null ? dto.getLoanId() : null;
+                LoanStatus loanStatus = null;
 
                 List<Personalization> recipients = buildRecipients(
                         dto.getCustomerName(),
@@ -833,7 +851,7 @@ public class EmailNotificationService {
                         internalNotificationEmailAddress
                 );
 
-                if (recipients.isEmpty()) {
+                if (customerEmails == null) {
                     log.info("{} | No recipients found for loanId={}", CLASS_NAME, dto.getLoanId());
                     return;
                 }
@@ -880,6 +898,7 @@ public class EmailNotificationService {
                 );
                 emailDto.setTemplateCode(template);
                 emailDto.setData(requestData.toMap());
+                emailDto.setRecipient(customerEmails);
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipients);
@@ -906,10 +925,19 @@ public class EmailNotificationService {
                     }
                 }
 
+                if (loanId != null) {
+                    Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+                    if (loanOptional.isPresent()) {
+                        loanStatus = loanOptional.get().getStatus();
+                    } else {
+                        log.info("{} | Loan with loanId {} not found. Proceeding with null loan status.", CLASS_NAME, loanId);
+                    }
+                }
+
                 commonUtil.persistEmailNotifications(
                         dto.getLoanId(),
                         null,
-                        null,
+                        loanStatus,
                         recipients,
                         eventType,
                         requestData,
