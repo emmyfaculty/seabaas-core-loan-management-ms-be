@@ -1,30 +1,38 @@
 package co.peerless.seabaas.util;
 
 import co.peerless.seabaas.dto.LoanInterestRateDto;
+import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
+
 @Slf4j
 public class ExcelProcessingUtil {
     public static List<LoanInterestRateDto> convertExcelRows(MultipartFile file) throws IOException {
         if(file.isEmpty()){
             throw new IllegalArgumentException("File is empty, please populate your excel file");
         }
-        if(!Objects.requireNonNull(file.getOriginalFilename()).endsWith(".xlsx") && !file.getOriginalFilename().endsWith(".xls")){
-            throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
+//        if(!Objects.requireNonNull(file.getOriginalFilename()).endsWith(".xlsx") && !file.getOriginalFilename().endsWith(".xls")){
+//            throw new IllegalArgumentException("Invalid file format. Please upload a .xlsx or .xls file");
+//        }
+
+        if(!Objects.requireNonNull(file.getOriginalFilename()).endsWith(".csv")){
+            throw new IllegalArgumentException("Invalid file format. Please upload a .csv file");
         }
+
         try (XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
 
@@ -67,6 +75,107 @@ public class ExcelProcessingUtil {
 
             return result;
         }
+    }
+
+    public static List<LoanInterestRateDtoV2> convertCSVRows(MultipartFile file) throws IOException {
+
+        List<LoanInterestRateDtoV2> result = new ArrayList<>();
+        Set<String> loanAccountsSeen = new HashSet<>();
+
+        if (file.isEmpty()) {
+            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "File is empty"));
+            return result;
+        }
+
+        if (!Objects.requireNonNull(file.getOriginalFilename()).toLowerCase().endsWith(".csv")) {
+            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "Invalid file format. Only CSV allowed"));
+            return result;
+        }
+
+        try (
+                Reader reader = new InputStreamReader(file.getInputStream());
+                CSVParser csvParser = new CSVParser(reader,
+                        CSVFormat.DEFAULT
+                                .withFirstRecordAsHeader()
+                                .withIgnoreHeaderCase()
+                                .withTrim())
+        ) {
+
+            Map<String, Integer> headers = csvParser.getHeaderMap();
+
+            if (!headers.containsKey("loanAccount") || !headers.containsKey("interestRate")) {
+                result.add(new LoanInterestRateDtoV2(null, null, false, "fail",
+                        "Missing required columns: loanAccount, interestRate"));
+                return result;
+            }
+
+            for (CSVRecord record : csvParser) {
+
+                String loanAccount = trimQuotes(record.get("loanAccount"));
+                String rateStr = trimQuotes(record.get("interestRate"));
+
+                BigDecimal interestRate = null;
+                String reason = null;
+
+                try {
+
+                    if (loanAccount == null || loanAccount.isEmpty()) {
+                        reason = "Loan account is empty";
+                    }
+
+                    if (loanAccountsSeen.contains(loanAccount)) {
+                        reason = "Duplicate loan account in file";
+                    }
+
+                    if (rateStr == null || rateStr.isEmpty()) {
+                        reason = "Interest rate is empty";
+                    }
+
+                    if (reason == null) {
+
+                        interestRate = new BigDecimal(rateStr);
+
+                        if (interestRate.compareTo(BigDecimal.ZERO) <= 0
+                                || interestRate.compareTo(new BigDecimal("100")) > 0) {
+                            reason = "Interest rate must be between 0 and 100";
+                        }
+                    }
+
+                    loanAccountsSeen.add(loanAccount);
+
+                } catch (Exception e) {
+                    reason = "Invalid interest rate format";
+                }
+
+                boolean valid = reason == null;
+
+                result.add(new LoanInterestRateDtoV2(
+                        loanAccount,
+                        interestRate,
+                        valid,
+                        valid ? "pass" : "fail",
+                        reason
+                ));
+            }
+
+        }
+
+        return result;
+    }
+
+    private static String trimQuotes(String value) {
+
+        if (value == null) {
+            return null;
+        }
+
+        value = value.trim();
+
+        if (value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+
+        return value.trim();
     }
 
 }
