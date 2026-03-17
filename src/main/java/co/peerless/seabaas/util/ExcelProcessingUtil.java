@@ -2,6 +2,7 @@ package co.peerless.seabaas.util;
 
 import co.peerless.seabaas.dto.LoanInterestRateDto;
 import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
+import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -92,13 +93,16 @@ public class ExcelProcessingUtil {
             return result;
         }
 
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .setIgnoreHeaderCase(true)
+                .setTrim(true)
+                .build();
+
         try (
                 Reader reader = new InputStreamReader(file.getInputStream());
-                CSVParser csvParser = new CSVParser(reader,
-                        CSVFormat.DEFAULT
-                                .withFirstRecordAsHeader()
-                                .withIgnoreHeaderCase()
-                                .withTrim())
+                CSVParser csvParser = new CSVParser(reader, format)
         ) {
 
             Map<String, Integer> headers = csvParser.getHeaderMap();
@@ -157,7 +161,6 @@ public class ExcelProcessingUtil {
                         reason
                 ));
             }
-
         }
 
         return result;

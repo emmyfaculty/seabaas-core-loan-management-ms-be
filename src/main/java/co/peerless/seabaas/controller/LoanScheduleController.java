@@ -13,6 +13,7 @@ import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import co.peerless.seabaas.services.LoanRepaymentScheduleService;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
 import co.peerless.seabaas.services.LoanUpdateService;
+import co.peerless.seabaas.util.annotations.ValidCsvFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -21,6 +22,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
@@ -212,10 +214,9 @@ public class LoanScheduleController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processCsv(@RequestParam(name = "file") MultipartFile file) throws IOException {
+    public ResponseEntity<Map<String, Object>> processCsv(@Valid @ValidCsvFile @RequestParam(name = "file") MultipartFile file) throws IOException {
         String batchId = UUID.randomUUID().toString();
-        loanUpdateService.validateBulkLoanInterestRates(file, batchId);
-
+        loanUpdateService.processBulkLoanInterestRates(file, batchId);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success, Batch processing started");

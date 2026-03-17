@@ -297,9 +297,18 @@ public class LoanUpdateService {
         return reviewSingleInterestRate(requestReviewDto);
     }
 
+
+    public String validateBulkLoanInterestRates(MultipartFile file) throws IOException {
+        log.info("Starting bulk interest rate file validation for file: {} - inside validateBulkLoanInterestRates method", file.getOriginalFilename());
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        validateThatUserHasTheRightAuthority(userProfile, true);
+        ExcelProcessingUtil.quickFileValidation(file);
+        return UUID.randomUUID().toString();
+    }
+
     @Transactional
     @Async
-    public void validateBulkLoanInterestRates(MultipartFile file, String batchId) throws IOException {
+    public void processBulkLoanInterestRates(MultipartFile file, String batchId) throws IOException {
         log.info("Starting bulk interest rate update for batchId: {} - inside validateBulkLoanInterestRates method", batchId);
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -322,7 +331,7 @@ public class LoanUpdateService {
                     invalidCount++;
                 }
 
-                loan = fetchLoan(dto.getLoanAccount());
+                loan = fetchLoan2(dto.getLoanAccount());
 
                 if (loan == null) {
                     log.error("Loan account {} not found or not in DISBURSED status, skipping.", dto.getLoanAccount());
@@ -405,6 +414,7 @@ public class LoanUpdateService {
                         "LoanUpdateService | validateBulkLoanInterestRates : An exception occurred while posting unsuccessful audit log | error message : {}",
                         e.getMessage(), e);
             }
+            log.error("EXCEPTION IN PROCESSING BULK: {}", ex.getMessage(), ex);
             throw ex;
         }
     }
@@ -573,6 +583,11 @@ public class LoanUpdateService {
     private LoanModel fetchLoan(String loanAccount) {
         return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED)
                 .orElseThrow(() -> new NotFoundException("Loan account not found or not in DISBURSED status: " + loanAccount));
+    }
+
+    private LoanModel fetchLoan2(String loanAccount) {
+        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED)
+                .orElse(null);
     }
 
     private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
