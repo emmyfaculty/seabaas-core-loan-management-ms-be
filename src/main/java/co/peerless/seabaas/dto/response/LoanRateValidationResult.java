@@ -7,7 +7,8 @@ import java.util.List;
 
 @Getter
 @Setter
-public class BulkValidationResponse {
-    private String batchId;
-    private List<LoanInterestRateDtoV2> records;
+public class LoanRateValidationResult {
+    private boolean valid;
+    private String message;
+    private String reason;
 }

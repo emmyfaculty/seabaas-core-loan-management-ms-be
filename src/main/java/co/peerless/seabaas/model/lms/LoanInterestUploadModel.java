@@ -1,5 +1,6 @@
 package co.peerless.seabaas.model.lms;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.Getter;
@@ -48,24 +49,30 @@ public class LoanInterestUploadModel implements Serializable {
     @Column(name = "lm_is_processed")
     private boolean processed = false;
 
+    @JsonIgnore
     @Column(name = "lm_created_by")
     private String createdBy;
 
+    @JsonIgnore
     @Lob
     @Column(name = "lm_created_by_id")
     private UUID createdById;
 
+    @JsonIgnore
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
 
+    @JsonIgnore
     @Lob
     @Column(name = "lm_last_modified_by_id")
     private UUID lastModifiedById;
 
+    @JsonIgnore
     @Column(name = "lm_last_modified_by")
     private String lastModifiedBy;
 
+    @JsonIgnore
     @Column(name = "lm_last_modified_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp lastModifiedDate;

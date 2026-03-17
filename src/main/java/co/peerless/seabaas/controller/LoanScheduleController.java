@@ -2,10 +2,11 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanInterestRateDto;
+import co.peerless.seabaas.dto.request.BulkRequestReviewDto;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.BatchStatusResponse;
-import co.peerless.seabaas.dto.response.BulkValidationResponse;
+import co.peerless.seabaas.dto.response.BulkRequestReviewResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
@@ -223,6 +224,17 @@ public class LoanScheduleController {
         return ResponseEntity.ok(response);
     }
 
+
+    /**
+     * Defines an endpoint to return the individual records and status of a bulk interest change request.
+     *
+     * This endpoint allows the user to input the batchId as a path parameter.
+     * .
+     *
+     * @param batchId is of type String .
+     *
+     * @return A {@link ResponseEntity} containing a {@link LoanInterestUploadModel} as the response body.
+     **/
     @GetMapping("/batch/{batchId}")
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanInterestUploadModel>>> fetchBatchRecord(
             @PathVariable String batchId,
@@ -234,6 +246,16 @@ public class LoanScheduleController {
         return ResponseEntity.ok(loanUpdateService.getBatchRecords(batchId, page, size, sortBy, sortOrder));
     }
 
+    /**
+     * Defines an endpoint to return the summary status of a bulk interest change request.
+     *
+     * This endpoint allows the user to input the batchId as a path parameter.
+     * .
+     *
+     * @param batchId is of type String .
+     *
+     * @return A {@link ResponseEntity} containing a {@link BatchStatusResponse} as the response body.
+     **/
     @GetMapping("/summary/{batchId}/status")
     public ResponseEntity<ResponseBodyWrapperDto<BatchStatusResponse>> getBatchStatus(
             @PathVariable String batchId) {
@@ -286,14 +308,14 @@ public class LoanScheduleController {
 
 
     /**
-     * Defines an endpoint to review bulk interest rate change using requestReviewDto .
+     * Defines an endpoint to review bulk interest rate change using bulkRequestReviewDto .
      *
      * This endpoint allows a checker to approve an interest rate change request
      * .
      *
-     * @param requestReviewDto is of type LoanInterestRateDto .
+     * @param bulkRequestReviewDto is of type BulkRequestReviewDto .
      *
-     * @return A {@link ResponseEntity} containing a {@link RequestReviewDto} as the response body.
+     * @return A {@link ResponseEntity} containing a {@link BulkRequestReviewResponse} as the response body.
      **/
     @Operation(summary = "Bulk loan interest rate update", description = "Receives the request of the loan")
     @ApiResponses({
@@ -301,9 +323,9 @@ public class LoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-    @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> processBulkLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
+    @PostMapping(value = "/bulk/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<BulkRequestReviewResponse>>> processBulkLoanInterestRateReview(@RequestBody BulkRequestReviewDto bulkRequestReviewDto) {
 
-        return ResponseEntity.ok(loanUpdateService.reviewBulkInterestRate(requestReviewDto));
+        return ResponseEntity.ok(loanUpdateService.reviewBulkInterestRate(bulkRequestReviewDto));
     }
 }
