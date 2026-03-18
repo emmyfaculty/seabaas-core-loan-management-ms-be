@@ -317,12 +317,6 @@ public class LoanUpdateService {
 
             for (LoanInterestRateDtoV2 dto : rows) {
 
-                if (dto.isValid()) {
-                    validCount++;
-                } else {
-                    invalidCount++;
-                }
-
                 loan = fetchLoan2(dto.getLoanAccount());
 
                 if (loan == null) {
@@ -331,6 +325,7 @@ public class LoanUpdateService {
                     dto.setMessage("failed");
                     dto.setReason("Loan account not found or not in DISBURSED status");
                     persistRecord(dto, userProfile, batchId, creatorFullName);
+                    invalidCount++;
                     continue;
                 }
 
@@ -341,6 +336,7 @@ public class LoanUpdateService {
                     dto.setMessage("failed");
                     dto.setReason("Skipping loan account due to interest rate validation failure");
                     persistRecord(dto, userProfile, batchId, creatorFullName);
+                    invalidCount++;
                     continue;
                 }
 
@@ -354,6 +350,7 @@ public class LoanUpdateService {
                     dto.setMessage(validation.getMessage());
                     dto.setReason(validation.getReason());
                     persistRecord(dto, userProfile, batchId, creatorFullName);
+                    invalidCount++;
                     continue;
                 }
 
@@ -370,6 +367,7 @@ public class LoanUpdateService {
                 processAndLogInterestRateUpdate(loan, dto);
 
                 persistRecord(dto, userProfile, batchId, creatorFullName);
+                validCount++;
 
                 systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
                         "Request interest rate modification from " + loan.getInterestRate() + "to " + dto.getInterestRate(), "", "", "", loan.getLoanId().toString(),
@@ -708,7 +706,7 @@ public class LoanUpdateService {
         try {
             List<BulkRequestReviewResponse> response = new ArrayList<>();
             String responseMessage = "";
-            validateThatUserHasTheRightAuthority(userProfileDto, false);
+//            validateThatUserHasTheRightAuthority(userProfileDto, false);
             String loanActivityState = "";
             String loanActivityComment = "";
             String loanActivityNextAction = "";

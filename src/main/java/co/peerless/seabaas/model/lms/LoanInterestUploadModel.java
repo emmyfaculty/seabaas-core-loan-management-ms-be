@@ -1,5 +1,7 @@
 package co.peerless.seabaas.model.lms;
 
+import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -62,6 +64,48 @@ public class LoanInterestUploadModel implements Serializable {
     @Column(name = "lm_date_created")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
+
+    @Column(name = "lm_reviewed_by")
+    private String reviewedBy;
+
+    @Lob
+    @Column(name = "lm_reviewed_by_id")
+    private UUID reviewedById;
+
+    @Column(name = "lm_reviewed_date")
+    //@Temporal(TemporalType.TIMESTAMP)
+    private Timestamp reviewedDate;
+
+    @Column(name = "lm_is_deleted")
+    private boolean isDeleted = false;
+
+    @Column(name = "lm_deleted_date")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Timestamp deletedDate;
+
+    @Lob
+    @Column(name = "lm_deleted_by_id")
+    private UUID deletedById;
+
+    @Column(name = "lm_delete_by")
+    private String deleteBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_request_status")
+    private RequestStatusEnum requestStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_application_stage")
+    private LoanActivityState applicationStage;
+
+    @Column(name = "lm_reviewer_branch")
+    private String reviewerBranch;
+
+    @Column(name = "lm_reviewer")
+    private String reviewer;
+
+    @Column(name = "lm_reviewer_comment")
+    private String reviewerComment;
 
     @JsonIgnore
     @Lob

@@ -35,6 +35,7 @@
 //
 //import java.math.BigDecimal;
 //import java.sql.Timestamp;
+//import java.util.Arrays;
 //import java.util.List;
 //import java.util.Optional;
 //import java.util.UUID;
@@ -73,13 +74,15 @@
 //        // Inject the mock LoggerUtil via reflection since it's field-injected with @Autowired
 ////        ReflectionTestUtils.setField(loanUpdateService, "log", log);
 //
+//        String [] permissions = new String[] {"SUPER_ADMIN"};
 //        mockUserProfile = new UserProfileDto();
 //        mockUserProfile.setId(UUID.randomUUID());
 //        mockUserProfile.setFirstname("Test");
 //        mockUserProfile.setLastname("User");
 //        mockUserProfile.setBranch("Main Branch");
 //        mockUserProfile.setTenant_id(UUID.randomUUID().toString());
-//        mockUserProfile.setIs_superuser(false);
+//        mockUserProfile.setIs_superuser(true);
+//        mockUserProfile.setPermissions(Arrays.asList(permissions));
 //    }
 //
 //
@@ -148,138 +151,79 @@
 //    @Test
 //    public void reviewBulkInterestRate_shouldApproveRequests() {
 //
-//        BulkRequestReviewDto bulkDto = new BulkRequestReviewDto();
+//        try (MockedStatic<CommonUtil> mockedStatic = mockStatic(CommonUtil.class)) {
 //
-//        RequestReviewDto review = new RequestReviewDto();
-//        review.setRequestId(UUID.randomUUID());
-//        review.setApprovalStatus(LoanRequestReview.APPROVED);
+//            mockedStatic.when(CommonUtil::getCurrentUserProfile)
+//                    .thenReturn(mockUserProfile);
 //
-//        bulkDto.setReviews(List.of(review));
+//            BulkRequestReviewDto bulkDto = new BulkRequestReviewDto();
 //
-//        LoanRequestModel requestModel = new LoanRequestModel();
-//        requestModel.setLoanAccount("123");
-//        requestModel.setInterestRate(BigDecimal.TEN);
+//            RequestReviewDto review = new RequestReviewDto();
+//            review.setRequestId(UUID.randomUUID());
+//            review.setApprovalStatus(LoanRequestReview.APPROVED);
 //
-//        LoanModel loan = new LoanModel();
-//        loan.setLoanAccount("123");
+//            bulkDto.setReviews(List.of(review));
 //
-//        when(loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(
-//                any(), any(), any()))
-//                .thenReturn(Optional.of(requestModel));
+//            LoanRequestModel requestModel = new LoanRequestModel();
+//            requestModel.setLoanAccount("123");
+//            requestModel.setInterestRate(BigDecimal.TEN);
 //
-//        when(loanRepository.findByLoanAccountNumber("123"))
-//                .thenReturn(loan);
+//            LoanModel loan = new LoanModel();
+//            loan.setLoanAccount("123");
 //
-//        when(loanRequestRepository.findByRequestIdAndStatus(any(), any()))
-//                .thenReturn(List.of(requestModel));
+//            when(loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(
+//                    any(), any(), any()))
+//                    .thenReturn(Optional.of(requestModel));
 //
-//        ResponseBodyWrapperDto<List<BulkRequestReviewResponse>> response =
-//                loanUpdateService.reviewBulkInterestRate(bulkDto);
+//            when(loanRepository.findByLoanAccountNumber("123"))
+//                    .thenReturn(loan);
 //
-//        assertEquals(1, response.getData().size());
+//            when(loanRequestRepository.findByRequestIdAndStatus(any(), any()))
+//                    .thenReturn(List.of(requestModel));
 //
-//        verify(loanRepository).save(any());
-//        verify(loanRequestRepository, atLeastOnce()).save(any());
+//            ResponseBodyWrapperDto<List<BulkRequestReviewResponse>> response =
+//                    loanUpdateService.reviewBulkInterestRate(bulkDto);
+//
+//            assertEquals(1, response.getData().size());
+//
+//            verify(loanRepository).save(any());
+//            verify(loanRequestRepository, atLeastOnce()).save(any());
+//        }
 //    }
 //
 //
 //    @Test
 //    public void reviewBulkInterestRate_shouldRejectRequests() {
 //
-//        BulkRequestReviewDto bulkDto = new BulkRequestReviewDto();
+//        try (MockedStatic<CommonUtil> mockedStatic = mockStatic(CommonUtil.class)) {
 //
-//        RequestReviewDto review = new RequestReviewDto();
-//        review.setRequestId(UUID.randomUUID());
-//        review.setApprovalStatus(LoanRequestReview.REJECTED);
+//            mockedStatic.when(CommonUtil::getCurrentUserProfile)
+//                    .thenReturn(mockUserProfile);
 //
-//        bulkDto.setReviews(List.of(review));
+//            BulkRequestReviewDto bulkDto = new BulkRequestReviewDto();
 //
-//        LoanRequestModel requestModel = new LoanRequestModel();
-//        requestModel.setLoanAccount("123");
+//            RequestReviewDto review = new RequestReviewDto();
+//            review.setRequestId(UUID.randomUUID());
+//            review.setApprovalStatus(LoanRequestReview.REJECTED);
 //
-//        when(loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(
-//                any(), any(), any()))
-//                .thenReturn(Optional.of(requestModel));
+//            bulkDto.setReviews(List.of(review));
 //
-//        when(loanRequestRepository.findByRequestIdAndStatus(any(), any()))
-//                .thenReturn(List.of(requestModel));
+//            LoanRequestModel requestModel = new LoanRequestModel();
+//            requestModel.setLoanAccount("123");
 //
-//        ResponseBodyWrapperDto<List<BulkRequestReviewResponse>> response =
-//                loanUpdateService.reviewBulkInterestRate(bulkDto);
+//            when(loanRequestRepository.findByRequestIdAndLoanRequestTypeAndStatus(
+//                    any(), any(), any()))
+//                    .thenReturn(Optional.of(requestModel));
 //
-//        assertEquals(1, response.getData().size());
+//            when(loanRequestRepository.findByRequestIdAndStatus(any(), any()))
+//                    .thenReturn(List.of(requestModel));
 //
-//        verify(loanRepository, never()).save(any());
-//    }
+//            ResponseBodyWrapperDto<List<BulkRequestReviewResponse>> response =
+//                    loanUpdateService.reviewBulkInterestRate(bulkDto);
 //
-//    @Test
-//    public void validateBulkLoanInterestRates_shouldProcessValidRows() throws Exception {
+//            assertEquals(1, response.getData().size());
 //
-//        MultipartFile file = mock(MultipartFile.class);
-//        String batchId = "batch-1";
-//
-//        LoanInterestRateDtoV2 dto = new LoanInterestRateDtoV2();
-//        dto.setLoanAccount("123");
-//        dto.setInterestRate(BigDecimal.TEN);
-//        dto.setValid(true);
-//
-//        LoanModel loan = new LoanModel();
-//        loan.setLoanAccount("123");
-//        loan.setInterestRate(BigDecimal.ONE);
-//        loan.setDisburseDate(new Timestamp(System.currentTimeMillis()));
-//        loan.setTenorValue(12);
-//        loan.setTenorPeriod(LoanTenorPeriod.MONTHS);
-//
-//        ProductModel product = new ProductModel();
-//        product.setMaxInterestRate(BigDecimal.valueOf(20));
-//
-//        when(loanRepository.findByLoanAccountAndStatus(any(), any()))
-//                .thenReturn(Optional.of(loan));
-//
-//        when(productRepository.findByIdAndIsActive(any()))
-//                .thenReturn(Optional.of(product));
-//
-//        when(loanRequestRepository.save(any()))
-//                .thenReturn(new LoanRequestModel());
-//
-//        try (MockedStatic<ExcelProcessingUtil> mocked =
-//                     mockStatic(ExcelProcessingUtil.class)) {
-//
-//            mocked.when(() -> ExcelProcessingUtil.convertCSVRows(file))
-//                    .thenReturn(List.of(dto));
-//
-//            loanUpdateService.validateBulkLoanInterestRates(file, batchId);
-//
-//            verify(loanInterestUploadRepository, atLeastOnce())
-//                    .saveAndFlush(any());
-//
-//            verify(loanInterestBatchSummaryRepository)
-//                    .save(any());
-//        }
-//    }
-//
-//
-//    @Test
-//    public void validateBulkLoanInterestRates_shouldHandleLoanNotFound() throws Exception {
-//
-//        MultipartFile file = mock(MultipartFile.class);
-//        String batchId = "batch-1";
-//
-//        LoanInterestRateDtoV2 dto = new LoanInterestRateDtoV2();
-//        dto.setLoanAccount("999");
-//        dto.setValid(true);
-//
-//        when(loanRepository.findByLoanAccountAndStatus(any(), any()))
-//                .thenThrow(new NotFoundException("not found"));
-//
-//        try (MockedStatic<ExcelProcessingUtil> mocked =
-//                     mockStatic(ExcelProcessingUtil.class)) {
-//
-//            mocked.when(() -> ExcelProcessingUtil.convertCSVRows(file))
-//                    .thenReturn(List.of(dto));
-//
-//            assertThrows(Exception.class, () ->
-//                    loanUpdateService.validateBulkLoanInterestRates(file, batchId));
+//            verify(loanRepository, never()).save(any());
 //        }
 //    }
 //}
