@@ -1295,6 +1295,9 @@ public class LoanService {
             loanRecordToBeModified = loanRepository.findByLoanId(loanId)
                     .orElseThrow(() -> new LoanModificationException("There is no loan with this id: " + loanId, HttpStatus.NOT_FOUND));
 
+            LoanModel originalLoanSnapshot = new LoanModel();
+            BeanUtils.copyProperties(loanRecordToBeModified, originalLoanSnapshot);
+
             String branchCode = "HQ";
             if (userProfile.getBranch_code() != null && !userProfile.getBranch_code().isEmpty()) {
                 branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
@@ -1357,7 +1360,7 @@ public class LoanService {
             boolean isPrincipalChanged = isPrincipalChanged(loanRequestModel, loanOutstandingBalanceDto);
 //            boolean isInterestRateChanged = isInterestRateValueChanged(loanRequestModel, loanRecordToBeModified);
             boolean shouldGenerateNewSchedule = atLeastOneLoanTermChanged(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
-//            boolean interestOnlyChange = isInterestOnlyChange(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
+            boolean interestOnlyChange = isInterestOnlyChange(loanRequestModel, loanRecordToBeModified, loanOutstandingBalanceDto);
 
             //Cache original loan term values
             LoanTermsDto originalLoanTermValues = new LoanTermsDto();
@@ -1471,8 +1474,17 @@ public class LoanService {
             loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(updatedLoanModel, true);
             BigDecimal totalRepaymentAmountForNewLoan = updatedLoanModel.getPrincipal()
                     .add(loanOutstandingBalanceDto.getTotalFullTermInterest());
-            emailNotificationService.sendEmailNotificationUponLoanModification(loanRecordToBeModified,
-                    updatedLoanModel, totalRepaymentAmountForOldLoan, totalRepaymentAmountForNewLoan);
+
+            if (interestOnlyChange) {
+                emailNotificationService.sendInterestRateReviewNotification(originalLoanSnapshot,updatedLoanModel);
+            } else {
+                emailNotificationService.sendEmailNotificationUponLoanModification(
+                        originalLoanSnapshot,
+                        updatedLoanModel,
+                        totalRepaymentAmountForOldLoan,
+                        totalRepaymentAmountForNewLoan
+                );
+            }
             commonUtil.logLoanActivities(updatedLoanModel.getLoanId(), "APPROVED", "Loan modification reviewed by " + userProfile.getFirstname(), userProfile, "MODIFICATION", loanActivityRepository);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedColumnNode.get("newData")), mapper.writeValueAsString(changedColumnNode.get("oldData")), startTime, "Approval of a loan modification request", "",

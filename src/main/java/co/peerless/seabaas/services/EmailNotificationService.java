@@ -112,6 +112,12 @@ public class EmailNotificationService {
     @Value("${notifications.email.templateCodes.loan-part-liquidation-template}")
     private String partialLiquidationApprovedTemplate;
 
+    @Value("${notifications.email.templateCodes.notice-of-downward-review-template}")
+    private String noticeOfDownwardReviewTemplate;
+
+    @Value("${notifications.email.templateCodes.notice-of-interest-rate-review-template}")
+    private String noticeOfInterestRateReviewTemplate;
+
     @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
     private String partialLiquidationApprovedSubject;
 
@@ -353,6 +359,136 @@ public class EmailNotificationService {
             }, notificationTaskExecutor);
         } catch (Exception e) {
             log.error("EmailNotificationService | sendEmailNotificationUponLoanModification | An error occurred: {}", e.getLocalizedMessage());
+        }
+    }
+
+    @Async("asyncTaskExecutor")
+    public void sendInterestRateReviewNotification(LoanModel oldLoan, LoanModel newLoan) {
+        if (!Boolean.TRUE.equals(newLoan.getIsDisburseNotificationReq())) {
+            log.info("EmailNotificationService | sendInterestRateReviewNotification | Email notification not enabled for [customer = {}] of [customerAccount ={}] and [loanId={}] Skipping sending notification",
+                    newLoan.getCustomerName(), newLoan.getAcctNo(), newLoan.getLoanId());
+            return;
+        }
+
+        if (oldLoan.getInterestRate() == null || newLoan.getInterestRate() == null) {
+            log.info("EmailNotificationService | sendInterestRateReviewNotification | Old or new interest rate is null for loanId={}. Skipping notification",
+                    newLoan.getLoanId());
+            return;
+        }
+
+        if (oldLoan.getInterestRate().compareTo(newLoan.getInterestRate()) == 0) {
+            log.info("EmailNotificationService | sendInterestRateReviewNotification | Interest rate did not change for loanId={}. Skipping notification",
+                    newLoan.getLoanId());
+            return;
+        }
+
+        log.info("EmailNotificationService | sendInterestRateReviewNotification | Sending interest rate review notification for loanId={}",
+                newLoan.getLoanId());
+
+        try {
+            CompletableFuture.runAsync(() -> {
+                SecurityContext context = SecurityContextHolder.getContext();
+                SecurityContextHolder.setContext(context);
+
+                String accessToken = CommonUtil.getCurrentUserToken();
+                String userIds = oldLoan.getCreatedById() + "," + oldLoan.getReviewedById();
+                UserProfileDto[] users = retrieveAllUsersByUserIdsService.fetchAllUsersByUsersIds(userIds, accessToken);
+
+                List<Personalization> recipientEmails = new LinkedList<>();
+
+                if (newLoan.getEmails() != null) {
+                    try {
+                        List<String> emails = objectMapper.readValue(newLoan.getEmails(), new TypeReference<List<String>>() {});
+                        for (String email : emails) {
+                            recipientEmails.add(Personalization.builder()
+                                    .name(newLoan.getCustomerName())
+                                    .address(email)
+                                    .build());
+                        }
+                    } catch (JsonProcessingException e) {
+                        log.error("EmailNotificationService | sendInterestRateReviewNotification | Error parsing customer emails", e);
+                    }
+                }
+
+                if (users != null) {
+                    for (UserProfileDto userProfileDto : users) {
+                        recipientEmails.add(Personalization.builder()
+                                .name(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()))
+                                .address(userProfileDto.getEmail())
+                                .build());
+                    }
+                }
+
+                if (recipientEmails.isEmpty()) {
+                    log.info("EmailNotificationService | sendInterestRateReviewNotification | No recipients found for loanId={}",
+                            newLoan.getLoanId());
+                    return;
+                }
+
+                Optional<LoanRepaymentScheduleModel> firstRepaymentScheduleOptional =
+                        loanRepaymentScheduleRepository.findFirstByLoanIdAndIsDeletedFalseOrderByDueDateAsc(newLoan.getLoanId());
+
+                LocalDate firstRepaymentDate = firstRepaymentScheduleOptional
+                        .map(LoanRepaymentScheduleModel::getDueDate)
+                        .orElse(null);
+
+                boolean isDownwardReview = newLoan.getInterestRate().compareTo(oldLoan.getInterestRate()) < 0;
+
+                String templateCode = isDownwardReview
+                        ? noticeOfDownwardReviewTemplate
+                        : noticeOfInterestRateReviewTemplate;
+
+                String subject = "Notice of Interest Rate Change";
+
+                JSONObject requestData = new JSONObject();
+                requestData.put("customerName", newLoan.getCustomerName());
+                requestData.put("facilityType", newLoan.getProductName());
+                requestData.put("facilityAmount", String.valueOf(newLoan.getPrincipal()));
+                requestData.put("currentRate", String.valueOf(oldLoan.getInterestRate()));
+                requestData.put("revisedRate", String.valueOf(newLoan.getInterestRate()));
+
+                if (isDownwardReview) {
+                    requestData.put("effectiveDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
+                }
+
+                EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
+                emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
+                emailNotificationRequestDto.setService(Constants.SYSTEM_NAME);
+                emailNotificationRequestDto.setSubject(subject);
+                emailNotificationRequestDto.setData(requestData.toMap());
+                emailNotificationRequestDto.setTemplateCode(templateCode);
+
+                EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                meta.setPersonalizations(recipientEmails);
+                emailNotificationRequestDto.setMeta(meta);
+
+                ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+
+                String errors = null;
+                if (response != null && !response.getStatusCode().is2xxSuccessful()) {
+                    if (response.getBody() != null && response.getBody().has(MESSAGE)) {
+                        errors = response.getBody().get(MESSAGE).asText();
+                    }
+                }
+
+                NotificationEventType eventType = isDownwardReview
+                        ? NotificationEventType.DOWNWARD_INTEREST_RATE_REVIEW_EVENT
+                        : NotificationEventType.UPWARD_INTEREST_RATE_REVIEW_EVENT;
+
+                commonUtil.persistEmailNotifications(
+                        newLoan.getLoanId(),
+                        null,
+                        newLoan.getStatus(),
+                        recipientEmails,
+                        eventType,
+                        requestData,
+                        response,
+                        errors
+                );
+
+            }, notificationTaskExecutor);
+        } catch (Exception e) {
+            log.error("EmailNotificationService | sendInterestRateReviewNotification | An error occurred", e);
         }
     }
 
