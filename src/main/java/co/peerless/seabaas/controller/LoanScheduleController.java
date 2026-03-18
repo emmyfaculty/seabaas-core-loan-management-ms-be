@@ -7,12 +7,14 @@ import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.BatchStatusResponse;
 import co.peerless.seabaas.dto.response.BulkRequestReviewResponse;
+import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import co.peerless.seabaas.services.LoanRepaymentScheduleService;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
 import co.peerless.seabaas.services.LoanUpdateService;
+import co.peerless.seabaas.util.ExcelProcessingUtil;
 import co.peerless.seabaas.util.annotations.ValidCsvFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,6 +30,7 @@ import org.springframework.beans.propertyeditors.UUIDEditor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -213,10 +216,13 @@ public class LoanScheduleController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
+    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
     @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> processCsv(@Valid @ValidCsvFile @RequestParam(name = "file") MultipartFile file) throws IOException {
         String batchId = UUID.randomUUID().toString();
-        loanUpdateService.processBulkLoanInterestRates(file, batchId);
+        List<LoanInterestRateDtoV2> parsedRows =
+                ExcelProcessingUtil.convertCSVRows(file);
+        loanUpdateService.processBulkLoanInterestRates(parsedRows, batchId);
         Map<String, Object> response = new HashMap<>();
         response.put("statusCode", "0");
         response.put("statusDesc", "Success, Batch processing started");

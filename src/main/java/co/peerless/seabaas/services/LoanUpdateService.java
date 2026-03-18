@@ -298,26 +298,18 @@ public class LoanUpdateService {
     }
 
 
-    public String validateBulkLoanInterestRates(MultipartFile file) throws IOException {
-        log.info("Starting bulk interest rate file validation for file: {} - inside validateBulkLoanInterestRates method", file.getOriginalFilename());
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        validateThatUserHasTheRightAuthority(userProfile, true);
-        ExcelProcessingUtil.quickFileValidation(file);
-        return UUID.randomUUID().toString();
-    }
-
     @Transactional
     @Async
-    public void processBulkLoanInterestRates(MultipartFile file, String batchId) throws IOException {
+    public void processBulkLoanInterestRates(List<LoanInterestRateDtoV2> rows, String batchId) throws IOException {
         log.info("Starting bulk interest rate update for batchId: {} - inside validateBulkLoanInterestRates method", batchId);
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
         LoanModel loan = null;
         try {
-            validateThatUserHasTheRightAuthority(userProfile, true);
-            List<LoanInterestRateDtoV2> rows = ExcelProcessingUtil.convertCSVRows(file);
-
+//            validateThatUserHasTheRightAuthority(userProfile, true);
+//            List<LoanInterestRateDtoV2> rows = ExcelProcessingUtil.convertCSVRows(file);
+//            log.info("LIST FROM CSV: {}", rows);
             int validCount = 0;
             int invalidCount = 0;
 

@@ -83,15 +83,15 @@ public class ExcelProcessingUtil {
         List<LoanInterestRateDtoV2> result = new ArrayList<>();
         Set<String> loanAccountsSeen = new HashSet<>();
 
-        if (file.isEmpty()) {
-            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "File is empty"));
-            return result;
-        }
-
-        if (!Objects.requireNonNull(file.getOriginalFilename()).toLowerCase().endsWith(".csv")) {
-            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "Invalid file format. Only CSV allowed"));
-            return result;
-        }
+//        if (file.isEmpty()) {
+//            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "File is empty"));
+//            return result;
+//        }
+//
+//        if (!Objects.requireNonNull(file.getOriginalFilename()).toLowerCase().endsWith(".csv")) {
+//            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "Invalid file format. Only CSV allowed"));
+//            return result;
+//        }
 
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setHeader()
@@ -105,13 +105,13 @@ public class ExcelProcessingUtil {
                 CSVParser csvParser = new CSVParser(reader, format)
         ) {
 
-            Map<String, Integer> headers = csvParser.getHeaderMap();
+//            Map<String, Integer> headers = csvParser.getHeaderMap();
 
-            if (!headers.containsKey("loanAccount") || !headers.containsKey("interestRate")) {
-                result.add(new LoanInterestRateDtoV2(null, null, false, "fail",
-                        "Missing required columns: loanAccount, interestRate"));
-                return result;
-            }
+//            if (!headers.containsKey("loanAccount") || !headers.containsKey("interestRate")) {
+//                result.add(new LoanInterestRateDtoV2(null, null, false, "fail",
+//                        "Missing required columns: loanAccount, interestRate"));
+//                return result;
+//            }
 
             for (CSVRecord record : csvParser) {
 
