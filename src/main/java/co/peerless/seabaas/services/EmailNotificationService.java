@@ -443,9 +443,9 @@ public class EmailNotificationService {
                 JSONObject requestData = new JSONObject();
                 requestData.put("customerName", newLoan.getCustomerName());
                 requestData.put("facilityType", newLoan.getProductName());
-                requestData.put("facilityAmount", String.valueOf(newLoan.getPrincipal()));
-                requestData.put("currentRate", String.valueOf(oldLoan.getInterestRate()));
-                requestData.put("revisedRate", String.valueOf(newLoan.getInterestRate()));
+                requestData.put("facilityAmount", CommonUtil.totalAmountFormat(newLoan.getPrincipal()));
+                requestData.put("currentRate", CommonUtil.totalAmountFormat(oldLoan.getInterestRate()));
+                requestData.put("revisedRate", CommonUtil.totalAmountFormat(newLoan.getInterestRate()));
 
                 if (isDownwardReview) {
                     requestData.put("effectiveDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
@@ -462,7 +462,19 @@ public class EmailNotificationService {
                 meta.setPersonalizations(recipientEmails);
                 emailNotificationRequestDto.setMeta(meta);
 
+                try {
+                    log.info("LOAN INTEREST RATE REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailNotificationRequestDto));
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException(e);
+                }
+
                 ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
+
+                try {
+                    log.info("LOAN INTEREST RATE RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException(e);
+                }
 
                 String errors = null;
                 if (response != null && !response.getStatusCode().is2xxSuccessful()) {
