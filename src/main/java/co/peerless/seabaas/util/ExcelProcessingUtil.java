@@ -83,16 +83,6 @@ public class ExcelProcessingUtil {
         List<LoanInterestRateDtoV2> result = new ArrayList<>();
         Set<String> loanAccountsSeen = new HashSet<>();
 
-//        if (file.isEmpty()) {
-//            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "File is empty"));
-//            return result;
-//        }
-//
-//        if (!Objects.requireNonNull(file.getOriginalFilename()).toLowerCase().endsWith(".csv")) {
-//            result.add(new LoanInterestRateDtoV2(null, null, false, "fail", "Invalid file format. Only CSV allowed"));
-//            return result;
-//        }
-
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setHeader()
                 .setSkipHeaderRecord(true)
@@ -105,20 +95,14 @@ public class ExcelProcessingUtil {
                 CSVParser csvParser = new CSVParser(reader, format)
         ) {
 
-//            Map<String, Integer> headers = csvParser.getHeaderMap();
-
-//            if (!headers.containsKey("loanAccount") || !headers.containsKey("interestRate")) {
-//                result.add(new LoanInterestRateDtoV2(null, null, false, "fail",
-//                        "Missing required columns: loanAccount, interestRate"));
-//                return result;
-//            }
-
             for (CSVRecord record : csvParser) {
 
                 String loanAccount = trimQuotes(record.get("loanAccount"));
                 String rateStr = trimQuotes(record.get("interestRate"));
+                String newInterestRateStr = trimQuotes(record.get("newInterestRate"));
 
                 BigDecimal interestRate = null;
+                BigDecimal newInterestRate = null;
                 String reason = null;
 
                 try {
@@ -135,13 +119,23 @@ public class ExcelProcessingUtil {
                         reason = "Interest rate is empty";
                     }
 
+                    if (newInterestRateStr == null || newInterestRateStr.isEmpty()) {
+                        reason = "newInterestRate rate is empty";
+                    }
+
                     if (reason == null) {
 
                         interestRate = new BigDecimal(rateStr);
+                        newInterestRate = new BigDecimal(rateStr);
 
                         if (interestRate.compareTo(BigDecimal.ZERO) <= 0
                                 || interestRate.compareTo(new BigDecimal("100")) > 0) {
                             reason = "Interest rate must be between 0 and 100";
+                        }
+
+                        if (newInterestRate.compareTo(BigDecimal.ZERO) <= 0
+                                || newInterestRate.compareTo(new BigDecimal("100")) > 0) {
+                            reason = "New Interest rate must be between 0 and 100";
                         }
                     }
 
@@ -156,6 +150,7 @@ public class ExcelProcessingUtil {
                 result.add(new LoanInterestRateDtoV2(
                         loanAccount,
                         interestRate,
+                        newInterestRate,
                         valid,
                         valid ? "pass" : "fail",
                         reason

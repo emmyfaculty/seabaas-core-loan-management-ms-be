@@ -1,6 +1,7 @@
 package co.peerless.seabaas.model.lms;
 
 import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -38,6 +39,9 @@ public class LoanInterestUploadModel implements Serializable {
 
     @Column(name = "lm_rate")
     private BigDecimal interestRate;
+
+    @Column(name = "lm_new_rate")
+    private BigDecimal newInterestRate;
 
     @Column(name = "lm_is_valid")
     private boolean isValid = false;
@@ -92,7 +96,7 @@ public class LoanInterestUploadModel implements Serializable {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_request_status")
-    private RequestStatusEnum requestStatus;
+    private LoanStatus requestStatus;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_application_stage")

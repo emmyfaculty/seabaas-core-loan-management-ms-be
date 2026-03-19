@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 public class LoanInterestRateDtoV2 {
     private String loanAccount;
     private BigDecimal interestRate;
+    private BigDecimal newInterestRate;
     private boolean isValid;
     private String message;
     private String reason;

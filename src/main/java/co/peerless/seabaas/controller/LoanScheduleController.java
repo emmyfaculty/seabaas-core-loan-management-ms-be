@@ -2,35 +2,24 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanInterestRateDto;
-import co.peerless.seabaas.dto.request.BulkRequestReviewDto;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
-import co.peerless.seabaas.dto.response.BatchStatusResponse;
-import co.peerless.seabaas.dto.response.BulkRequestReviewResponse;
-import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanTypesEnum;
-import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import co.peerless.seabaas.services.LoanRepaymentScheduleService;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
-import co.peerless.seabaas.services.LoanUpdateService;
-import co.peerless.seabaas.util.ExcelProcessingUtil;
-import co.peerless.seabaas.util.annotations.ValidCsvFile;
+import co.peerless.seabaas.services.InterestRateModificationService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.UUIDEditor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -42,11 +31,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -64,7 +50,7 @@ public class LoanScheduleController {
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
-    private final LoanUpdateService loanUpdateService;
+    private final InterestRateModificationService loanUpdateService;
     String token = "Token";
 
 
@@ -76,7 +62,7 @@ public class LoanScheduleController {
     @Autowired
     public LoanScheduleController(
             LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1,
-            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest, LoanUpdateService loanUpdateService) {
+            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest, InterestRateModificationService loanUpdateService) {
         this.loanRepaymentScheduleServiceV1 = loanRepaymentScheduleServiceV1;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;

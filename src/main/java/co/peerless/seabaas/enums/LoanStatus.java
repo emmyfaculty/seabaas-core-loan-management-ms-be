@@ -15,6 +15,7 @@ public enum LoanStatus {
     VALIDATING,
     VALIDATED,
     FAILED,
-    SUCCESSFUL
+    SUCCESSFUL,
+    PROCESSING
 
 }

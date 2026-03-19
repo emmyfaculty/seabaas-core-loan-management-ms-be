@@ -8,4 +8,9 @@ public enum BulkUploadStatus {
     FAILED,
     APPROVED,
     REJECTED,
+    WITHDRAWN,
+    APPROVING,
+    REJECTING,
+    PARTIALLY_COMPLETED,
+    COMPLETED
 }
