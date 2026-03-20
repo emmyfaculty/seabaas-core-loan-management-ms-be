@@ -721,7 +721,10 @@ public class InterestRateModificationService {
                             .orElseThrow(() ->
                                     new RuntimeException("Batch not found"));
 
-            BatchStatusResponse response = getStatusResponse(batch);
+            long countOfProcessedRecords = loanInterestUploadRepository
+                                            .countByBatchIdAndProcessedTrueAndIsDeletedFalse(batchId);
+
+            BatchStatusResponse response = getStatusResponse(batch, countOfProcessedRecords);
 
             return new ResponseBodyWrapperDto<>(createResponseStatusDto(), response);
         } catch (Exception e) {
@@ -730,7 +733,7 @@ public class InterestRateModificationService {
         }
     }
 
-    private BatchStatusResponse getStatusResponse(BulkLoanSummaryModel batch) {
+    private BatchStatusResponse getStatusResponse(BulkLoanSummaryModel batch, long processedRecords) {
         BatchStatusResponse response = new BatchStatusResponse();
 
         response.setBatchId(batch.getBatchId());
@@ -738,6 +741,7 @@ public class InterestRateModificationService {
         response.setLoanType(batch.getLoanType());
         response.setLoanBookingType(batch.getLoanBookingType());
         response.setTotalRecords(batch.getTotalCount());
+        response.setProcessedRecords(processedRecords);
         response.setValidRecords(batch.getSuccessfulCount());
         response.setInvalidRecords(batch.getFailedCount());
         response.setStatus(batch.getStatus());
@@ -1048,7 +1052,10 @@ public class InterestRateModificationService {
             }
             List<BatchStatusResponse> responses = new ArrayList<>();
             for (BulkLoanSummaryModel batch : batches) {
-                BatchStatusResponse response = getBatchStatusResponse(batch);
+                long countOfProcessedRecords = loanInterestUploadRepository
+                        .countByBatchIdAndProcessedTrueAndIsDeletedFalse(batch.getBatchId());
+
+                BatchStatusResponse response = getStatusResponse(batch, countOfProcessedRecords);
 
                 responses.add(response);
             }
@@ -1059,10 +1066,6 @@ public class InterestRateModificationService {
         }
     }
 
-    private BatchStatusResponse getBatchStatusResponse(BulkLoanSummaryModel batch) {
-        BatchStatusResponse response = getStatusResponse(batch);
-        return response;
-    }
 
     @Transactional
     public ResponseBodyWrapperDto<String> approveBatch(String batchId) {

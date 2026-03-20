@@ -8,6 +8,7 @@ import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
+import co.peerless.seabaas.model.lms.InterestRateHistoryModel;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.repository.lms.*;
@@ -38,6 +39,9 @@ public class AsyncInterestRateModificationService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanInterestUploadRepository loanInterestUploadRepository;
     private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
+    private final InterestRateHistoryRepository interestRateHistoryRepository;
+    private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1;
+    private final LoanRepaymentScheduleService loanRepaymentScheduleService;
 
     @Transactional
     @Async
@@ -92,7 +96,20 @@ public class AsyncInterestRateModificationService {
                     log.info("inside approveBatch method | Loan found for account: {}, Current Interest Rate: {}%",
                             loan.getLoanAccount(), loanInterestUploadModel.getInterestRate());
 
+                    //Accrue up to T-1 (old rate)
+                    //Freeze/Persist accrued interest
+
+                    //update rate
+                    BigDecimal previousInterestRate = loan.getInterestRate();
                     updateLoanInterestRate(loan, loanInterestUploadModel.getNewInterestRate(), userProfileDto);
+
+                    //log rate history
+                    logRateHistory(loan, loanInterestUploadModel.getNewInterestRate(), previousInterestRate, userProfileDto);
+
+                    //re-calculate repayment schedule for schedules that are not_due
+                    loanRepaymentScheduleService.recalculateInterestForExistingSchedule(loan, previousInterestRate);
+
+                    //Update future accrual logic
                 } else {
                     loanInterestUploadModel.setMessage("No disbursed loan with account number " + loanInterestUploadModel.getLoanAccount());
                     updateAndStoreLoanInterestUpdateRequest(loanInterestUploadModel, LoanStatus.FAILED,
@@ -131,6 +148,19 @@ public class AsyncInterestRateModificationService {
             updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.APPROVED.name());
         }
         updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.FAILED.name());
+    }
+
+    private void logRateHistory(LoanModel loan, BigDecimal newInterestRate,
+                                BigDecimal previousInterestRate,
+                                UserProfileDto userProfile){
+        String reviewerFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        InterestRateHistoryModel interestRateHistoryModel = new InterestRateHistoryModel();
+        interestRateHistoryModel.setNewRate(newInterestRate);
+        interestRateHistoryModel.setOldRate(previousInterestRate);
+        interestRateHistoryModel.setLoanId(loan.getLoanId());
+        interestRateHistoryModel.setInitiatedBy(reviewerFullName);
+        interestRateHistoryModel.setCreatedTime(LocalDateTime.now());
+        interestRateHistoryRepository.saveAndFlush(interestRateHistoryModel);
     }
 
     private void updateBatchStatus(BulkLoanSummaryModel summary,

@@ -22,4 +22,6 @@ public interface LoanInterestUploadRepository extends JpaRepository<LoanInterest
     List<LoanInterestUploadModel> findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(String batchId);
 
     Page<LoanInterestUploadModel> findAllByBatchIdAndRequestStatusAndProcessedTrueAndIsDeletedFalse(String batchId, LoanStatus requestStatus, Pageable pageable);
+
+    long countByBatchIdAndProcessedTrueAndIsDeletedFalse(String batchId);
 }

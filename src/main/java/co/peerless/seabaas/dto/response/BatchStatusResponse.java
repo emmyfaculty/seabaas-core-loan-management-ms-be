@@ -15,6 +15,6 @@ public class BatchStatusResponse {
     private int totalRecords;
     private int validRecords;
     private int invalidRecords;
-    private int processedRecords;
+    private long processedRecords;
     private String status;
 }
