@@ -40,8 +40,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -106,7 +108,8 @@ class BulkLoanLiquidationServiceTest {
         loan.setCustomerName("Jane Doe");
         loan.setCustomerNumber("0001");
         loan.setProductName("Personal Loan");
-        when(loanRepository.findByLoanAccount("LM0001")).thenReturn(Optional.of(loan));
+        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0001"))))
+                .thenReturn(List.of(loan));
         when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
                 loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.FULL_LIQUIDATION))
                 .thenReturn(Optional.empty());
@@ -139,6 +142,7 @@ class BulkLoanLiquidationServiceTest {
             assertEquals(LoanBookingType.LIQUIDATION, summaryCaptor.getValue().getLoanBookingType());
             assertEquals(1, summaryCaptor.getValue().getSuccessfulCount());
             assertEquals(0, summaryCaptor.getValue().getFailedCount());
+            verify(loanRepository, never()).findByLoanAccount("LM0001");
         }
     }
 
@@ -165,7 +169,8 @@ class BulkLoanLiquidationServiceTest {
         loan.setLoanAccount("LM0002");
         loan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
         loan.setStatus(LoanStatus.DISBURSED);
-        when(loanRepository.findByLoanAccount("LM0002")).thenReturn(Optional.of(loan));
+        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0002"))))
+                .thenReturn(List.of(loan));
         when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
                 loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.PARTIAL_LIQUIDATION))
                 .thenReturn(Optional.empty());
@@ -249,7 +254,8 @@ class BulkLoanLiquidationServiceTest {
                         .success(true)
                         .data(DocumentUploadResponse.DocumentData.builder().id("doc-4").build())
                         .build());
-        when(loanRepository.findByLoanAccount("LM404")).thenReturn(Optional.empty());
+        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM404"))))
+                .thenReturn(List.of());
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto userProfile = new UserProfileDto();
@@ -266,6 +272,48 @@ class BulkLoanLiquidationServiceTest {
             assertEquals(1, response.size());
             assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
             assertTrue(response.get(0).getStatusDescription().contains("Loan account not found"));
+        }
+    }
+
+    @Test
+    @DisplayName("Should fail all duplicate loan accounts in the same upload file")
+    void processBulkLiquidationUploadFile_DuplicateLoanAccounts() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "bulk-liquidation.csv",
+                "text/csv",
+                ("Loan Account,Loan Liquidation Type,Liquidation Amount,Liquidation Justification,Loan Account Closure Notification\n" +
+                        "LM0005,FULL,1000,Customer requested closure,YES\n" +
+                        "LM0005,FULL,1000,Customer requested closure,YES\n").getBytes()
+        );
+
+        when(bulkUploadProperties.getBatchSize()).thenReturn(100);
+        when(documentUploadClient.uploadDocument(any(), eq("AWS_S3"), eq("Others"), eq("LOAN_MANAGEMENT"), eq("")))
+                .thenReturn(DocumentUploadResponse.builder()
+                        .success(true)
+                        .data(DocumentUploadResponse.DocumentData.builder().id("doc-5").build())
+                        .build());
+        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0005"))))
+                .thenReturn(List.of());
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfile);
+
+            List<LoanLiquidationRequestUploadModel> response =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
+
+            assertEquals(2, response.size());
+            assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
+            assertEquals(LoanStatus.FAILED, response.get(1).getStatus());
+            assertTrue(response.get(0).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
+            assertTrue(response.get(1).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
+            verify(loanOutstandingBalanceCalculator, never()).calculate(any(), eq(true));
         }
     }
 }

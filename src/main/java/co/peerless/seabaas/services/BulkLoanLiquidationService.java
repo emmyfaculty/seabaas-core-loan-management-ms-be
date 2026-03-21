@@ -34,11 +34,17 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class BulkLoanLiquidationService {
@@ -102,6 +108,7 @@ public class BulkLoanLiquidationService {
             String line;
             Map<String, Integer> headerMap = null;
             int rowIndex = 0;
+            List<String[]> dataRows = new ArrayList<>();
 
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) {
@@ -117,15 +124,45 @@ public class BulkLoanLiquidationService {
                     if (isEmptyLiquidationRow(values, headerMap)) {
                         continue;
                     }
-
-                    LoanLiquidationRequestUploadModel request = parseLiquidationRow(values, headerMap, rowIndex + 1, batchId, loanType);
-                    requests.add(request);
+                    dataRows.add(values);
                 }
                 rowIndex++;
             }
 
             if (rowIndex < 2) {
                 throw new BadRequestException("CSV file must contain at least a header row and one data row");
+            }
+
+            final Map<String, Integer> finalHeaderMap = headerMap;
+            Map<String, Long> loanAccountCounts = dataRows.stream()
+                    .map(values -> normalizeText(getValueByHeader(values, finalHeaderMap, "Loan Account")))
+                    .filter(account -> account != null && !account.isEmpty())
+                    .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+
+            Set<String> duplicateLoanAccounts = loanAccountCounts.entrySet().stream()
+                    .filter(entry -> entry.getValue() > 1)
+                    .map(Map.Entry::getKey)
+                    .collect(Collectors.toSet());
+
+            List<String> uniqueLoanAccounts = new ArrayList<>(loanAccountCounts.keySet());
+            Map<String, LoanModel> loansByAccount = uniqueLoanAccounts.isEmpty()
+                    ? Collections.emptyMap()
+                    : loanRepository.findByLoanAccountIn(uniqueLoanAccounts).stream()
+                    .collect(Collectors.toMap(LoanModel::getLoanAccount, Function.identity(), (first, second) -> first));
+
+            int dataRowNumber = 2;
+            for (String[] values : dataRows) {
+                LoanLiquidationRequestUploadModel request = parseLiquidationRow(
+                        values,
+                        finalHeaderMap,
+                        dataRowNumber,
+                        batchId,
+                        loanType,
+                        loansByAccount,
+                        duplicateLoanAccounts
+                );
+                requests.add(request);
+                dataRowNumber++;
             }
         } catch (IOException e) {
             log.error("Error processing bulk liquidation CSV file: {}", e.getMessage(), e);
@@ -141,7 +178,9 @@ public class BulkLoanLiquidationService {
                                                                   Map<String, Integer> headerMap,
                                                                   int rowNumber,
                                                                   String batchId,
-                                                                  LoanTypesEnum loanType) {
+                                                                  LoanTypesEnum loanType,
+                                                                  Map<String, LoanModel> loansByAccount,
+                                                                  Set<String> duplicateLoanAccounts) {
         LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
         request.setBatchId(batchId);
         request.setRowNumber(rowNumber);
@@ -177,28 +216,34 @@ public class BulkLoanLiquidationService {
 
         LoanModel loan = null;
         if (request.getLoanAccount() != null) {
-            loan = loanRepository.findByLoanAccount(request.getLoanAccount()).orElse(null);
+            if (duplicateLoanAccounts.contains(request.getLoanAccount())) {
+                errors.add("Duplicate record found for loan account in upload file");
+            } else {
+                loan = loansByAccount.get(request.getLoanAccount());
+            }
 
-            if (loan == null) {
+            if (loan == null && !duplicateLoanAccounts.contains(request.getLoanAccount())) {
                 errors.add("Loan account not found");
             } else {
-                request.setLoanId(loan.getLoanId());
-                request.setCustomerId(loan.getCustomerId());
-                request.setCustomerName(loan.getCustomerName());
-                request.setCustomerNumber(loan.getCustomerNumber());
-                request.setProductName(loan.getProductName());
-                request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : loanType.name());
+                if (loan != null) {
+                    request.setLoanId(loan.getLoanId());
+                    request.setCustomerId(loan.getCustomerId());
+                    request.setCustomerName(loan.getCustomerName());
+                    request.setCustomerNumber(loan.getCustomerNumber());
+                    request.setProductName(loan.getProductName());
+                    request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : loanType.name());
 
-                if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
-                    errors.add(String.format(
-                            "Loan type %s does not match the selected bulk liquidation type %s",
-                            loan.getLoanTypeName(),
-                            loanType.name()
-                    ));
-                }
+                    if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
+                        errors.add(String.format(
+                                "Loan type %s does not match the selected bulk liquidation type %s",
+                                loan.getLoanTypeName(),
+                                loanType.name()
+                        ));
+                    }
 
-                if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
-                    errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
+                    if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+                        errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
+                    }
                 }
             }
         }
@@ -276,7 +321,7 @@ public class BulkLoanLiquidationService {
         int failedCount = totalCount - successfulCount;
         BigDecimal totalAmount = requests.stream()
                 .map(LoanLiquidationRequestUploadModel::getLiquidationAmount)
-                .filter(amount -> amount != null)
+                .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Timestamp now = Timestamp.valueOf(LocalDateTime.now());
