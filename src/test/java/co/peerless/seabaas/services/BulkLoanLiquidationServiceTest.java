@@ -1,0 +1,234 @@
+package co.peerless.seabaas.services;
+
+import co.peerless.seabaas.client.dms.DocumentUploadClient;
+import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.enums.LiquidationEvent;
+import co.peerless.seabaas.enums.LiquidationStatus;
+import co.peerless.seabaas.enums.LoanBookingType;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
+import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
+import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
+import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
+import co.peerless.seabaas.repository.lms.LoanRepository;
+import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.LoggerUtil;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BulkLoanLiquidationServiceTest {
+
+    @Mock
+    private LoggerUtil log;
+
+    @Mock
+    private BulkUploadProperties bulkUploadProperties;
+
+    @Mock
+    private BulkLoanSummaryRepository bulkLoanSummaryRepository;
+
+    @Mock
+    private DocumentUploadClient documentUploadClient;
+
+    @Mock
+    private LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository;
+
+    @Mock
+    private LoanRepository loanRepository;
+
+    @Mock
+    private LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+
+    @Mock
+    private LoanLiquidationRepository loanLiquidationRepository;
+
+    @InjectMocks
+    private BulkLoanLiquidationService bulkLoanLiquidationService;
+
+    @Test
+    @DisplayName("Should validate and persist successful bulk liquidation rows")
+    void processBulkLiquidationUploadFile_Success() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "bulk-liquidation.csv",
+                "text/csv",
+                ("Loan Account,Loan Liquidation Type,Liquidation Amount,Liquidation Justification,Loan Account Closure Notification\n" +
+                        "LM0001,FULL,1000,Customer requested closure,YES\n").getBytes()
+        );
+
+        when(bulkUploadProperties.getBatchSize()).thenReturn(100);
+        when(documentUploadClient.uploadDocument(any(), eq("AWS_S3"), eq("Others"), eq("LOAN_MANAGEMENT"), eq("")))
+                .thenReturn(DocumentUploadResponse.builder()
+                        .success(true)
+                        .data(DocumentUploadResponse.DocumentData.builder()
+                                .id("doc-1")
+                                .url("https://example.com/doc-1")
+                                .fileName("uploaded.csv")
+                                .build())
+                        .build());
+
+        LoanModel loan = new LoanModel();
+        loan.setLoanId(UUID.randomUUID());
+        loan.setLoanAccount("LM0001");
+        loan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
+        loan.setStatus(LoanStatus.DISBURSED);
+        loan.setCustomerId("cust-001");
+        loan.setCustomerName("Jane Doe");
+        loan.setCustomerNumber("0001");
+        loan.setProductName("Personal Loan");
+        when(loanRepository.findByLoanAccount("LM0001")).thenReturn(Optional.of(loan));
+        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
+                loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.FULL_LIQUIDATION))
+                .thenReturn(Optional.empty());
+
+        LoanOutstandingBalanceDto outstandingBalanceDto = new LoanOutstandingBalanceDto();
+        outstandingBalanceDto.setTotalPrincipalOwed(new BigDecimal("800"));
+        outstandingBalanceDto.setTotalInterestAccrued(new BigDecimal("200"));
+        outstandingBalanceDto.setTotalOutstandingAmountOwed(new BigDecimal("1000"));
+        when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenReturn(outstandingBalanceDto);
+
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfile);
+
+            List<LoanLiquidationRequestUploadModel> response =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
+
+            assertEquals(1, response.size());
+            assertEquals(LoanStatus.VALIDATED, response.get(0).getStatus());
+            assertEquals("Validation successful", response.get(0).getStatusDescription());
+
+            ArgumentCaptor<BulkLoanSummaryModel> summaryCaptor = ArgumentCaptor.forClass(BulkLoanSummaryModel.class);
+            verify(bulkLoanSummaryRepository).save(summaryCaptor.capture());
+            assertEquals(LoanBookingType.LIQUIDATION, summaryCaptor.getValue().getLoanBookingType());
+            assertEquals(1, summaryCaptor.getValue().getSuccessfulCount());
+            assertEquals(0, summaryCaptor.getValue().getFailedCount());
+        }
+    }
+
+    @Test
+    @DisplayName("Should mark invalid liquidation rows as failed and still persist batch")
+    void processBulkLiquidationUploadFile_InvalidRow() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "bulk-liquidation.csv",
+                "text/csv",
+                ("Loan Account,Loan Liquidation Type,Liquidation Amount,Liquidation Justification,Loan Account Closure Notification\n" +
+                        "LM0002,PART,1000,Customer requested partial liquidation,NO\n").getBytes()
+        );
+
+        when(bulkUploadProperties.getBatchSize()).thenReturn(100);
+        when(documentUploadClient.uploadDocument(any(), eq("AWS_S3"), eq("Others"), eq("LOAN_MANAGEMENT"), eq("")))
+                .thenReturn(DocumentUploadResponse.builder()
+                        .success(true)
+                        .data(DocumentUploadResponse.DocumentData.builder().id("doc-2").url("https://example.com/doc-2").build())
+                        .build());
+
+        LoanModel loan = new LoanModel();
+        loan.setLoanId(UUID.randomUUID());
+        loan.setLoanAccount("LM0002");
+        loan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
+        loan.setStatus(LoanStatus.DISBURSED);
+        when(loanRepository.findByLoanAccount("LM0002")).thenReturn(Optional.of(loan));
+        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
+                loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.PARTIAL_LIQUIDATION))
+                .thenReturn(Optional.empty());
+
+        LoanOutstandingBalanceDto outstandingBalanceDto = new LoanOutstandingBalanceDto();
+        outstandingBalanceDto.setTotalPrincipalOwed(new BigDecimal("700"));
+        outstandingBalanceDto.setTotalInterestAccrued(new BigDecimal("300"));
+        outstandingBalanceDto.setTotalOutstandingAmountOwed(new BigDecimal("1000"));
+        when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenReturn(outstandingBalanceDto);
+
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfile);
+
+            List<LoanLiquidationRequestUploadModel> response =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
+
+            assertEquals(1, response.size());
+            assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
+            assertTrue(response.get(0).getStatusDescription().contains("liquidation amount not less than total outstanding amount"));
+
+            ArgumentCaptor<BulkLoanSummaryModel> summaryCaptor = ArgumentCaptor.forClass(BulkLoanSummaryModel.class);
+            verify(bulkLoanSummaryRepository).save(summaryCaptor.capture());
+            assertEquals(0, summaryCaptor.getValue().getSuccessfulCount());
+            assertEquals(1, summaryCaptor.getValue().getFailedCount());
+        }
+    }
+
+    @Test
+    @DisplayName("Should reject files with missing required headers")
+    void processBulkLiquidationUploadFile_MissingHeaders() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "bulk-liquidation.csv",
+                "text/csv",
+                ("Loan Account,Liquidation Amount\n" +
+                        "LM0002,1000\n").getBytes()
+        );
+
+        when(documentUploadClient.uploadDocument(any(), eq("AWS_S3"), eq("Others"), eq("LOAN_MANAGEMENT"), eq("")))
+                .thenReturn(DocumentUploadResponse.builder()
+                        .success(true)
+                        .data(DocumentUploadResponse.DocumentData.builder().id("doc-3").build())
+                        .build());
+
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfile);
+
+            BadRequestException thrown = assertThrows(BadRequestException.class,
+                    () -> bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL));
+
+            assertTrue(thrown.getMessage().contains("Missing required headers"));
+        }
+    }
+}

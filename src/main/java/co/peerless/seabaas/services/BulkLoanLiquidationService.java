@@ -1,0 +1,504 @@
+package co.peerless.seabaas.services;
+
+import co.peerless.seabaas.client.dms.DocumentUploadClient;
+import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.configs.BulkUploadProperties;
+import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.enums.BulkUploadStatus;
+import co.peerless.seabaas.enums.LiquidationEvent;
+import co.peerless.seabaas.enums.LiquidationStatus;
+import co.peerless.seabaas.enums.LoanBookingType;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
+import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
+import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
+import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
+import co.peerless.seabaas.repository.lms.LoanRepository;
+import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.FileUtil;
+import co.peerless.seabaas.util.LoggerUtil;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class BulkLoanLiquidationService {
+
+    private final LoggerUtil log;
+    private final BulkUploadProperties bulkUploadProperties;
+    private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
+    private final DocumentUploadClient documentUploadClient;
+    private final LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository;
+    private final LoanRepository loanRepository;
+    private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+    private final LoanLiquidationRepository loanLiquidationRepository;
+
+    public BulkLoanLiquidationService(LoggerUtil log,
+                                      BulkUploadProperties bulkUploadProperties,
+                                      BulkLoanSummaryRepository bulkLoanSummaryRepository,
+                                      DocumentUploadClient documentUploadClient,
+                                      LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository,
+                                      LoanRepository loanRepository,
+                                      LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator,
+                                      LoanLiquidationRepository loanLiquidationRepository) {
+        this.log = log;
+        this.bulkUploadProperties = bulkUploadProperties;
+        this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
+        this.documentUploadClient = documentUploadClient;
+        this.loanLiquidationRequestUploadRepository = loanLiquidationRequestUploadRepository;
+        this.loanRepository = loanRepository;
+        this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
+        this.loanLiquidationRepository = loanLiquidationRepository;
+    }
+
+    public List<LoanLiquidationRequestUploadModel> processBulkLiquidationUploadFile(MultipartFile file, LoanTypesEnum loanType) {
+        validateRequest(file, loanType);
+
+        final String batchId = UUID.randomUUID().toString();
+        final String originalFilename = file.getOriginalFilename();
+        final String renamedFilename = buildBulkLoanLiquidationUploadFilename(batchId, originalFilename);
+        final MultipartFile dmsFile = new co.peerless.seabaas.util.RenamedMultipartFile(file, renamedFilename);
+
+        DocumentUploadResponse uploadResponse = uploadFileToDocumentService(dmsFile);
+        String fileId = null;
+        String fileUrl = null;
+        String uploadFileName = null;
+        if (uploadResponse != null && uploadResponse.getData() != null) {
+            fileId = uploadResponse.getData().getId();
+            fileUrl = uploadResponse.getData().getUrl();
+            uploadFileName = uploadResponse.getData().getFileName();
+        }
+
+        File tempFile = FileUtil.createTempFile(file, "bulk_loan_liquidation_upload_", ".csv");
+        List<LoanLiquidationRequestUploadModel> requests = parseBulkLiquidationCsv(tempFile, batchId, loanType);
+        if (requests.isEmpty()) {
+            throw new BadRequestException("No bulk liquidation records found to process.");
+        }
+        return batchSaveRequests(requests, batchId, loanType, originalFilename, fileId, fileUrl, uploadFileName);
+    }
+
+    private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile, String batchId, LoanTypesEnum loanType) {
+        List<LoanLiquidationRequestUploadModel> requests = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(tempFile))) {
+            String line;
+            Map<String, Integer> headerMap = null;
+            int rowIndex = 0;
+
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                String[] values = parseCsvLine(line);
+
+                if (rowIndex == 0) {
+                    headerMap = createHeaderMap(values);
+                    validateBulkLiquidationHeaders(headerMap);
+                } else {
+                    if (isEmptyLiquidationRow(values, headerMap)) {
+                        continue;
+                    }
+
+                    LoanLiquidationRequestUploadModel request = parseLiquidationRow(values, headerMap, rowIndex + 1, batchId, loanType);
+                    requests.add(request);
+                }
+                rowIndex++;
+            }
+
+            if (rowIndex < 2) {
+                throw new BadRequestException("CSV file must contain at least a header row and one data row");
+            }
+        } catch (IOException e) {
+            log.error("Error processing bulk liquidation CSV file: {}", e.getMessage(), e);
+            throw new BadRequestException("Error processing CSV file: " + e.getMessage());
+        } finally {
+            FileUtil.deleteTempFile(tempFile);
+        }
+
+        return requests;
+    }
+
+    private LoanLiquidationRequestUploadModel parseLiquidationRow(String[] values,
+                                                                  Map<String, Integer> headerMap,
+                                                                  int rowNumber,
+                                                                  String batchId,
+                                                                  LoanTypesEnum loanType) {
+        LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
+        request.setBatchId(batchId);
+        request.setRowNumber(rowNumber);
+        request.setLoanType(loanType.name());
+        request.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
+        request.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+
+        List<String> errors = new ArrayList<>();
+
+        String loanAccount = getValueByHeader(values, headerMap, "Loan Account");
+        request.setLoanAccount(normalizeText(loanAccount));
+        if (request.getLoanAccount() == null) {
+            errors.add("Loan account is required");
+        }
+
+        String justification = getValueByHeader(values, headerMap, "Liquidation Justification");
+        request.setLiquidationJustification(normalizeText(justification));
+        if (request.getLiquidationJustification() == null) {
+            errors.add("Liquidation justification is required");
+        }
+
+        String amountValue = getValueByHeader(values, headerMap, "Liquidation Amount");
+        BigDecimal liquidationAmount = parsePositiveAmount(amountValue, errors);
+        request.setLiquidationAmount(liquidationAmount);
+
+        String notificationValue = getValueByHeader(values, headerMap, "Loan Account Closure Notification");
+        Boolean notifyCustomer = parseYesNo(notificationValue, errors);
+        request.setNotifyCustomer(notifyCustomer);
+
+        String liquidationTypeValue = getValueByHeader(values, headerMap, "Loan Liquidation Type");
+        LiquidationEvent liquidationType = parseLiquidationType(liquidationTypeValue, errors);
+        request.setLiquidationType(liquidationType);
+
+        LoanModel loan = null;
+        if (request.getLoanAccount() != null) {
+            loan = loanRepository.findByLoanAccount(request.getLoanAccount()).orElse(null);
+            if (loan == null) {
+                errors.add("Loan account not found");
+            } else {
+                request.setLoanId(loan.getLoanId());
+                request.setCustomerId(loan.getCustomerId());
+                request.setCustomerName(loan.getCustomerName());
+                request.setCustomerNumber(loan.getCustomerNumber());
+                request.setProductName(loan.getProductName());
+                request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : loanType.name());
+
+                if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+                    errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
+                }
+
+                if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
+                    errors.add("Loan type does not match the selected bulk liquidation type");
+                }
+            }
+        }
+
+        if (loan != null) {
+            LoanOutstandingBalanceDto outstandingBalance = loanOutstandingBalanceCalculator.calculate(loan, true);
+            request.setTotalOutstandingPrincipalAmount(zeroIfNull(outstandingBalance.getTotalPrincipalOwed()));
+            request.setTotalOutstandingInterestAmount(zeroIfNull(outstandingBalance.getTotalInterestAccrued()));
+            request.setTotalOutstandingAmount(zeroIfNull(outstandingBalance.getTotalOutstandingAmountOwed()));
+
+            if (request.getTotalOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                errors.add("Customer has no outstanding loan amount");
+            }
+
+            if (liquidationType != null) {
+                Optional<co.peerless.seabaas.model.lms.LoanLiquidationModel> pendingLiquidation = loanLiquidationRepository
+                        .findByLoanIdAndStatusAndLiquidationEvent(loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, liquidationType);
+                if (pendingLiquidation.isPresent()) {
+                    errors.add(String.format("A %s loan request for this loan is still pending approval",
+                            liquidationType.name().replace("_", " ").toLowerCase()));
+                }
+            }
+
+            if (liquidationAmount != null && liquidationType != null && request.getTotalOutstandingAmount() != null) {
+                validateLiquidationAmount(liquidationType, liquidationAmount, request.getTotalOutstandingAmount(), errors);
+            }
+        }
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        request.setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        request.setCreatedById(userProfile.getId());
+
+        if (errors.isEmpty()) {
+            request.setStatus(LoanStatus.VALIDATED);
+            request.setStatusDescription("Validation successful");
+        } else {
+            request.setStatus(LoanStatus.FAILED);
+            request.setStatusDescription(String.join("; ", errors));
+        }
+
+        return request;
+    }
+
+    private List<LoanLiquidationRequestUploadModel> batchSaveRequests(List<LoanLiquidationRequestUploadModel> requests,
+                                                                      String batchId,
+                                                                      LoanTypesEnum loanType,
+                                                                      String fileName,
+                                                                      String fileId,
+                                                                      String fileUrl,
+                                                                      String uploadFileName) {
+        int batchSize = bulkUploadProperties.getBatchSize();
+        List<LoanLiquidationRequestUploadModel> savedRequests = new ArrayList<>();
+
+        for (int i = 0; i < requests.size(); i += batchSize) {
+            int endIndex = Math.min(i + batchSize, requests.size());
+            List<LoanLiquidationRequestUploadModel> batch = requests.subList(i, endIndex);
+            savedRequests.addAll(loanLiquidationRequestUploadRepository.saveAll(batch));
+        }
+
+        saveBulkUploadSummary(savedRequests, batchId, loanType, fileName, fileId, fileUrl, uploadFileName);
+        return savedRequests;
+    }
+
+    private void saveBulkUploadSummary(List<LoanLiquidationRequestUploadModel> requests,
+                                       String batchId,
+                                       LoanTypesEnum loanType,
+                                       String fileName,
+                                       String fileId,
+                                       String fileUrl,
+                                       String uploadFileName) {
+        int totalCount = requests.size();
+        int successfulCount = (int) requests.stream()
+                .filter(request -> LoanStatus.VALIDATED.equals(request.getStatus()))
+                .count();
+        int failedCount = totalCount - successfulCount;
+        BigDecimal totalAmount = requests.stream()
+                .map(LoanLiquidationRequestUploadModel::getLiquidationAmount)
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId(batchId);
+        summary.setLoanBookingType(LoanBookingType.LIQUIDATION);
+        summary.setTotalCount(totalCount);
+        summary.setSuccessfulCount(successfulCount);
+        summary.setFailedCount(failedCount);
+        summary.setTotalAmount(totalAmount);
+        summary.setStatus(successfulCount == 0 ? BulkUploadStatus.FAILED.name() : BulkUploadStatus.VALIDATED.name());
+        summary.setLoanType(loanType.name());
+        summary.setFileName(fileName);
+        summary.setFileId(fileId);
+        summary.setFileUrl(fileUrl);
+        summary.setUploadFileName(uploadFileName);
+        summary.setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
+        summary.setCreatedById(userProfile.getId());
+        summary.setDateCreated(now);
+        summary.setDateUpdated(now);
+
+        bulkLoanSummaryRepository.save(summary);
+    }
+
+    private DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
+        try {
+            DocumentUploadResponse response = documentUploadClient.uploadDocument(
+                    file,
+                    "AWS_S3",
+                    "Others",
+                    "LOAN_MANAGEMENT",
+                    ""
+            );
+            if (response != null && response.isSuccess()) {
+                return response;
+            }
+
+            String errorMessage = response != null ? response.getMessage() : "Unknown error";
+            throw new BadRequestException("Failed to upload file to document service: " + errorMessage);
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Failed to upload file to document service: " + e.getMessage());
+        }
+    }
+
+    private void validateRequest(MultipartFile file, LoanTypesEnum loanType) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("File is empty, please populate your CSV file");
+        }
+        if (loanType == null) {
+            throw new BadRequestException("Loan type is required");
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".csv")) {
+            throw new BadRequestException("Invalid file format. Please upload a .csv file");
+        }
+    }
+
+    private String buildBulkLoanLiquidationUploadFilename(String batchId, String originalFilename) {
+        String ext = ".csv";
+        if (originalFilename != null) {
+            int dot = originalFilename.lastIndexOf('.');
+            if (dot >= 0 && dot < originalFilename.length() - 1) {
+                ext = originalFilename.substring(dot).toLowerCase();
+            }
+        }
+        String ts = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        return "BULK_LOAN_LIQUIDATION_" + batchId + "_" + ts + ext;
+    }
+
+    private String[] parseCsvLine(String line) {
+        List<String> values = new ArrayList<>();
+        boolean inQuotes = false;
+        StringBuilder currentValue = new StringBuilder();
+
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+
+            if (c == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    currentValue.append('"');
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (c == ',' && !inQuotes) {
+                values.add(currentValue.toString().trim());
+                currentValue = new StringBuilder();
+            } else {
+                currentValue.append(c);
+            }
+        }
+
+        values.add(currentValue.toString().trim());
+        return values.toArray(new String[0]);
+    }
+
+    private Map<String, Integer> createHeaderMap(String[] headers) {
+        Map<String, Integer> headerMap = new HashMap<>();
+        for (int i = 0; i < headers.length; i++) {
+            if (headers[i] != null && !headers[i].trim().isEmpty()) {
+                String normalizedHeader = headers[i]
+                        .replace("\uFEFF", "")
+                        .trim()
+                        .toLowerCase()
+                        .replaceAll("\\s+", " ");
+                headerMap.put(normalizedHeader, i);
+            }
+        }
+        return headerMap;
+    }
+
+    private void validateBulkLiquidationHeaders(Map<String, Integer> headerMap) {
+        String[] requiredHeaders = {
+                "Loan Account",
+                "Loan Liquidation Type",
+                "Liquidation Amount",
+                "Liquidation Justification",
+                "Loan Account Closure Notification"
+        };
+
+        List<String> missingHeaders = new ArrayList<>();
+        for (String header : requiredHeaders) {
+            if (!headerMap.containsKey(header.toLowerCase())) {
+                missingHeaders.add(header);
+            }
+        }
+
+        if (!missingHeaders.isEmpty()) {
+            throw new BadRequestException("Missing required headers: " + String.join(", ", missingHeaders));
+        }
+    }
+
+    private boolean isEmptyLiquidationRow(String[] values, Map<String, Integer> headerMap) {
+        String loanAccount = getValueByHeader(values, headerMap, "Loan Account");
+        return loanAccount == null || loanAccount.trim().isEmpty();
+    }
+
+    private String getValueByHeader(String[] values, Map<String, Integer> headerMap, String headerName) {
+        Integer index = headerMap.get(headerName.toLowerCase());
+        if (index == null || index >= values.length) {
+            return null;
+        }
+        return values[index] == null ? null : values[index].trim();
+    }
+
+    private String normalizeText(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private BigDecimal parsePositiveAmount(String value, List<String> errors) {
+        if (value == null || value.trim().isEmpty()) {
+            errors.add("Liquidation amount is required");
+            return null;
+        }
+
+        try {
+            BigDecimal amount = new BigDecimal(value.trim());
+            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                errors.add("Liquidation amount must be a positive number");
+            }
+            return amount;
+        } catch (NumberFormatException ex) {
+            errors.add("Liquidation amount must be numeric");
+            return null;
+        }
+    }
+
+    private Boolean parseYesNo(String value, List<String> errors) {
+        if (value == null || value.trim().isEmpty()) {
+            errors.add("Loan account closure notification is required");
+            return null;
+        }
+
+        if ("YES".equalsIgnoreCase(value.trim())) {
+            return true;
+        }
+        if ("NO".equalsIgnoreCase(value.trim())) {
+            return false;
+        }
+
+        errors.add("Loan account closure notification accepts only Yes or No");
+        return null;
+    }
+
+    private LiquidationEvent parseLiquidationType(String value, List<String> errors) {
+        if (value == null || value.trim().isEmpty()) {
+            errors.add("Liquidation type is required");
+            return null;
+        }
+
+        String normalizedValue = value.trim().toUpperCase();
+        if ("FULL".equals(normalizedValue)) {
+            return LiquidationEvent.FULL_LIQUIDATION;
+        }
+        if ("PART".equals(normalizedValue) || "PARTIAL".equals(normalizedValue)) {
+            return LiquidationEvent.PARTIAL_LIQUIDATION;
+        }
+
+        errors.add("Liquidation type field accepts only Full or Part");
+        return null;
+    }
+
+    private void validateLiquidationAmount(LiquidationEvent liquidationType,
+                                           BigDecimal liquidationAmount,
+                                           BigDecimal totalOutstandingAmount,
+                                           List<String> errors) {
+        if (liquidationType == LiquidationEvent.FULL_LIQUIDATION
+                && liquidationAmount.compareTo(totalOutstandingAmount) != 0) {
+            errors.add("liquidation amount not equal to total outstanding amount");
+        }
+
+        if (liquidationType == LiquidationEvent.PARTIAL_LIQUIDATION) {
+            if (liquidationAmount.compareTo(totalOutstandingAmount) >= 0) {
+                errors.add("liquidation amount not less than total outstanding amount");
+            }
+        }
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal amount) {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+}

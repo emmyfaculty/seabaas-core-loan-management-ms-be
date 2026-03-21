@@ -4,15 +4,23 @@ import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.LoanLiquidationModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
+import co.peerless.seabaas.services.BulkLoanLiquidationService;
 import co.peerless.seabaas.services.LoanLiquidationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,7 +40,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +57,7 @@ import java.util.UUID;
 public class LoanLiquidationController {
 
     private final LoanLiquidationService loanLiquidationService;
+    private final BulkLoanLiquidationService bulkLoanLiquidationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
@@ -58,11 +69,82 @@ public class LoanLiquidationController {
 
     @Autowired
     public LoanLiquidationController(LoanLiquidationService loanLiquidationService,
-                                    RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+                                     BulkLoanLiquidationService bulkLoanLiquidationService,
+                                     RetrieveUserDetailsService retrieveUserDetailsService,
+                                     HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanLiquidationService = loanLiquidationService;
+        this.bulkLoanLiquidationService = bulkLoanLiquidationService;
 
+    }
+
+    @Operation(
+            summary = "Bulk liquidation upload from CSV file",
+            description = "Uploads a CSV file containing multiple loan liquidation records for bulk validation. " +
+                    "The file is validated and each row is stored in the bulk liquidation request table together with a batch summary.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation file uploaded and validated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid file format or validation errors",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/bulk-upload", consumes = "multipart/form-data")
+    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> bulkLiquidationUploadFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("loanType") LoanTypesEnum loanType) {
+        try {
+            List<LoanLiquidationRequestUploadModel> liquidationRequests =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, loanType);
+
+            List<LoanLiquidationRequestUploadModel> successfulRecords = liquidationRequests.stream()
+                    .filter(record -> LoanStatus.VALIDATED.equals(record.getStatus()))
+                    .toList();
+            List<LoanLiquidationRequestUploadModel> failedRecords = liquidationRequests.stream()
+                    .filter(record -> LoanStatus.FAILED.equals(record.getStatus()))
+                    .toList();
+
+            List<LoanUploadResponse.FailedLoanUpload> failedUploads = failedRecords.stream()
+                    .map(record -> LoanUploadResponse.FailedLoanUpload.builder()
+                            .accountNumber(record.getLoanAccount())
+                            .customerId(record.getCustomerId())
+                            .failureReason(record.getStatusDescription())
+                            .build())
+                    .toList();
+
+            String batchId = !liquidationRequests.isEmpty() ? liquidationRequests.get(0).getBatchId() : null;
+            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed.",
+                    liquidationRequests.size(), successfulRecords.size(), failedRecords.size());
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                    .batchId(batchId)
+                    .totalCount(liquidationRequests.size())
+                    .successCount(successfulRecords.size())
+                    .failedCount(failedRecords.size())
+                    .message(message)
+                    .failedRecords(failedUploads)
+                    .build()));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ExcelProcessingException("Error processing bulk liquidation file: " + e.getMessage());
+        }
     }
 
     /**
@@ -223,5 +305,11 @@ public class LoanLiquidationController {
         return ResponseEntity.ok(loanLiquidationService.fetchLoanOutstandingBalance(loanId));
     }
 
+    private co.peerless.seabaas.dto.response.ResponseStatusDto createResponseStatusDto() {
+        co.peerless.seabaas.dto.response.ResponseStatusDto status = new co.peerless.seabaas.dto.response.ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
+    }
 
 }
