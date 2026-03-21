@@ -4,7 +4,10 @@ import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.LiquidationStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
@@ -73,6 +76,9 @@ class BulkLoanLiquidationServiceTest {
 
     @Mock
     private LoanLiquidationRepository loanLiquidationRepository;
+
+    @Mock
+    private LoanLiquidationService loanLiquidationService;
 
     @InjectMocks
     private BulkLoanLiquidationService bulkLoanLiquidationService;
@@ -314,6 +320,75 @@ class BulkLoanLiquidationServiceTest {
             assertTrue(response.get(0).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
             assertTrue(response.get(1).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
             verify(loanOutstandingBalanceCalculator, never()).calculate(any(), eq(true));
+        }
+    }
+
+    @Test
+    @DisplayName("Should process full and partial bulk liquidation approvals separately")
+    void processBulkLiquidationApproval_Success() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-batch-001");
+        summary.setStatus(BulkUploadStatus.VALIDATED.name());
+
+        LoanLiquidationRequestUploadModel fullRequest = new LoanLiquidationRequestUploadModel();
+        fullRequest.setBatchId("liq-batch-001");
+        fullRequest.setLoanId(UUID.randomUUID());
+        fullRequest.setLoanAccount("LM0001");
+        fullRequest.setLiquidationType(LiquidationEvent.FULL_LIQUIDATION);
+        fullRequest.setLiquidationAmount(new BigDecimal("1000"));
+        fullRequest.setLiquidationJustification("Full liquidation");
+        fullRequest.setStatus(LoanStatus.VALIDATED);
+
+        LoanLiquidationRequestUploadModel partialRequest = new LoanLiquidationRequestUploadModel();
+        partialRequest.setBatchId("liq-batch-001");
+        partialRequest.setLoanId(UUID.randomUUID());
+        partialRequest.setLoanAccount("LM0002");
+        partialRequest.setLiquidationType(LiquidationEvent.PARTIAL_LIQUIDATION);
+        partialRequest.setLiquidationAmount(new BigDecimal("500"));
+        partialRequest.setLiquidationJustification("Partial liquidation");
+        partialRequest.setStatus(LoanStatus.VALIDATED);
+
+        LoanLiquidationModel fullLiquidationModel = new LoanLiquidationModel();
+        fullLiquidationModel.setLoanRequestId(UUID.randomUUID());
+
+        LoanLiquidationModel partialLiquidationModel = new LoanLiquidationModel();
+        partialLiquidationModel.setLoanRequestId(UUID.randomUUID());
+
+        when(bulkLoanSummaryRepository.findByBatchIdAndStatus("liq-batch-001", BulkUploadStatus.VALIDATED.name()))
+                .thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
+                .thenReturn(List.of(fullRequest, partialRequest));
+        when(loanLiquidationService.createLiquidationRequestForBulkApproval(fullRequest))
+                .thenReturn(fullLiquidationModel);
+        when(loanLiquidationService.createLiquidationRequestForBulkApproval(partialRequest))
+                .thenReturn(partialLiquidationModel);
+        when(loanLiquidationService.reviewFullLoanLiquidation(any()))
+                .thenReturn(new ResponseBodyWrapperDto<>(null, "Full Loan Prepayment request approved"));
+        when(loanLiquidationService.reviewPartialLoanLiquidation(any()))
+                .thenReturn(new ResponseBodyWrapperDto<>(null, "Partial Loan Prepayment request approved."));
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto reviewer = new UserProfileDto();
+        reviewer.setId(UUID.randomUUID());
+        reviewer.setFirstname("Review");
+        reviewer.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(reviewer);
+
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationApproval(
+                    "liq-batch-001",
+                    "APPROVE",
+                    "Approved for processing"
+            );
+
+            assertEquals(2, response.getApprovedCount());
+            assertEquals(0, response.getFailedCount());
+            assertEquals(LoanStatus.APPROVED, fullRequest.getStatus());
+            assertEquals(LoanStatus.APPROVED, partialRequest.getStatus());
+            verify(loanLiquidationService).reviewFullLoanLiquidation(any());
+            verify(loanLiquidationService).reviewPartialLoanLiquidation(any());
+            verify(bulkLoanSummaryRepository).save(summary);
         }
     }
 }

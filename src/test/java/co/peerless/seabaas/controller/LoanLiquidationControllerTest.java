@@ -1,6 +1,8 @@
 package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
+import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -130,5 +132,52 @@ class LoanLiquidationControllerTest {
                 () -> loanLiquidationController.bulkLiquidationUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL));
 
         assertTrue(thrown.getMessage().contains("Error processing bulk liquidation file"));
+    }
+
+    @Test
+    @DisplayName("Should successfully approve bulk liquidation batch")
+    void bulkLiquidationApprove_Success() {
+        BulkLoanApprovalRequest request = BulkLoanApprovalRequest.builder()
+                .batchId("liq-batch-001")
+                .status("APPROVE")
+                .comment("Approved for processing")
+                .build();
+
+        BulkLoanApprovalResponse approvalResponse = BulkLoanApprovalResponse.builder()
+                .batchId("liq-batch-001")
+                .totalCount(2)
+                .approvedCount(2)
+                .failedCount(0)
+                .message("Processed 2 bulk liquidation requests: 2 approved, 0 failed")
+                .build();
+
+        when(bulkLoanLiquidationService.processBulkLiquidationApproval("liq-batch-001", "APPROVE",
+                "Approved for processing")).thenReturn(approvalResponse);
+
+        ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
+                loanLiquidationController.bulkLiquidationApprove(request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("liq-batch-001", response.getBody().getData().getBatchId());
+        assertEquals(2, response.getBody().getData().getApprovedCount());
+
+        verify(bulkLoanLiquidationService).processBulkLiquidationApproval("liq-batch-001", "APPROVE",
+                "Approved for processing");
+    }
+
+    @Test
+    @DisplayName("Should propagate bad request exception for bulk liquidation approval")
+    void bulkLiquidationApprove_BadRequest() {
+        BulkLoanApprovalRequest request = BulkLoanApprovalRequest.builder()
+                .batchId("liq-batch-001")
+                .status("APPROVE")
+                .comment("Approved for processing")
+                .build();
+
+        when(bulkLoanLiquidationService.processBulkLiquidationApproval("liq-batch-001", "APPROVE",
+                "Approved for processing")).thenThrow(new BadRequestException("Invalid status"));
+
+        assertThrows(BadRequestException.class, () -> loanLiquidationController.bulkLiquidationApprove(request));
     }
 }

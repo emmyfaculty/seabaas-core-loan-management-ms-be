@@ -26,6 +26,7 @@ import co.peerless.seabaas.exceptions.AccountOperationException;
 import co.peerless.seabaas.exceptions.LoanLiquidationException;
 import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.model.lms.LoanLiquidationModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
@@ -769,8 +770,12 @@ public class LoanLiquidationService {
 
     private void validatePendingApproval(LoanLiquidationRequestDto loanLiquidationRequestDto,
             LiquidationEvent loanLiquidationEvent) {
+        validatePendingApproval(loanLiquidationRequestDto.getLoanId(), loanLiquidationEvent);
+    }
+
+    private void validatePendingApproval(UUID loanId, LiquidationEvent loanLiquidationEvent) {
         Optional<LoanLiquidationModel> loanLiquidationModel = loanLiquidationRepository
-                .findByLoanIdAndStatusAndLiquidationEvent(loanLiquidationRequestDto.getLoanId(),
+                .findByLoanIdAndStatusAndLiquidationEvent(loanId,
                         LiquidationStatus.PENDING_APPROVAL, loanLiquidationEvent);
 
         if (loanLiquidationModel.isPresent()) {
@@ -872,13 +877,21 @@ public class LoanLiquidationService {
             LoanOutstandingBalanceDto loanOutstandingBalanceDto,
             UserProfileDto userProfileDto, LoanLiquidationRequestDto loanLiquidationRequestDto,
             LiquidationEvent liquidationEvent, UUID loanRequestId) {
-
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        return buildLoanLiquidationModel(loanModel, loanOutstandingBalanceDto, creatorFullName, userProfileDto.getId(),
+                loanLiquidationRequestDto, liquidationEvent, loanRequestId);
+    }
+
+    private LoanLiquidationModel buildLoanLiquidationModel(LoanModel loanModel,
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto,
+            String creatorFullName, UUID creatorId, LoanLiquidationRequestDto loanLiquidationRequestDto,
+            LiquidationEvent liquidationEvent, UUID loanRequestId) {
+
         LoanLiquidationModel loanLiquidationModel = new LoanLiquidationModel();
         loanLiquidationModel.setLoanId(loanModel.getLoanId());
         loanLiquidationModel.setLiquidationEvent(liquidationEvent);
         loanLiquidationModel.setCreatedBy(creatorFullName);
-        loanLiquidationModel.setCreatedByUserId(userProfileDto.getId());
+        loanLiquidationModel.setCreatedByUserId(creatorId);
         loanLiquidationModel.setStatus(LiquidationStatus.PENDING_APPROVAL);
         loanLiquidationModel.setDateCreated(LocalDateTime.now());
         loanLiquidationModel.setPrincipal(loanModel.getPrincipal());
@@ -898,18 +911,62 @@ public class LoanLiquidationService {
             LoanRequestType loanRequestType) {
 
         String creatorFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        return buildAndPersistLoanRequestModel(loanModel, creatorFullName, userProfileDto.getId(), loanRequestType);
+    }
+
+    private LoanRequestModel buildAndPersistLoanRequestModel(LoanModel loanModel, String creatorFullName,
+            UUID creatorId, LoanRequestType loanRequestType) {
         LoanRequestModel loanRequestModel = modelMapper.map(loanModel, LoanRequestModel.class);
         loanRequestModel.setRequestId(null);
         loanRequestModel.setLoanRequestType(loanRequestType);
         loanRequestModel.setCreatedBy(creatorFullName);
-        loanRequestModel.setCreatedById(userProfileDto.getId());
+        loanRequestModel.setCreatedById(creatorId);
         loanRequestModel.setStatus(LoanStatus.PENDING_APPROVAL);
         loanRequestModel.setIsLoanRequest(true);
         loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
         loanRequestModel.setLastModifiedBy(creatorFullName);
-        loanRequestModel.setLastModifiedById(userProfileDto.getId());
+        loanRequestModel.setLastModifiedById(creatorId);
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
         return loanRequestRepository.save(loanRequestModel);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    LoanLiquidationModel createLiquidationRequestForBulkApproval(LoanLiquidationRequestUploadModel uploadModel) {
+        LoanModel loan = getDisbursedLoan(uploadModel.getLoanId());
+        if (loan.getIsMoratoriumReq() && loan.getMoratoriumType() == null) {
+            loan.setMoratoriumType(MoratoriumTypeEnum.Principal_and_interest);
+        }
+
+        LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
+        validateOutstandingBalance(loanOutstandingBalanceDto);
+        validatePendingApproval(uploadModel.getLoanId(), uploadModel.getLiquidationType());
+        validateThatPrepaymentAmountIsValid(uploadModel.getLiquidationAmount(),
+                loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), uploadModel.getLiquidationType());
+
+        String creatorFullName = uploadModel.getCreatedBy() != null && !uploadModel.getCreatedBy().isBlank()
+                ? uploadModel.getCreatedBy()
+                : "Bulk Liquidation Upload";
+        UUID creatorId = uploadModel.getCreatedById();
+
+        LoanRequestType loanRequestType = uploadModel.getLiquidationType() == LiquidationEvent.PARTIAL_LIQUIDATION
+                ? LoanRequestType.PARTIAL_LIQUIDATION
+                : LoanRequestType.FULL_LIQUIDATION;
+
+        LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, creatorFullName, creatorId,
+                loanRequestType);
+
+        LoanLiquidationRequestDto requestDto = new LoanLiquidationRequestDto();
+        requestDto.setLoanId(uploadModel.getLoanId());
+        requestDto.setPrepaymentAmount(uploadModel.getLiquidationAmount());
+        requestDto.setReason(uploadModel.getLiquidationJustification());
+        requestDto.setShouldNotifyCustomer(Boolean.TRUE.equals(uploadModel.getNotifyCustomer()));
+        requestDto.setIsPrincipalRepayment(false);
+
+        LoanLiquidationModel liquidationModel = buildLoanLiquidationModel(loan, loanOutstandingBalanceDto,
+                creatorFullName, creatorId, requestDto, uploadModel.getLiquidationType(),
+                loanRequestModel.getRequestId());
+
+        return loanLiquidationRepository.save(liquidationModel);
     }
 
     public ResponseStatusDto createResponseStatusDto() {

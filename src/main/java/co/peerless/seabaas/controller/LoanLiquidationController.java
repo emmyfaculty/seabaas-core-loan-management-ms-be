@@ -4,6 +4,8 @@ import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
@@ -144,6 +146,49 @@ public class LoanLiquidationController {
             throw e;
         } catch (Exception e) {
             throw new ExcelProcessingException("Error processing bulk liquidation file: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Approve bulk liquidation batch",
+            description = "Approves or rejects a validated bulk liquidation batch and processes full and partial liquidation rows separately.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation approval processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BulkLoanApprovalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or approval status",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/bulk-approve", produces = MediaType.APPLICATION_JSON_VALUE)
+    @DuplicatePrevention(cacheKey = "batchId")
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLiquidationApprove(
+            @Valid @RequestBody BulkLoanApprovalRequest request) {
+        try {
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationApproval(
+                    request.getBatchId(),
+                    request.getStatus(),
+                    request.getComment()
+            );
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Error processing bulk liquidation approval: " + e.getMessage());
         }
     }
 

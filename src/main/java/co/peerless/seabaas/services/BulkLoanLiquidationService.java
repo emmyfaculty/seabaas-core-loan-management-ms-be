@@ -4,15 +4,20 @@ import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
+import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.LiquidationStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
+import co.peerless.seabaas.enums.LoanRequestReview;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
@@ -57,6 +62,7 @@ public class BulkLoanLiquidationService {
     private final LoanRepository loanRepository;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final LoanLiquidationRepository loanLiquidationRepository;
+    private final LoanLiquidationService loanLiquidationService;
 
     public BulkLoanLiquidationService(LoggerUtil log,
                                       BulkUploadProperties bulkUploadProperties,
@@ -65,7 +71,8 @@ public class BulkLoanLiquidationService {
                                       LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository,
                                       LoanRepository loanRepository,
                                       LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator,
-                                      LoanLiquidationRepository loanLiquidationRepository) {
+                                      LoanLiquidationRepository loanLiquidationRepository,
+                                      LoanLiquidationService loanLiquidationService) {
         this.log = log;
         this.bulkUploadProperties = bulkUploadProperties;
         this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
@@ -74,6 +81,7 @@ public class BulkLoanLiquidationService {
         this.loanRepository = loanRepository;
         this.loanOutstandingBalanceCalculator = loanOutstandingBalanceCalculator;
         this.loanLiquidationRepository = loanLiquidationRepository;
+        this.loanLiquidationService = loanLiquidationService;
     }
 
     public List<LoanLiquidationRequestUploadModel> processBulkLiquidationUploadFile(MultipartFile file, LoanTypesEnum loanType) {
@@ -100,6 +108,85 @@ public class BulkLoanLiquidationService {
             throw new BadRequestException("No bulk liquidation records found to process.");
         }
         return batchSaveRequests(requests, batchId, loanType, originalFilename, fileId, fileUrl, uploadFileName);
+    }
+
+    public BulkLoanApprovalResponse processBulkLiquidationApproval(String batchId, String status, String comment) {
+        log.info("Processing bulk loan liquidation approval for batchId: {}, status: {}", batchId, status);
+
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository
+                .findByBatchIdAndStatus(batchId, BulkUploadStatus.VALIDATED.name())
+                .orElseThrow(() -> new BadRequestException(
+                        "Batch not found or not in VALIDATED status. Batch ID: " + batchId));
+
+        List<LoanLiquidationRequestUploadModel> pendingRequests =
+                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+
+        if (pendingRequests.isEmpty()) {
+            return BulkLoanApprovalResponse.builder()
+                    .batchId(batchId)
+                    .totalCount(0)
+                    .approvedCount(0)
+                    .failedCount(0)
+                    .message("No validated bulk liquidation requests found for this batch")
+                    .build();
+        }
+
+        UserProfileDto currentUserProfile = CommonUtil.getCurrentUserProfile();
+        String reviewerName = String.format("%s %s", currentUserProfile.getFirstname(), currentUserProfile.getLastname());
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        summary.setReviewedBy(reviewerName);
+        summary.setReviewedById(currentUserProfile.getId());
+        summary.setReviewedDate(now);
+
+        int approvedCount = 0;
+        int failedCount = 0;
+
+        if ("APPROVE".equalsIgnoreCase(status)) {
+            ProcessingResult fullResult = processFullLiquidationApprovals(pendingRequests, comment);
+            ProcessingResult partialResult = processPartialLiquidationApprovals(pendingRequests, comment);
+            approvedCount = fullResult.approvedCount + partialResult.approvedCount;
+            failedCount = fullResult.failedCount + partialResult.failedCount;
+
+            if (failedCount == 0) {
+                summary.setStatus(BulkUploadStatus.APPROVED.name());
+            } else if (approvedCount == 0) {
+                summary.setStatus(BulkUploadStatus.FAILED.name());
+            } else {
+                summary.setStatus(BulkUploadStatus.APPROVED.name());
+            }
+        } else if ("REJECT".equalsIgnoreCase(status)) {
+            for (LoanLiquidationRequestUploadModel request : pendingRequests) {
+                request.setStatus(LoanStatus.CLOSED_REJECTED);
+                request.setStatusDescription(comment != null && !comment.trim().isEmpty()
+                        ? comment
+                        : "Bulk loan liquidation request rejected");
+                request.setDateUpdated(now);
+                failedCount++;
+            }
+            loanLiquidationRequestUploadRepository.saveAll(pendingRequests);
+            summary.setStatus(BulkUploadStatus.REJECTED.name());
+        } else {
+            throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
+        }
+
+        summary.setSuccessfulCount(approvedCount);
+        summary.setFailedCount(failedCount);
+        summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+        bulkLoanSummaryRepository.save(summary);
+
+        String message = String.format("Processed %d bulk liquidation requests: %d approved, %d failed",
+                pendingRequests.size(), approvedCount, failedCount);
+
+        return BulkLoanApprovalResponse.builder()
+                .batchId(batchId)
+                .totalCount(pendingRequests.size())
+                .approvedCount(approvedCount)
+                .failedCount(failedCount)
+                .message(message)
+                .reviewedBy(summary.getReviewedBy())
+                .reviewedById(summary.getReviewedById())
+                .reviewedDate(summary.getReviewedDate())
+                .build();
     }
 
     private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile, String batchId, LoanTypesEnum loanType) {
@@ -346,6 +433,70 @@ public class BulkLoanLiquidationService {
         summary.setDateUpdated(now);
 
         bulkLoanSummaryRepository.save(summary);
+    }
+
+    private ProcessingResult processFullLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment) {
+        List<LoanLiquidationRequestUploadModel> fullRequests = requests.stream()
+                .filter(request -> request.getLiquidationType() == LiquidationEvent.FULL_LIQUIDATION)
+                .toList();
+        return processLiquidationApprovals(fullRequests, comment, true);
+    }
+
+    private ProcessingResult processPartialLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment) {
+        List<LoanLiquidationRequestUploadModel> partialRequests = requests.stream()
+                .filter(request -> request.getLiquidationType() == LiquidationEvent.PARTIAL_LIQUIDATION)
+                .toList();
+        return processLiquidationApprovals(partialRequests, comment, false);
+    }
+
+    private ProcessingResult processLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment,
+                                                         boolean fullLiquidation) {
+        int approvedCount = 0;
+        int failedCount = 0;
+        List<LoanLiquidationRequestUploadModel> updatedRequests = new ArrayList<>();
+
+        for (LoanLiquidationRequestUploadModel request : requests) {
+            try {
+                LoanLiquidationModel liquidationModel = loanLiquidationService.createLiquidationRequestForBulkApproval(request);
+
+                RequestReviewDto requestReviewDto = new RequestReviewDto();
+                requestReviewDto.setRequestId(liquidationModel.getLoanRequestId());
+                requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
+                requestReviewDto.setApproverComment(comment);
+
+                ResponseBodyWrapperDto<String> response = fullLiquidation
+                        ? loanLiquidationService.reviewFullLoanLiquidation(requestReviewDto)
+                        : loanLiquidationService.reviewPartialLoanLiquidation(requestReviewDto);
+
+                request.setStatus(LoanStatus.APPROVED);
+                request.setStatusDescription(response.getData());
+                approvedCount++;
+            } catch (Exception ex) {
+                request.setStatus(LoanStatus.FAILED);
+                request.setStatusDescription(ex.getMessage());
+                failedCount++;
+                log.error("Failed to process {} bulk liquidation request for loan account {}: {}",
+                        fullLiquidation ? "full" : "partial", request.getLoanAccount(), ex.getMessage(), ex);
+            }
+            request.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+            updatedRequests.add(request);
+        }
+
+        if (!updatedRequests.isEmpty()) {
+            loanLiquidationRequestUploadRepository.saveAll(updatedRequests);
+        }
+
+        return new ProcessingResult(approvedCount, failedCount);
+    }
+
+    private static class ProcessingResult {
+        private final int approvedCount;
+        private final int failedCount;
+
+        private ProcessingResult(int approvedCount, int failedCount) {
+            this.approvedCount = approvedCount;
+            this.failedCount = failedCount;
+        }
     }
 
     private DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
