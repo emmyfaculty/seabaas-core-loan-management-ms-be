@@ -1,5 +1,7 @@
 package co.peerless.seabaas.enums;
 
 public enum LoanBookingType {
-    BOOKING
+    BOOKING,
+    LIQUIDATION,
+    INTEREST_RATE_MODIFICATION
 }
