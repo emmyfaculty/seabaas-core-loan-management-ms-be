@@ -5,12 +5,7 @@ import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.UserProfileDto;
-import co.peerless.seabaas.dto.AccountingEntryDto;
-import co.peerless.seabaas.dto.AuditMetaInfoDto;
-import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
-import co.peerless.seabaas.dto.OutstandingBalPaidPerScheduleDto;
-import co.peerless.seabaas.dto.ProductResponseDto;
-import co.peerless.seabaas.dto.RepaidAmountsDto;
+import co.peerless.seabaas.dto.*;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
@@ -110,6 +105,7 @@ public class LoanLiquidationService {
     @Autowired
     private LoggerUtil log;
     private final CamsService camsService;
+    private final EmailNotificationService emailNotificationService;
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
@@ -359,6 +355,7 @@ public class LoanLiquidationService {
             "Approved overdraw loan liquidation by ": "Approved full loan liquidation by ";
                 loanActivityNextAction = "CLOSED_PAID_OFF";
 
+                sendLoanLiquidationApprovalNotification(loan, repaidAmountsDto, BigDecimal.ZERO, LiquidationEvent.FULL_LIQUIDATION);
             }
 
             loanLiquidationRepository.save(loanLiquidationModel);
@@ -442,8 +439,13 @@ public class LoanLiquidationService {
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
 
-                responseMessage = handlePartLiquidationApprovedRequest(loanLiquidationModel, loan,
-                        userProfileDto, auditMetaInfoDto);
+                PartialLiquidationResult result = handlePartLiquidationApprovedRequest(loanLiquidationModel, loan, userProfileDto,
+                                auditMetaInfoDto);
+
+                responseMessage = result.getResponseMessage();
+
+                sendLoanLiquidationApprovalNotification(loan, result.getRepaidAmounts(), result.getRemainingOutstandingBalance(),
+                        LiquidationEvent.PARTIAL_LIQUIDATION);
 
                 loanActivityState = "APPROVED PARTIAL LOAN LIQUIDATION";
                 loanActivityComment = "Approved partial loan liquidation by ";
@@ -509,7 +511,7 @@ public class LoanLiquidationService {
 
 
 
-    private String handlePartLiquidationApprovedRequest(LoanLiquidationModel loanLiquidationModel, LoanModel loan,
+    private PartialLiquidationResult handlePartLiquidationApprovedRequest(LoanLiquidationModel loanLiquidationModel, LoanModel loan,
                                          UserProfileDto userProfileDto, AuditMetaInfoDto auditMetaInfoDto) {
 
 
@@ -599,7 +601,15 @@ public class LoanLiquidationService {
         loan.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
         loanRepository.save(loan);
 
-        return "Partial Loan Prepayment request approved.";
+        return PartialLiquidationResult.builder()
+                .repaidAmounts(repaidAmountsDto)
+                .remainingOutstandingBalance(
+                        remainingOutstandingBal.compareTo(BigDecimal.ZERO) < 0
+                                ? BigDecimal.ZERO
+                                : remainingOutstandingBal
+                )
+                .responseMessage("Partial Loan Prepayment request approved.")
+                .build();
     }
 
 
@@ -1208,6 +1218,41 @@ public class LoanLiquidationService {
         List<LoanRepaymentScheduleModel> model1 =  loanOutstandingBalanceDto.getLoanRepaymentSchedule();
 
         loanRepaymentScheduleRepository.saveAll(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
+    }
+
+
+    private BigDecimal calculateTotalLiquidationAmount(RepaidAmountsDto repaidAmountsDto) {
+        if (repaidAmountsDto == null) return BigDecimal.ZERO;
+
+        return Optional.ofNullable(repaidAmountsDto.getRepaidPrincipal()).orElse(BigDecimal.ZERO)
+                .add(Optional.ofNullable(repaidAmountsDto.getRepaidInterest()).orElse(BigDecimal.ZERO))
+                .add(Optional.ofNullable(repaidAmountsDto.getRepaidPenalty()).orElse(BigDecimal.ZERO));
+    }
+
+    private void sendLoanLiquidationApprovalNotification(
+            LoanModel loan,
+            RepaidAmountsDto repaidAmountsDto,
+            BigDecimal remainingOutstandingBalance,
+            LiquidationEvent type) {
+
+        BigDecimal liquidationAmount = calculateTotalLiquidationAmount(repaidAmountsDto);
+
+        LoanLiquidationNotificationDto dto =
+                LoanLiquidationNotificationDto.builder()
+                        .loanId(loan.getLoanId())
+                        .facilityAccountNumber(loan.getLoanAccount())
+                        .customerName(loan.getCustomerName())
+                        .customerEmails(loan.getEmails())
+                        .relationshipOfficerEmail(loan.getRelationshipOfficerEmail())
+                        .relationshipOfficerName(loan.getRelationshipOfficerName())
+                        .facilityType(loan.getProductName())
+                        .liquidationAmount(liquidationAmount)
+                        .outstandingBalance(remainingOutstandingBalance)
+                        .liquidationDate(LocalDate.now())
+                        .liquidationType(type)
+                        .build();
+
+        emailNotificationService.sendLoanLiquidationNotification(dto);
     }
 
 }
