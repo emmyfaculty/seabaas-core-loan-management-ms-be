@@ -1,4 +1,4 @@
-CREATE TABLE lm_loan_liquidation_request (
+CREATE TABLE lm_bulk_loan_liquidation_request (
     lm_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lm_batch_id VARCHAR(255) NOT NULL,
     lm_row_number INT,
@@ -24,6 +24,6 @@ CREATE TABLE lm_loan_liquidation_request (
     lm_date_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     lm_date_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX idx_lm_loan_liquidation_request_batch_id ON lm_loan_liquidation_request (lm_batch_id);
-CREATE INDEX idx_lm_loan_liquidation_request_loan_id ON lm_loan_liquidation_request (lm_loan_id);
-CREATE INDEX idx_lm_loan_liquidation_request_status ON lm_loan_liquidation_request (lm_status);
+CREATE INDEX idx_lm_bulk_loan_liquidation_request_batch_id ON lm_bulk_loan_liquidation_request (lm_batch_id);
+CREATE INDEX idx_lm_bulk_loan_liquidation_request_loan_id ON lm_bulk_loan_liquidation_request (lm_loan_id);
+CREATE INDEX idx_lm_bulk_loan_liquidation_request_status ON lm_bulk_loan_liquidation_request (lm_status);

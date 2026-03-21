@@ -231,4 +231,41 @@ class BulkLoanLiquidationServiceTest {
             assertTrue(thrown.getMessage().contains("Missing required headers"));
         }
     }
+
+    @Test
+    @DisplayName("Should fail row cleanly when loan account does not exist")
+    void processBulkLiquidationUploadFile_LoanNotFound() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "bulk-liquidation.csv",
+                "text/csv",
+                ("Loan Account,Loan Liquidation Type,Liquidation Amount,Liquidation Justification,Loan Account Closure Notification\n" +
+                        "LM404,FULL,1000,Customer requested closure,YES\n").getBytes()
+        );
+
+        when(bulkUploadProperties.getBatchSize()).thenReturn(100);
+        when(documentUploadClient.uploadDocument(any(), eq("AWS_S3"), eq("Others"), eq("LOAN_MANAGEMENT"), eq("")))
+                .thenReturn(DocumentUploadResponse.builder()
+                        .success(true)
+                        .data(DocumentUploadResponse.DocumentData.builder().id("doc-4").build())
+                        .build());
+        when(loanRepository.findByLoanAccount("LM404")).thenReturn(Optional.empty());
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfile);
+
+            List<LoanLiquidationRequestUploadModel> response =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
+
+            assertEquals(1, response.size());
+            assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
+            assertTrue(response.get(0).getStatusDescription().contains("Loan account not found"));
+        }
+    }
 }

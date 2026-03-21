@@ -21,7 +21,7 @@ import java.util.UUID;
 
 @Data
 @Entity
-@Table(name = "lm_loan_liquidation_request")
+@Table(name = "lm_bulk_loan_liquidation_request")
 public class LoanLiquidationRequestUploadModel implements Serializable {
     private static final long serialVersionUID = 1L;
 

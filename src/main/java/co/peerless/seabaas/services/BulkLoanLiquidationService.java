@@ -178,6 +178,7 @@ public class BulkLoanLiquidationService {
         LoanModel loan = null;
         if (request.getLoanAccount() != null) {
             loan = loanRepository.findByLoanAccount(request.getLoanAccount()).orElse(null);
+
             if (loan == null) {
                 errors.add("Loan account not found");
             } else {
@@ -188,12 +189,16 @@ public class BulkLoanLiquidationService {
                 request.setProductName(loan.getProductName());
                 request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : loanType.name());
 
-                if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
-                    errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
+                if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
+                    errors.add(String.format(
+                            "Loan type %s does not match the selected bulk liquidation type %s",
+                            loan.getLoanTypeName(),
+                            loanType.name()
+                    ));
                 }
 
-                if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
-                    errors.add("Loan type does not match the selected bulk liquidation type");
+                if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+                    errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
                 }
             }
         }
