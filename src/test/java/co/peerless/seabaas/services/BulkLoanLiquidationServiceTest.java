@@ -4,6 +4,7 @@ import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
@@ -32,6 +33,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
@@ -390,5 +392,33 @@ class BulkLoanLiquidationServiceTest {
             verify(loanLiquidationService).reviewPartialLoanLiquidation(any());
             verify(bulkLoanSummaryRepository).save(summary);
         }
+    }
+
+    @Test
+    @DisplayName("Should fetch bulk liquidation request rows by batch ID")
+    void fetchBulkLiquidationRequestsByBatchId_Success() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-batch-001");
+        summary.setLoanBookingType(LoanBookingType.LIQUIDATION);
+
+        LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
+        request.setBatchId("liq-batch-001");
+        request.setLoanAccount("LM0001");
+
+        when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findAll(org.mockito.ArgumentMatchers.<Specification<LoanLiquidationRequestUploadModel>>any()))
+                .thenReturn(List.of(request));
+
+        BulkLiquidationSearchCriteria criteria = BulkLiquidationSearchCriteria.builder()
+                .loanAccount("LM0001")
+                .build();
+
+        List<LoanLiquidationRequestUploadModel> response =
+                bulkLoanLiquidationService.fetchBulkLiquidationRequestsByBatchId("liq-batch-001", criteria);
+
+        assertEquals(1, response.size());
+        assertEquals("LM0001", response.get(0).getLoanAccount());
+        assertEquals("liq-batch-001", criteria.getBatchId());
+        assertEquals(false, criteria.getIsDeleted());
     }
 }

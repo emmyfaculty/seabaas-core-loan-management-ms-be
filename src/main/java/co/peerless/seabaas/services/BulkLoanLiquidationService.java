@@ -4,6 +4,7 @@ import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
@@ -24,6 +25,7 @@ import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
+import co.peerless.seabaas.repository.lms.specification.BulkLiquidationRequestSpecification;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.FileUtil;
 import co.peerless.seabaas.util.LoggerUtil;
@@ -142,10 +144,34 @@ public class BulkLoanLiquidationService {
         int failedCount = 0;
 
         if ("APPROVE".equalsIgnoreCase(status)) {
-            ProcessingResult fullResult = processFullLiquidationApprovals(pendingRequests, comment);
-            ProcessingResult partialResult = processPartialLiquidationApprovals(pendingRequests, comment);
+
+            Map<LiquidationEvent, List<LoanLiquidationRequestUploadModel>> grouped =
+                    pendingRequests.stream()
+                            .collect(Collectors.groupingBy(LoanLiquidationRequestUploadModel::getLiquidationType));
+
+            ProcessingResult fullResult = processLiquidationApprovals(
+                    grouped.getOrDefault(LiquidationEvent.FULL_LIQUIDATION, Collections.emptyList()), comment, true);
+            ProcessingResult partialResult = processLiquidationApprovals(
+                    grouped.getOrDefault(LiquidationEvent.PARTIAL_LIQUIDATION, Collections.emptyList()), comment, false);
+
+            // Mark unsupported liquidation types as failed
+            List<LoanLiquidationRequestUploadModel> unsupported = grouped.entrySet().stream()
+                    .filter(e -> e.getKey() != LiquidationEvent.FULL_LIQUIDATION
+                            && e.getKey() != LiquidationEvent.PARTIAL_LIQUIDATION)
+                    .flatMap(e -> e.getValue().stream())
+                    .collect(Collectors.toList());
+            if (!unsupported.isEmpty()) {
+                Timestamp now2 = Timestamp.valueOf(LocalDateTime.now());
+                unsupported.forEach(r -> {
+                    r.setStatus(LoanStatus.FAILED);
+                    r.setStatusDescription("Unsupported liquidation type for bulk approval: " + r.getLiquidationType());
+                    r.setDateUpdated(now2);
+                });
+                loanLiquidationRequestUploadRepository.saveAll(unsupported);
+            }
+
             approvedCount = fullResult.approvedCount + partialResult.approvedCount;
-            failedCount = fullResult.failedCount + partialResult.failedCount;
+            failedCount = fullResult.failedCount + partialResult.failedCount + unsupported.size();
 
             if (failedCount == 0) {
                 summary.setStatus(BulkUploadStatus.APPROVED.name());
@@ -187,6 +213,28 @@ public class BulkLoanLiquidationService {
                 .reviewedById(summary.getReviewedById())
                 .reviewedDate(summary.getReviewedDate())
                 .build();
+    }
+
+    public List<LoanLiquidationRequestUploadModel> fetchBulkLiquidationRequestsByBatchId(
+            String batchId,
+            BulkLiquidationSearchCriteria criteria) {
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
+            throw new BadRequestException("Batch is not a bulk liquidation batch");
+        }
+
+        BulkLiquidationSearchCriteria effectiveCriteria = criteria == null
+                ? BulkLiquidationSearchCriteria.builder().build()
+                : criteria;
+        effectiveCriteria.setBatchId(batchId);
+        if (effectiveCriteria.getIsDeleted() == null) {
+            effectiveCriteria.setIsDeleted(false);
+        }
+
+        return loanLiquidationRequestUploadRepository.findAll(
+                BulkLiquidationRequestSpecification.withSearchCriteria(effectiveCriteria));
     }
 
     private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile, String batchId, LoanTypesEnum loanType) {
@@ -433,20 +481,6 @@ public class BulkLoanLiquidationService {
         summary.setDateUpdated(now);
 
         bulkLoanSummaryRepository.save(summary);
-    }
-
-    private ProcessingResult processFullLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment) {
-        List<LoanLiquidationRequestUploadModel> fullRequests = requests.stream()
-                .filter(request -> request.getLiquidationType() == LiquidationEvent.FULL_LIQUIDATION)
-                .toList();
-        return processLiquidationApprovals(fullRequests, comment, true);
-    }
-
-    private ProcessingResult processPartialLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment) {
-        List<LoanLiquidationRequestUploadModel> partialRequests = requests.stream()
-                .filter(request -> request.getLiquidationType() == LiquidationEvent.PARTIAL_LIQUIDATION)
-                .toList();
-        return processLiquidationApprovals(partialRequests, comment, false);
     }
 
     private ProcessingResult processLiquidationApprovals(List<LoanLiquidationRequestUploadModel> requests, String comment,
