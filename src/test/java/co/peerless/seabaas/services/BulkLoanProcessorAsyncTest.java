@@ -387,8 +387,6 @@ class BulkLoanProcessorAsyncTest {
 
             // Mock for auto-approve path
             when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-            when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                    .thenReturn(mockUserProfile);
             EocDateChangeResponse.Value businessData = createMockBusinessData(LocalDate.now().toString());
             when(camsService.eocDate()).thenReturn(businessData);
             when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
