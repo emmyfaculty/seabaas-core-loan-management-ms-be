@@ -5,6 +5,7 @@ import co.peerless.seabaas.dto.request.DocumentSearchRequest;
 import co.peerless.seabaas.dto.response.DocumentUploadResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.enums.DocumentUploadType;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.DocumentUploadModel;
 import co.peerless.seabaas.services.DocumentUploadService;
@@ -96,20 +97,22 @@ public class DocumentUploadController {
             @RequestParam("documentType") String documentType,
             @Parameter(description = "Name of the service uploading the document", required = true)
             @RequestParam("serviceName") String serviceName,
-            @Parameter(description = "Upload type to categorize the document (e.g., BULK_LOAN_TEMPLATE)", required = true)
-            @RequestParam("uploadType") String uploadType,
+            @Parameter(description = "Upload type to categorize the document", required = true,
+                    schema = @Schema(implementation = DocumentUploadType.class))
+            @RequestParam("uploadType") DocumentUploadType uploadType,
             @Parameter(description = "If true, save the file content in this service DB (lm_document_upload) instead of uploading to DMS")
             @RequestParam(value = "save", required = false, defaultValue = "false") boolean save,
             @Parameter(description = "Optional base64 encoded string of the file")
             @RequestParam(value = "base64String", required = false) String base64String) {
         try {
-            log.info("Processing document: {} with uploadType: {}, saveToDb={}", file.getOriginalFilename(), uploadType, save);
+            String uploadTypeValue = uploadType.name();
+            log.info("Processing document: {} with uploadType: {}, saveToDb={}", file.getOriginalFilename(), uploadTypeValue, save);
 
             DocumentUploadModel savedDocument = save
-                    ? documentUploadService.saveDocumentToDatabase(file, providerName, documentType, serviceName, base64String, uploadType)
-                    : documentUploadService.uploadAndSaveDocument(file, providerName, documentType, serviceName, base64String, uploadType);
+                    ? documentUploadService.saveDocumentToDatabase(file, providerName, documentType, serviceName, base64String, uploadTypeValue)
+                    : documentUploadService.uploadAndSaveDocument(file, providerName, documentType, serviceName, base64String, uploadTypeValue);
 
-            log.info("Document processed successfully with id: {}, uploadType: {}, saveToDb={}", savedDocument.getId(), uploadType, save);
+            log.info("Document processed successfully with id: {}, uploadType: {}, saveToDb={}", savedDocument.getId(), uploadTypeValue, save);
 
             // Convert entity to DTO
             DocumentUploadResponseDto responseDto = documentUploadMapper.toDto(savedDocument);
@@ -145,10 +148,20 @@ public class DocumentUploadController {
         DocumentUploadModel model = documentUploadService.getDocumentUploadById(id);
         byte[] bytes = documentUploadService.getSavedDocumentBytes(id);
 
+        String filename = resolveDownloadFilename(model);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(bytes);
+    }
+
+    private String resolveDownloadFilename(DocumentUploadModel model) {
         String sourceName = model.getOriginalFilename();
         if (sourceName == null || sourceName.isBlank()) {
             sourceName = model.getFileName();
         }
+
         String extension = "";
         if (sourceName != null) {
             int extensionIndex = sourceName.lastIndexOf('.');
@@ -156,12 +169,25 @@ public class DocumentUploadController {
                 extension = sourceName.substring(extensionIndex);
             }
         }
-        String filename = "Bulk loan booking" + extension;
 
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(bytes);
+        String uploadType = model.getUploadType();
+        if (DocumentUploadType.BULK_LOAN_TEMPLATE.name().equals(uploadType)) {
+            return "Bulk loan booking" + extension;
+        }
+        if (DocumentUploadType.BULK_LOAN_LIQUIDATION_TEMPLATE.name().equals(uploadType)) {
+            return "Bulk loan liquidation" + extension;
+        }
+        if (DocumentUploadType.BULK_LOAN_INTEREST_RATE_CHANGE_TEMPLATE.name().equals(uploadType)) {
+            return "Bulk loan interest rate modification" + extension;
+        }
+
+        if (model.getOriginalFilename() != null && !model.getOriginalFilename().isBlank()) {
+            return model.getOriginalFilename();
+        }
+        if (model.getFileName() != null && !model.getFileName().isBlank()) {
+            return model.getFileName();
+        }
+        return "document";
     }
 
     @Operation(
@@ -190,13 +216,14 @@ public class DocumentUploadController {
             )
     })
     @GetMapping("/bulk-loan-template/latest")
-    public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate() {
+    public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate(
+            @RequestParam(value = "uploadType", defaultValue = "BULK_LOAN_TEMPLATE") DocumentUploadType uploadType) {
         try {
-            log.info("Fetching latest bulk loan template");
+            log.info("Fetching latest template for uploadType: {}", uploadType);
 
-            DocumentUploadModel latestTemplate = documentUploadService.getLatestBulkLoanTemplate();
+            DocumentUploadModel latestTemplate = documentUploadService.getLatestDocumentByUploadType(uploadType.name());
 
-            log.info("Latest bulk loan template retrieved with id: {}", latestTemplate.getId());
+            log.info("Latest template retrieved with id: {} for uploadType: {}", latestTemplate.getId(), uploadType);
 
             // Convert entity to DTO
             DocumentUploadResponseDto responseDto = documentUploadMapper.toDto(latestTemplate);
@@ -205,8 +232,8 @@ public class DocumentUploadController {
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error fetching latest bulk loan template: {}", e.getMessage(), e);
-            throw new BadRequestException("Error fetching latest bulk loan template: " + e.getMessage());
+            log.error("Error fetching latest template for uploadType {}: {}", uploadType, e.getMessage(), e);
+            throw new BadRequestException("Error fetching latest template: " + e.getMessage());
         }
     }
 
