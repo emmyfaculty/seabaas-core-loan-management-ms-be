@@ -1,7 +1,6 @@
 CREATE TABLE lm_bulk_loan_liquidation_request (
     lm_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lm_batch_id VARCHAR(255) NOT NULL,
-    lm_row_number INT,
     lm_loan_id VARCHAR(100),
     lm_loan_account VARCHAR(50),
     lm_customer_id VARCHAR(100),

@@ -102,7 +102,7 @@ public class BulkLiquidationRequestSpecification {
                 predicates.add(criteriaBuilder.equal(root.get("isDeleted"), criteria.getIsDeleted()));
             }
 
-            query.orderBy(criteriaBuilder.desc(root.get("dateCreated")));
+            query.orderBy(criteriaBuilder.asc(root.get("dateCreated")));
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
     }

@@ -290,7 +290,6 @@ public class BulkLoanLiquidationService {
                 LoanLiquidationRequestUploadModel request = parseLiquidationRow(
                         values,
                         finalHeaderMap,
-                        dataRowNumber,
                         batchId,
                         loanType,
                         loansByAccount,
@@ -311,14 +310,12 @@ public class BulkLoanLiquidationService {
 
     private LoanLiquidationRequestUploadModel parseLiquidationRow(String[] values,
                                                                   Map<String, Integer> headerMap,
-                                                                  int rowNumber,
                                                                   String batchId,
                                                                   LoanTypesEnum loanType,
                                                                   Map<String, LoanModel> loansByAccount,
                                                                   Set<String> duplicateLoanAccounts) {
         LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
         request.setBatchId(batchId);
-        request.setRowNumber(rowNumber);
         request.setLoanType(loanType.name());
         request.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         request.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));

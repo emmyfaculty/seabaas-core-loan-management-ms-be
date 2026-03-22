@@ -36,9 +36,6 @@ public class LoanLiquidationRequestUploadModel implements Serializable {
     @Column(name = "lm_batch_id", nullable = false)
     private String batchId;
 
-    @Column(name = "lm_row_number")
-    private Integer rowNumber;
-
     @Column(name = "lm_loan_id")
     private UUID loanId;
 
