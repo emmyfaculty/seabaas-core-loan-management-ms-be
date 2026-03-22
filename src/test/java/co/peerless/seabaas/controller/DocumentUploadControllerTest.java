@@ -4,6 +4,7 @@ import co.peerless.seabaas.dto.mapper.DocumentUploadMapper;
 import co.peerless.seabaas.dto.request.DocumentSearchRequest;
 import co.peerless.seabaas.dto.response.DocumentUploadResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.enums.DocumentUploadType;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.DocumentUploadModel;
 import co.peerless.seabaas.services.DocumentUploadService;
@@ -107,7 +108,7 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "Others",
                             "loan management",
-                            "BULK_LOAN_TEMPLATE",
+                            DocumentUploadType.BULK_LOAN_TEMPLATE,
                             false,
                             null
                     );
@@ -165,7 +166,7 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "Others",
                             "loan management",
-                            "BULK_LOAN_TEMPLATE",
+                            DocumentUploadType.BULK_LOAN_TEMPLATE,
                             false,
                             base64String
                     );
@@ -195,7 +196,7 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "Others",
                             "loan management",
-                            "BULK_LOAN_TEMPLATE",
+                            DocumentUploadType.BULK_LOAN_TEMPLATE,
                             false,
                             null
                     ));
@@ -217,7 +218,7 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "InvalidType",
                             "loan management",
-                            "BULK_LOAN_TEMPLATE",
+                            DocumentUploadType.BULK_LOAN_TEMPLATE,
                             false,
                             null
                     ));
@@ -251,7 +252,7 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "Others",
                             "loan management",
-                            "BULK_LOAN_TEMPLATE",
+                            DocumentUploadType.BULK_LOAN_TEMPLATE,
                             false,
                             null
                     );
@@ -263,20 +264,20 @@ class DocumentUploadControllerTest {
         }
 
         @Test
-        @DisplayName("Should successfully upload document with different upload type")
+        @DisplayName("Should successfully upload document with OTHERS upload type")
         void uploadDocument_DifferentUploadType() {
             UUID documentUuid = UUID.randomUUID();
             DocumentUploadModel savedDocument = DocumentUploadModel.builder()
                     .id(documentUuid)
                     .documentId("doc-id")
-                    .uploadType("SUPPORTING_DOCUMENT")
+                    .uploadType("OTHERS")
                     .success(true)
                     .build();
 
             DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
                     .id(documentUuid)
                     .documentId("doc-id")
-                    .uploadType("SUPPORTING_DOCUMENT")
+                    .uploadType("OTHERS")
                     .success(true)
                     .build();
 
@@ -290,13 +291,13 @@ class DocumentUploadControllerTest {
                             "AWS_S3",
                             "Others",
                             "loan management",
-                            "SUPPORTING_DOCUMENT",
+                            DocumentUploadType.OTHERS,
                             false,
                             null
                     );
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertEquals("SUPPORTING_DOCUMENT", response.getBody().getData().getUploadType());
+            assertEquals("OTHERS", response.getBody().getData().getUploadType());
 
             verify(documentUploadService).uploadAndSaveDocument(
                     eq(templateFile),
@@ -304,7 +305,7 @@ class DocumentUploadControllerTest {
                     eq("Others"),
                     eq("loan management"),
                     eq(null),
-                    eq("SUPPORTING_DOCUMENT")
+                    eq("OTHERS")
             );
             verify(documentUploadMapper).toDto(savedDocument);
         }
@@ -424,6 +425,99 @@ class DocumentUploadControllerTest {
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
             assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+        }
+    }
+
+    @Nested
+    @DisplayName("Download Saved Document Endpoint Tests")
+    class DownloadSavedDocumentTests {
+
+        @Test
+        @DisplayName("Should use bulk loan booking label for bulk loan template downloads")
+        void downloadSavedDocument_UsesBulkLoanBookingFilename() {
+            UUID documentId = UUID.randomUUID();
+            DocumentUploadModel model = DocumentUploadModel.builder()
+                    .id(documentId)
+                    .uploadType("BULK_LOAN_TEMPLATE")
+                    .originalFilename("template.csv")
+                    .fileName("stored-template.csv")
+                    .build();
+
+            when(documentUploadService.getDocumentUploadById(documentId)).thenReturn(model);
+            when(documentUploadService.getSavedDocumentBytes(documentId)).thenReturn("test".getBytes());
+
+            ResponseEntity<byte[]> response = documentUploadController.downloadSavedDocument(documentId);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("attachment; filename=\"Bulk loan booking.csv\"",
+                    response.getHeaders().getFirst("Content-Disposition"));
+            assertArrayEquals("test".getBytes(), response.getBody());
+        }
+
+        @Test
+        @DisplayName("Should use bulk loan liquidation label for liquidation template downloads")
+        void downloadSavedDocument_UsesBulkLoanLiquidationFilename() {
+            UUID documentId = UUID.randomUUID();
+            DocumentUploadModel model = DocumentUploadModel.builder()
+                    .id(documentId)
+                    .uploadType("BULK_LOAN_LIQUIDATION_TEMPLATE")
+                    .originalFilename("template.csv")
+                    .fileName("stored-template.csv")
+                    .build();
+
+            when(documentUploadService.getDocumentUploadById(documentId)).thenReturn(model);
+            when(documentUploadService.getSavedDocumentBytes(documentId)).thenReturn("test".getBytes());
+
+            ResponseEntity<byte[]> response = documentUploadController.downloadSavedDocument(documentId);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("attachment; filename=\"Bulk loan liquidation.csv\"",
+                    response.getHeaders().getFirst("Content-Disposition"));
+            assertArrayEquals("test".getBytes(), response.getBody());
+        }
+
+        @Test
+        @DisplayName("Should use interest rate modification label for interest change template downloads")
+        void downloadSavedDocument_UsesInterestRateModificationFilename() {
+            UUID documentId = UUID.randomUUID();
+            DocumentUploadModel model = DocumentUploadModel.builder()
+                    .id(documentId)
+                    .uploadType("BULK_LOAN_INTEREST_RATE_CHANGE_TEMPLATE")
+                    .originalFilename("template.csv")
+                    .fileName("stored-template.csv")
+                    .build();
+
+            when(documentUploadService.getDocumentUploadById(documentId)).thenReturn(model);
+            when(documentUploadService.getSavedDocumentBytes(documentId)).thenReturn("test".getBytes());
+
+            ResponseEntity<byte[]> response = documentUploadController.downloadSavedDocument(documentId);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("attachment; filename=\"Bulk loan interest rate modification.csv\"",
+                    response.getHeaders().getFirst("Content-Disposition"));
+            assertArrayEquals("test".getBytes(), response.getBody());
+        }
+
+        @Test
+        @DisplayName("Should fall back to original filename for other upload types")
+        void downloadSavedDocument_FallsBackToOriginalFilename() {
+            UUID documentId = UUID.randomUUID();
+            DocumentUploadModel model = DocumentUploadModel.builder()
+                    .id(documentId)
+                    .uploadType("OTHERS")
+                    .originalFilename("customer-supporting-doc.pdf")
+                    .fileName("stored-template.pdf")
+                    .build();
+
+            when(documentUploadService.getDocumentUploadById(documentId)).thenReturn(model);
+            when(documentUploadService.getSavedDocumentBytes(documentId)).thenReturn("test".getBytes());
+
+            ResponseEntity<byte[]> response = documentUploadController.downloadSavedDocument(documentId);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("attachment; filename=\"customer-supporting-doc.pdf\"",
+                    response.getHeaders().getFirst("Content-Disposition"));
+            assertArrayEquals("test".getBytes(), response.getBody());
         }
     }
 
