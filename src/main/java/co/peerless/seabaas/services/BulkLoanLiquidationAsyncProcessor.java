@@ -1,7 +1,7 @@
 package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
-import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
+import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.BulkUploadStatus;
@@ -13,10 +13,12 @@ import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
-import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import co.peerless.seabaas.util.TokenContextHolder;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -37,28 +39,25 @@ public class BulkLoanLiquidationAsyncProcessor {
     private final LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository;
     private final LoanLiquidationService loanLiquidationService;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
 
     public BulkLoanLiquidationAsyncProcessor(LoggerUtil log,
                                              BulkLoanSummaryRepository bulkLoanSummaryRepository,
                                              LoanLiquidationRequestUploadRepository loanLiquidationRequestUploadRepository,
                                              LoanLiquidationService loanLiquidationService,
-                                             SystemUserAuthenticationService systemUserAuthenticationService,
-                                             RetrieveUserDetailsService retrieveUserDetailsService) {
+                                             SystemUserAuthenticationService systemUserAuthenticationService) {
         this.log = log;
         this.bulkLoanSummaryRepository = bulkLoanSummaryRepository;
         this.loanLiquidationRequestUploadRepository = loanLiquidationRequestUploadRepository;
         this.loanLiquidationService = loanLiquidationService;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
-        this.retrieveUserDetailsService = retrieveUserDetailsService;
     }
 
     @Async("asyncTaskExecutor")
-    public void processBulkLiquidationApprovalAsync(String batchId, String comment) {
+    public void processBulkLiquidationApprovalAsync(String batchId, String comment, UserProfileDto approverProfile) {
         try {
             String accessToken = systemUserAuthenticationService.getSystemUserToken();
             TokenContextHolder.setSystemToken(accessToken);
-            CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, accessToken);
+            setApprovalSecurityContext(approverProfile, accessToken);
 
             BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                     .orElseThrow(() -> new IllegalStateException("Batch not found with ID: " + batchId));
@@ -195,6 +194,26 @@ public class BulkLoanLiquidationAsyncProcessor {
             return BulkUploadStatus.FAILED.name();
         }
         return BulkUploadStatus.APPROVED.name();
+    }
+
+    private void setApprovalSecurityContext(UserProfileDto approverProfile, String systemToken) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        List<SimpleGrantedAuthority> authorities = approverProfile.getPermissions() != null
+                ? approverProfile.getPermissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList())
+                : new ArrayList<>();
+
+        if (Boolean.TRUE.equals(approverProfile.getIs_superuser())
+                && authorities.stream().noneMatch(auth -> "SUPER_ADMIN".equals(auth.getAuthority()))) {
+            authorities.add(new SimpleGrantedAuthority("SUPER_ADMIN"));
+        }
+
+        UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                approverProfile,
+                systemToken,
+                authorities
+        );
+        context.setAuthentication(authenticationToken);
+        SecurityContextHolder.setContext(context);
     }
 
     private static class ProcessingResult {

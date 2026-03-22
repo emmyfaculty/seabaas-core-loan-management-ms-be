@@ -164,7 +164,7 @@ public class BulkLoanLiquidationService {
             summary.setDateUpdated(now);
             bulkLoanSummaryRepository.save(summary);
 
-            bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync(batchId, comment);
+            bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync(batchId, comment, currentUserProfile);
 
             return BulkLoanApprovalResponse.builder()
                     .batchId(batchId)

@@ -1,7 +1,6 @@
 package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
-import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -13,7 +12,6 @@ import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
-import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.LoggerUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,16 +19,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,9 +50,6 @@ class BulkLoanLiquidationAsyncProcessorTest {
 
     @Mock
     private SystemUserAuthenticationService systemUserAuthenticationService;
-
-    @Mock
-    private RetrieveUserDetailsService retrieveUserDetailsService;
 
     @InjectMocks
     private BulkLoanLiquidationAsyncProcessor bulkLoanLiquidationAsyncProcessor;
@@ -83,6 +79,14 @@ class BulkLoanLiquidationAsyncProcessorTest {
         LoanLiquidationModel partialLiquidationModel = new LoanLiquidationModel();
         partialLiquidationModel.setLoanRequestId(UUID.randomUUID());
 
+        UserProfileDto approver = new UserProfileDto();
+        approver.setId(UUID.randomUUID());
+        approver.setFirstname("Actual");
+        approver.setLastname("Approver");
+        approver.setPermissions(List.of("AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"));
+        AtomicReference<Object> capturedPrincipal = new AtomicReference<>();
+        AtomicReference<Object> capturedCredentials = new AtomicReference<>();
+
         when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("system-token");
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
         when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.PENDING_APPROVAL))
@@ -90,17 +94,16 @@ class BulkLoanLiquidationAsyncProcessorTest {
         when(loanLiquidationService.createLiquidationRequestForBulkApproval(fullRequest)).thenReturn(fullLiquidationModel);
         when(loanLiquidationService.createLiquidationRequestForBulkApproval(partialRequest)).thenReturn(partialLiquidationModel);
         when(loanLiquidationService.reviewFullLoanLiquidation(any(RequestReviewDto.class)))
-                .thenReturn(new ResponseBodyWrapperDto<>(null, "Full Loan Prepayment request approved"));
+                .thenAnswer(invocation -> {
+                    capturedPrincipal.set(SecurityContextHolder.getContext().getAuthentication().getPrincipal());
+                    capturedCredentials.set(SecurityContextHolder.getContext().getAuthentication().getCredentials());
+                    return new ResponseBodyWrapperDto<>(null, "Full Loan Prepayment request approved");
+                });
         when(loanLiquidationService.reviewPartialLoanLiquidation(any(RequestReviewDto.class)))
                 .thenReturn(new ResponseBodyWrapperDto<>(null, "Partial Loan Prepayment request approved."));
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
-            commonUtilMock.when(() -> CommonUtil.setSecurityContextDetails(retrieveUserDetailsService, "system-token"))
-                    .thenAnswer(invocation -> null);
-
-            bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync("liq-batch-001", "Approved");
-        }
+        bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync("liq-batch-001", "Approved", approver);
 
         assertEquals(LoanStatus.APPROVED, fullRequest.getStatus());
         assertEquals(LoanStatus.APPROVED, partialRequest.getStatus());
@@ -111,5 +114,8 @@ class BulkLoanLiquidationAsyncProcessorTest {
         assertEquals(BulkUploadStatus.APPROVED.name(), savedSummary.getStatus());
         assertEquals(2, savedSummary.getSuccessfulCount());
         assertEquals(0, savedSummary.getFailedCount());
+        assertEquals(approver, capturedPrincipal.get());
+        assertEquals("system-token", capturedCredentials.get());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

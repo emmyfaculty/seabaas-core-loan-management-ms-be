@@ -378,7 +378,7 @@ class BulkLoanLiquidationServiceTest {
             assertEquals(LoanStatus.PENDING_APPROVAL, fullRequest.getStatus());
             assertEquals(LoanStatus.PENDING_APPROVAL, partialRequest.getStatus());
             assertEquals(BulkUploadStatus.APPROVING.name(), summary.getStatus());
-            verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationApprovalAsync("liq-batch-001", "Approved for processing");
+            verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationApprovalAsync("liq-batch-001", "Approved for processing", reviewer);
             verify(bulkLoanSummaryRepository).save(summary);
         }
     }
