@@ -82,6 +82,9 @@ class BulkLoanLiquidationServiceTest {
     @Mock
     private LoanLiquidationService loanLiquidationService;
 
+    @Mock
+    private BulkLoanLiquidationAsyncProcessor bulkLoanLiquidationAsyncProcessor;
+
     @InjectMocks
     private BulkLoanLiquidationService bulkLoanLiquidationService;
 
@@ -326,7 +329,7 @@ class BulkLoanLiquidationServiceTest {
     }
 
     @Test
-    @DisplayName("Should process full and partial bulk liquidation approvals separately")
+    @DisplayName("Should start bulk liquidation approval asynchronously")
     void processBulkLiquidationApproval_Success() {
         BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setBatchId("liq-batch-001");
@@ -350,24 +353,10 @@ class BulkLoanLiquidationServiceTest {
         partialRequest.setLiquidationJustification("Partial liquidation");
         partialRequest.setStatus(LoanStatus.VALIDATED);
 
-        LoanLiquidationModel fullLiquidationModel = new LoanLiquidationModel();
-        fullLiquidationModel.setLoanRequestId(UUID.randomUUID());
-
-        LoanLiquidationModel partialLiquidationModel = new LoanLiquidationModel();
-        partialLiquidationModel.setLoanRequestId(UUID.randomUUID());
-
-        when(bulkLoanSummaryRepository.findByBatchIdAndStatus("liq-batch-001", BulkUploadStatus.VALIDATED.name()))
+        when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001"))
                 .thenReturn(Optional.of(summary));
         when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
                 .thenReturn(List.of(fullRequest, partialRequest));
-        when(loanLiquidationService.createLiquidationRequestForBulkApproval(fullRequest))
-                .thenReturn(fullLiquidationModel);
-        when(loanLiquidationService.createLiquidationRequestForBulkApproval(partialRequest))
-                .thenReturn(partialLiquidationModel);
-        when(loanLiquidationService.reviewFullLoanLiquidation(any()))
-                .thenReturn(new ResponseBodyWrapperDto<>(null, "Full Loan Prepayment request approved"));
-        when(loanLiquidationService.reviewPartialLoanLiquidation(any()))
-                .thenReturn(new ResponseBodyWrapperDto<>(null, "Partial Loan Prepayment request approved."));
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto reviewer = new UserProfileDto();
@@ -384,12 +373,12 @@ class BulkLoanLiquidationServiceTest {
                     "Approved for processing"
             );
 
-            assertEquals(2, response.getApprovedCount());
+            assertEquals(0, response.getApprovedCount());
             assertEquals(0, response.getFailedCount());
-            assertEquals(LoanStatus.APPROVED, fullRequest.getStatus());
-            assertEquals(LoanStatus.APPROVED, partialRequest.getStatus());
-            verify(loanLiquidationService).reviewFullLoanLiquidation(any());
-            verify(loanLiquidationService).reviewPartialLoanLiquidation(any());
+            assertEquals(LoanStatus.PENDING_APPROVAL, fullRequest.getStatus());
+            assertEquals(LoanStatus.PENDING_APPROVAL, partialRequest.getStatus());
+            assertEquals(BulkUploadStatus.APPROVING.name(), summary.getStatus());
+            verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationApprovalAsync("liq-batch-001", "Approved for processing");
             verify(bulkLoanSummaryRepository).save(summary);
         }
     }

@@ -148,9 +148,9 @@ class LoanLiquidationControllerTest {
         BulkLoanApprovalResponse approvalResponse = BulkLoanApprovalResponse.builder()
                 .batchId("liq-batch-001")
                 .totalCount(2)
-                .approvedCount(2)
+                .approvedCount(0)
                 .failedCount(0)
-                .message("Processed 2 bulk liquidation requests: 2 approved, 0 failed")
+                .message("Bulk liquidation approval has started asynchronously")
                 .build();
 
         when(bulkLoanLiquidationService.processBulkLiquidationApproval("liq-batch-001", "APPROVE",
@@ -162,7 +162,7 @@ class LoanLiquidationControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals("liq-batch-001", response.getBody().getData().getBatchId());
-        assertEquals(2, response.getBody().getData().getApprovedCount());
+        assertEquals(0, response.getBody().getData().getApprovedCount());
 
         verify(bulkLoanLiquidationService).processBulkLiquidationApproval("liq-batch-001", "APPROVE",
                 "Approved for processing");
