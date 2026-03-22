@@ -2,8 +2,6 @@ package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.dms.DocumentUploadClient;
-import co.peerless.seabaas.client.user.DecodeDto;
-import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
@@ -74,9 +72,6 @@ class BulkLoanServiceTest {
     private SystemUserAuthenticationService systemUserAuthenticationService;
 
     @Mock
-    private RetrieveUserDetailsService retrieveUserDetailsService;
-
-    @Mock
     private BulkLoanRequestRepository bulkLoanRequestRepository;
 
     @Mock
@@ -123,7 +118,7 @@ class BulkLoanServiceTest {
                 when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                         .thenReturn(5L);
                 doNothing().when(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
-                        anyString(), anyString(), anyString(), anyString(), any(UUID.class), anyBoolean());
+                        anyString(), anyString(), any(UserProfileDto.class), anyBoolean());
 
                 BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanReview(testBatchId, "Test comment");
 
@@ -135,7 +130,7 @@ class BulkLoanServiceTest {
                 assertTrue(response.getMessage().contains("Review initiated"));
 
                 verify(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
-                        eq(testBatchId), eq("Test comment"), anyString(), anyString(), any(UUID.class), eq(false));
+                        eq(testBatchId), eq("Test comment"), eq(mockUserProfile), eq(false));
             }
         }
 
@@ -152,7 +147,7 @@ class BulkLoanServiceTest {
                 when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
                         .thenReturn(3L);
                 doNothing().when(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
-                        anyString(), any(), anyString(), anyString(), any(UUID.class), anyBoolean());
+                        anyString(), any(), any(UserProfileDto.class), anyBoolean());
 
                 BulkLoanApprovalResponse response = bulkLoanService.processBulkLoanReview(testBatchId, null);
 
@@ -160,7 +155,7 @@ class BulkLoanServiceTest {
                 assertEquals(3, response.getTotalCount());
 
                 verify(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
-                        eq(testBatchId), isNull(), anyString(), anyString(), any(UUID.class), eq(true));
+                        eq(testBatchId), isNull(), eq(mockUserProfile), eq(true));
             }
         }
 
@@ -175,7 +170,7 @@ class BulkLoanServiceTest {
 
             assertTrue(exception.getMessage().contains("Batch not found or not in VALIDATED status"));
             verify(bulkLoanProcessorAsync, never()).processBulkLoanReviewAsync(
-                    anyString(), any(), anyString(), anyString(), any(UUID.class), anyBoolean());
+                    anyString(), any(), any(UserProfileDto.class), anyBoolean());
         }
 
         @Test
@@ -206,7 +201,7 @@ class BulkLoanServiceTest {
                         .thenReturn(5L);
                 doThrow(new RuntimeException("Async processing error"))
                         .when(bulkLoanProcessorAsync).processBulkLoanReviewAsync(
-                                anyString(), anyString(), anyString(), anyString(), any(UUID.class), anyBoolean());
+                                anyString(), anyString(), any(UserProfileDto.class), anyBoolean());
 
                 BadRequestException exception = assertThrows(BadRequestException.class,
                         () -> bulkLoanService.processBulkLoanReview(testBatchId, "comment"));
@@ -233,10 +228,6 @@ class BulkLoanServiceTest {
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
-                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                        .thenReturn(mockUserProfile);
-
                 EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
                 businessData.setDate(LocalDate.now().toString());
                 when(camsService.eocDate()).thenReturn(businessData);
@@ -258,7 +249,7 @@ class BulkLoanServiceTest {
                 assertEquals("Test User", response.getReviewedBy());
 
                 verify(bulkLoanProcessorAsync, times(3)).processBulkLoanApproval(
-                        any(BulkLoanRequestModel.class), any(UserProfileDto.class), eq("Approved"), any(LocalDate.class));
+                        any(BulkLoanRequestModel.class), eq(mockUserProfile), eq("Approved"), any(LocalDate.class));
             }
         }
 
@@ -275,10 +266,6 @@ class BulkLoanServiceTest {
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
-                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                        .thenReturn(mockUserProfile);
-
                 EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
                 businessData.setDate(LocalDate.now().toString());
                 when(camsService.eocDate()).thenReturn(businessData);
@@ -345,10 +332,6 @@ class BulkLoanServiceTest {
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
-                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                        .thenReturn(mockUserProfile);
-
                 EocDateChangeResponse.Value businessData = new EocDateChangeResponse.Value();
                 businessData.setDate(LocalDate.now().toString());
                 when(camsService.eocDate()).thenReturn(businessData);
@@ -373,9 +356,6 @@ class BulkLoanServiceTest {
                         .thenReturn(Optional.of(summary));
                 when(bulkLoanRequestRepository.findByBatchIdAndStatus(testBatchId, LoanStatus.PENDING_APPROVAL))
                         .thenReturn(bulkLoanRequests);
-                when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("test-token");
-                when(retrieveUserDetailsService.decodeTokenToUserDetails(any(DecodeDto.class), anyString()))
-                        .thenReturn(mockUserProfile);
                 when(camsService.eocDate()).thenReturn(null);
 
                 BadRequestException exception = assertThrows(BadRequestException.class,

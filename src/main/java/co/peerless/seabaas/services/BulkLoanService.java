@@ -2,8 +2,6 @@ package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.dms.DocumentUploadClient;
-import co.peerless.seabaas.client.user.DecodeDto;
-import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.request.BulkLoanSearchCriteria;
@@ -79,7 +77,6 @@ public class BulkLoanService {
     private final DocumentUploadClient documentUploadClient;
     private final BulkLoanProcessorAsync bulkLoanProcessorAsync;
     private final SystemUserAuthenticationService systemUserAuthenticationService;
-    private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final BulkLoanRequestRepository bulkLoanRequestRepository;
     private final CamsService camsService;
 
@@ -90,7 +87,6 @@ public class BulkLoanService {
                            DocumentUploadClient documentUploadClient,
                            BulkLoanProcessorAsync bulkLoanProcessorAsync,
                            SystemUserAuthenticationService systemUserAuthenticationService,
-                           RetrieveUserDetailsService retrieveUserDetailsService,
                            BulkLoanRequestRepository bulkLoanRequestRepository,
                            CamsService camsService) {
         this.repository = repository;
@@ -99,7 +95,6 @@ public class BulkLoanService {
         this.documentUploadClient = documentUploadClient;
         this.bulkLoanProcessorAsync = bulkLoanProcessorAsync;
         this.systemUserAuthenticationService = systemUserAuthenticationService;
-        this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.bulkLoanRequestRepository = bulkLoanRequestRepository;
         this.camsService = camsService;
     }
@@ -1019,16 +1014,12 @@ public class BulkLoanService {
         }
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        String reviewer = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
-        String reviewerBranch = userProfile.getBranch();
         boolean isSuperUser = Boolean.TRUE.equals(userProfile.getIs_superuser());
         try {
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
                     batchId,
                     comment,
-                    reviewer,
-                    reviewerBranch,
-                    userProfile.getId(),
+                    userProfile,
                     isSuperUser
             );
             log.info("Async review processing initiated for batchId: {} with {} validated loans, isSuperUser: {}", batchId, validatedCount, isSuperUser);
@@ -1069,79 +1060,77 @@ public class BulkLoanService {
                     .build();
         }
 
-        // Get user profile for approval
         String accessToken = systemUserAuthenticationService.getSystemUserToken();
         TokenContextHolder.setSystemToken(accessToken);
-        DecodeDto decodeDto = new DecodeDto();
-        decodeDto.setToken(accessToken);
-        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+        try {
+            UserProfileDto currentUserProfile = CommonUtil.getCurrentUserProfile();
+            String reviewerName = String.format("%s %s", currentUserProfile.getFirstname(), currentUserProfile.getLastname());
 
-        // Get current user profile for reviewer information
-        UserProfileDto currentUserProfile = CommonUtil.getCurrentUserProfile();
-        String reviewerName = String.format("%s %s", currentUserProfile.getFirstname(), currentUserProfile.getLastname());
-
-        int approvedCount = 0;
-        int failedCount = 0;
-        EocDateChangeResponse.Value businessData = camsService.eocDate();
-        if (businessData == null || businessData.getDate() == null) {
-            throw new BadRequestException("Error retrieving business date");
-        }
-        LocalDate businessDate = LocalDate.parse(businessData.getDate());
-        summary.setReviewedBy(reviewerName);
-        summary.setReviewedById(currentUserProfile.getId());
-        summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
-        if ("APPROVE".equalsIgnoreCase(status)) {
-            for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
-                try {
-                    bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, userProfile, comment, businessDate);
-                    approvedCount++;
-                    log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
-                } catch (Exception e) {
-                    failedCount++;
-                    log.error("Failed to approve bulk loan request {}: {}", bulkLoanRequest.getRequestId(), e.getMessage(), e);
+            int approvedCount = 0;
+            int failedCount = 0;
+            EocDateChangeResponse.Value businessData = camsService.eocDate();
+            if (businessData == null || businessData.getDate() == null) {
+                throw new BadRequestException("Error retrieving business date");
+            }
+            LocalDate businessDate = LocalDate.parse(businessData.getDate());
+            summary.setReviewedBy(reviewerName);
+            summary.setReviewedById(currentUserProfile.getId());
+            summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
+            if ("APPROVE".equalsIgnoreCase(status)) {
+                for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
+                    try {
+                        bulkLoanProcessorAsync.processBulkLoanApproval(bulkLoanRequest, currentUserProfile, comment, businessDate);
+                        approvedCount++;
+                        log.info("Successfully approved bulk loan request: {}", bulkLoanRequest.getRequestId());
+                    } catch (Exception e) {
+                        failedCount++;
+                        log.error("Failed to approve bulk loan request {}: {}", bulkLoanRequest.getRequestId(), e.getMessage(), e);
+                    }
                 }
+
+                // Update summary status
+                if (failedCount == 0) {
+                    summary.setStatus(BulkUploadStatus.APPROVED.name());
+                } else if (approvedCount == 0) {
+                    summary.setStatus(BulkUploadStatus.FAILED.name());
+                }
+
+            } else if ("REJECT".equalsIgnoreCase(status)) {
+                for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
+                    bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
+                    bulkLoanRequest.setFailureReason(comment != null && !comment.trim().isEmpty()
+                            ? comment : "Bulk loan request rejected");
+                    bulkLoanRequestRepository.save(bulkLoanRequest);
+                    failedCount++;
+                }
+                summary.setStatus(BulkUploadStatus.REJECTED.name());
+            } else {
+                throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
             }
 
-            // Update summary status
-            if (failedCount == 0) {
-                summary.setStatus(BulkUploadStatus.APPROVED.name());
-            } else if (approvedCount == 0) {
-                summary.setStatus(BulkUploadStatus.FAILED.name());
-            }
+            summary.setSuccessfulCount(approvedCount);
+            summary.setFailedCount(failedCount);
+            summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+            bulkLoanSummaryRepository.save(summary);
 
-        } else if ("REJECT".equalsIgnoreCase(status)) {
-            for (BulkLoanRequestModel bulkLoanRequest : bulkLoanRequests) {
-                bulkLoanRequest.setStatus(LoanStatus.CLOSED_REJECTED);
-                bulkLoanRequest.setFailureReason(comment != null && !comment.trim().isEmpty()
-                        ? comment : "Bulk loan request rejected");
-                bulkLoanRequestRepository.save(bulkLoanRequest);
-                failedCount++;
-            }
-            summary.setStatus(BulkUploadStatus.REJECTED.name());
-        } else {
-            throw new BadRequestException("Invalid status. Must be APPROVE or REJECT");
+            String message = String.format("Processed %d bulk loan requests: %d approved, %d failed",
+                    bulkLoanRequests.size(), approvedCount, failedCount);
+
+            log.info("Bulk loan approval completed for batchId {}: {}", batchId, message);
+
+            return BulkLoanApprovalResponse.builder()
+                    .batchId(batchId)
+                    .totalCount(bulkLoanRequests.size())
+                    .approvedCount(approvedCount)
+                    .failedCount(failedCount)
+                    .message(message)
+                    .reviewedBy(summary.getReviewedBy())
+                    .reviewedById(summary.getReviewedById())
+                    .reviewedDate(summary.getReviewedDate())
+                    .build();
+        } finally {
+            TokenContextHolder.clear();
         }
-
-        summary.setSuccessfulCount(approvedCount);
-        summary.setFailedCount(failedCount);
-        summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
-        bulkLoanSummaryRepository.save(summary);
-
-        String message = String.format("Processed %d bulk loan requests: %d approved, %d failed",
-                bulkLoanRequests.size(), approvedCount, failedCount);
-
-        log.info("Bulk loan approval completed for batchId {}: {}", batchId, message);
-
-        return BulkLoanApprovalResponse.builder()
-                .batchId(batchId)
-                .totalCount(bulkLoanRequests.size())
-                .approvedCount(approvedCount)
-                .failedCount(failedCount)
-                .message(message)
-                .reviewedBy(summary.getReviewedBy())
-                .reviewedById(summary.getReviewedById())
-                .reviewedDate(summary.getReviewedDate())
-                .build();
     }
 
     /**
