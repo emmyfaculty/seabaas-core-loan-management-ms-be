@@ -216,13 +216,14 @@ public class DocumentUploadController {
             )
     })
     @GetMapping("/bulk-loan-template/latest")
-    public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate() {
+    public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate(
+            @RequestParam(value = "uploadType", defaultValue = "BULK_LOAN_TEMPLATE") DocumentUploadType uploadType) {
         try {
-            log.info("Fetching latest bulk loan template");
+            log.info("Fetching latest template for uploadType: {}", uploadType);
 
-            DocumentUploadModel latestTemplate = documentUploadService.getLatestBulkLoanTemplate();
+            DocumentUploadModel latestTemplate = documentUploadService.getLatestDocumentByUploadType(uploadType.name());
 
-            log.info("Latest bulk loan template retrieved with id: {}", latestTemplate.getId());
+            log.info("Latest template retrieved with id: {} for uploadType: {}", latestTemplate.getId(), uploadType);
 
             // Convert entity to DTO
             DocumentUploadResponseDto responseDto = documentUploadMapper.toDto(latestTemplate);
@@ -231,8 +232,8 @@ public class DocumentUploadController {
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error fetching latest bulk loan template: {}", e.getMessage(), e);
-            throw new BadRequestException("Error fetching latest bulk loan template: " + e.getMessage());
+            log.error("Error fetching latest template for uploadType {}: {}", uploadType, e.getMessage(), e);
+            throw new BadRequestException("Error fetching latest template: " + e.getMessage());
         }
     }
 

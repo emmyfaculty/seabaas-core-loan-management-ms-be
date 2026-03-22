@@ -351,12 +351,12 @@ class DocumentUploadControllerTest {
                     .dateCreated(new Timestamp(System.currentTimeMillis()))
                     .build();
 
-            when(documentUploadService.getLatestBulkLoanTemplate())
+            when(documentUploadService.getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE"))
                     .thenReturn(latestTemplate);
             when(documentUploadMapper.toDto(latestTemplate)).thenReturn(responseDto);
 
             ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
-                    documentUploadController.getLatestBulkLoanTemplate();
+                    documentUploadController.getLatestBulkLoanTemplate(DocumentUploadType.BULK_LOAN_TEMPLATE);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
@@ -367,33 +367,33 @@ class DocumentUploadControllerTest {
             assertEquals("BULK_LOAN_TEMPLATE", data.getUploadType());
             assertEquals("Bulk Loan Booking Template.csv", data.getOriginalFilename());
 
-            verify(documentUploadService).getLatestBulkLoanTemplate();
+            verify(documentUploadService).getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE");
             verify(documentUploadMapper).toDto(latestTemplate);
         }
 
         @Test
         @DisplayName("Should throw BadRequestException when no template found")
         void getLatestBulkLoanTemplate_NotFound() {
-            when(documentUploadService.getLatestBulkLoanTemplate())
-                    .thenThrow(new BadRequestException("No bulk loan template found"));
+            when(documentUploadService.getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE"))
+                    .thenThrow(new BadRequestException("No document found for upload type: BULK_LOAN_TEMPLATE"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> documentUploadController.getLatestBulkLoanTemplate());
+                    () -> documentUploadController.getLatestBulkLoanTemplate(DocumentUploadType.BULK_LOAN_TEMPLATE));
 
-            assertEquals("No bulk loan template found", thrown.getMessage());
-            verify(documentUploadService).getLatestBulkLoanTemplate();
+            assertEquals("No document found for upload type: BULK_LOAN_TEMPLATE", thrown.getMessage());
+            verify(documentUploadService).getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE");
         }
 
         @Test
         @DisplayName("Should handle unexpected service errors")
         void getLatestBulkLoanTemplate_UnexpectedError() {
-            when(documentUploadService.getLatestBulkLoanTemplate())
+            when(documentUploadService.getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE"))
                     .thenThrow(new RuntimeException("Database error"));
 
             BadRequestException thrown = assertThrows(BadRequestException.class,
-                    () -> documentUploadController.getLatestBulkLoanTemplate());
+                    () -> documentUploadController.getLatestBulkLoanTemplate(DocumentUploadType.BULK_LOAN_TEMPLATE));
 
-            assertTrue(thrown.getMessage().contains("Error fetching latest bulk loan template"));
+            assertTrue(thrown.getMessage().contains("Error fetching latest template"));
         }
 
         @Test
@@ -414,17 +414,47 @@ class DocumentUploadControllerTest {
                     .success(true)
                     .build();
 
-            when(documentUploadService.getLatestBulkLoanTemplate())
+            when(documentUploadService.getLatestDocumentByUploadType("BULK_LOAN_TEMPLATE"))
                     .thenReturn(latestTemplate);
             when(documentUploadMapper.toDto(latestTemplate)).thenReturn(responseDto);
 
             ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
-                    documentUploadController.getLatestBulkLoanTemplate();
+                    documentUploadController.getLatestBulkLoanTemplate(DocumentUploadType.BULK_LOAN_TEMPLATE);
 
             assertNotNull(response.getBody());
             assertNotNull(response.getBody().getStatus());
             assertEquals("0", response.getBody().getStatus().getStatusCode());
             assertEquals("Success", response.getBody().getStatus().getStatusDesc());
+        }
+
+        @Test
+        @DisplayName("Should use provided upload type when fetching latest template")
+        void getLatestBulkLoanTemplate_UsesProvidedUploadType() {
+            UUID documentUuid = UUID.randomUUID();
+            DocumentUploadModel latestTemplate = DocumentUploadModel.builder()
+                    .id(documentUuid)
+                    .documentId("latest-liquidation-template-id")
+                    .uploadType("BULK_LOAN_LIQUIDATION_TEMPLATE")
+                    .success(true)
+                    .build();
+
+            DocumentUploadResponseDto responseDto = DocumentUploadResponseDto.builder()
+                    .id(documentUuid)
+                    .documentId("latest-liquidation-template-id")
+                    .uploadType("BULK_LOAN_LIQUIDATION_TEMPLATE")
+                    .success(true)
+                    .build();
+
+            when(documentUploadService.getLatestDocumentByUploadType("BULK_LOAN_LIQUIDATION_TEMPLATE"))
+                    .thenReturn(latestTemplate);
+            when(documentUploadMapper.toDto(latestTemplate)).thenReturn(responseDto);
+
+            ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> response =
+                    documentUploadController.getLatestBulkLoanTemplate(DocumentUploadType.BULK_LOAN_LIQUIDATION_TEMPLATE);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("BULK_LOAN_LIQUIDATION_TEMPLATE", response.getBody().getData().getUploadType());
+            verify(documentUploadService).getLatestDocumentByUploadType("BULK_LOAN_LIQUIDATION_TEMPLATE");
         }
     }
 

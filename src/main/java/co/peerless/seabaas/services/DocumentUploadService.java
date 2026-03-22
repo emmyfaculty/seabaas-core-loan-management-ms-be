@@ -335,9 +335,13 @@ public class DocumentUploadService {
      * @return The latest DocumentUploadModel with upload type BULK_LOAN_TEMPLATE
      * @throws BadRequestException if no bulk loan template is found
      */
+    public DocumentUploadModel getLatestDocumentByUploadType(String uploadType) {
+        return documentUploadRepository.findFirstByUploadTypeOrderByDateCreatedDesc(uploadType)
+                .orElseThrow(() -> new BadRequestException("No document found for upload type: " + uploadType));
+    }
+
     public DocumentUploadModel getLatestBulkLoanTemplate() {
-        return documentUploadRepository.findFirstByUploadTypeOrderByDateCreatedDesc(UPLOAD_TYPE_BULK_LOAN_TEMPLATE)
-                .orElseThrow(() -> new BadRequestException("No bulk loan template found"));
+        return getLatestDocumentByUploadType(UPLOAD_TYPE_BULK_LOAN_TEMPLATE);
     }
 
     /**
