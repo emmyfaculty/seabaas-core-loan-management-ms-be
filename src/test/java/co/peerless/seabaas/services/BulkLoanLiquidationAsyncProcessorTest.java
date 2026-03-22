@@ -2,16 +2,21 @@ package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
 import co.peerless.seabaas.client.user.UserProfileDto;
+import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LiquidationEvent;
+import co.peerless.seabaas.enums.LiquidationStatus;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationModel;
 import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
+import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.repository.lms.BulkLoanSummaryRepository;
+import co.peerless.seabaas.repository.lms.LoanLiquidationRepository;
 import co.peerless.seabaas.repository.lms.LoanLiquidationRequestUploadRepository;
+import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.util.LoggerUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,6 +55,15 @@ class BulkLoanLiquidationAsyncProcessorTest {
 
     @Mock
     private SystemUserAuthenticationService systemUserAuthenticationService;
+
+    @Mock
+    private LoanRepository loanRepository;
+
+    @Mock
+    private LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
+
+    @Mock
+    private LoanLiquidationRepository loanLiquidationRepository;
 
     @InjectMocks
     private BulkLoanLiquidationAsyncProcessor bulkLoanLiquidationAsyncProcessor;
@@ -116,6 +130,80 @@ class BulkLoanLiquidationAsyncProcessorTest {
         assertEquals(0, savedSummary.getFailedCount());
         assertEquals(approver, capturedPrincipal.get());
         assertEquals("system-token", capturedCredentials.get());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    @DisplayName("Should validate bulk liquidation upload asynchronously with uploader details and system token")
+    void processBulkLiquidationUploadAsync_Success() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-upload-001");
+        summary.setStatus(BulkUploadStatus.VALIDATING.name());
+        summary.setTotalCount(1);
+
+        LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
+        request.setBatchId("liq-upload-001");
+        request.setLoanAccount("LM0001");
+        request.setLoanType("INDIVIDUAL");
+        request.setLiquidationType(LiquidationEvent.FULL_LIQUIDATION);
+        request.setLiquidationAmount(new java.math.BigDecimal("1000"));
+        request.setStatus(LoanStatus.PENDING);
+
+        LoanModel loan = new LoanModel();
+        loan.setLoanId(UUID.randomUUID());
+        loan.setLoanAccount("LM0001");
+        loan.setLoanTypeName("INDIVIDUAL");
+        loan.setStatus(LoanStatus.DISBURSED);
+        loan.setCustomerId("cust-001");
+        loan.setCustomerName("Jane Doe");
+        loan.setCustomerNumber("0001");
+        loan.setProductName("Personal Loan");
+
+        LoanOutstandingBalanceDto outstandingBalanceDto = new LoanOutstandingBalanceDto();
+        outstandingBalanceDto.setTotalPrincipalOwed(new java.math.BigDecimal("800"));
+        outstandingBalanceDto.setTotalInterestAccrued(new java.math.BigDecimal("200"));
+        outstandingBalanceDto.setTotalOutstandingAmountOwed(new java.math.BigDecimal("1000"));
+
+        UserProfileDto uploader = new UserProfileDto();
+        uploader.setId(UUID.randomUUID());
+        uploader.setFirstname("Upload");
+        uploader.setLastname("User");
+        uploader.setPermissions(List.of("INITIATE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"));
+
+        AtomicReference<Object> capturedPrincipal = new AtomicReference<>();
+        AtomicReference<Object> capturedCredentials = new AtomicReference<>();
+
+        when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("system-token");
+        when(bulkLoanSummaryRepository.findByBatchId("liq-upload-001")).thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-upload-001", LoanStatus.PENDING))
+                .thenReturn(List.of(request));
+        when(loanLiquidationRequestUploadRepository.findByBatchId("liq-upload-001"))
+                .thenReturn(List.of(request));
+        when(loanRepository.findByLoanAccountIn(List.of("LM0001"))).thenReturn(List.of(loan));
+        when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenAnswer(invocation -> {
+            capturedPrincipal.set(SecurityContextHolder.getContext().getAuthentication().getPrincipal());
+            capturedCredentials.set(SecurityContextHolder.getContext().getAuthentication().getCredentials());
+            return outstandingBalanceDto;
+        });
+        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
+                loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.FULL_LIQUIDATION))
+                .thenReturn(Optional.empty());
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        bulkLoanLiquidationAsyncProcessor.processBulkLiquidationUploadAsync("liq-upload-001", uploader);
+
+        assertEquals(LoanStatus.VALIDATED, request.getStatus());
+        assertEquals("cust-001", request.getCustomerId());
+        assertEquals(loan.getLoanId(), request.getLoanId());
+        assertEquals(uploader, capturedPrincipal.get());
+        assertEquals("system-token", capturedCredentials.get());
+
+        ArgumentCaptor<BulkLoanSummaryModel> summaryCaptor = ArgumentCaptor.forClass(BulkLoanSummaryModel.class);
+        verify(bulkLoanSummaryRepository, org.mockito.Mockito.atLeastOnce()).save(summaryCaptor.capture());
+        BulkLoanSummaryModel savedSummary = summaryCaptor.getValue();
+        assertEquals(BulkUploadStatus.VALIDATED.name(), savedSummary.getStatus());
+        assertEquals(1, savedSummary.getSuccessfulCount());
+        assertEquals(0, savedSummary.getFailedCount());
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

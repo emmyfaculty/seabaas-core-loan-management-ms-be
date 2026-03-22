@@ -278,7 +278,7 @@ public class LoanLiquidationController {
                     bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, loanType);
 
             List<LoanLiquidationRequestUploadModel> successfulRecords = liquidationRequests.stream()
-                    .filter(record -> LoanStatus.VALIDATED.equals(record.getStatus()))
+                    .filter(record -> LoanStatus.PENDING.equals(record.getStatus()))
                     .toList();
             List<LoanLiquidationRequestUploadModel> failedRecords = liquidationRequests.stream()
                     .filter(record -> LoanStatus.FAILED.equals(record.getStatus()))
@@ -293,7 +293,7 @@ public class LoanLiquidationController {
                     .toList();
 
             String batchId = !liquidationRequests.isEmpty() ? liquidationRequests.get(0).getBatchId() : null;
-            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed.",
+            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed. Processing pending requests asynchronously in the background.",
                     liquidationRequests.size(), successfulRecords.size(), failedRecords.size());
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()

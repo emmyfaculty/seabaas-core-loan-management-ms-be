@@ -110,27 +110,6 @@ class BulkLoanLiquidationServiceTest {
                                 .build())
                         .build());
 
-        LoanModel loan = new LoanModel();
-        loan.setLoanId(UUID.randomUUID());
-        loan.setLoanAccount("LM0001");
-        loan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
-        loan.setStatus(LoanStatus.DISBURSED);
-        loan.setCustomerId("cust-001");
-        loan.setCustomerName("Jane Doe");
-        loan.setCustomerNumber("0001");
-        loan.setProductName("Personal Loan");
-        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0001"))))
-                .thenReturn(List.of(loan));
-        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
-                loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.FULL_LIQUIDATION))
-                .thenReturn(Optional.empty());
-
-        LoanOutstandingBalanceDto outstandingBalanceDto = new LoanOutstandingBalanceDto();
-        outstandingBalanceDto.setTotalPrincipalOwed(new BigDecimal("800"));
-        outstandingBalanceDto.setTotalInterestAccrued(new BigDecimal("200"));
-        outstandingBalanceDto.setTotalOutstandingAmountOwed(new BigDecimal("1000"));
-        when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenReturn(outstandingBalanceDto);
-
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto userProfile = new UserProfileDto();
@@ -145,20 +124,21 @@ class BulkLoanLiquidationServiceTest {
                     bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
 
             assertEquals(1, response.size());
-            assertEquals(LoanStatus.VALIDATED, response.get(0).getStatus());
-            assertEquals("Validation successful", response.get(0).getStatusDescription());
+            assertEquals(LoanStatus.PENDING, response.get(0).getStatus());
+            assertEquals("Bulk liquidation upload is pending asynchronous validation", response.get(0).getStatusDescription());
 
             ArgumentCaptor<BulkLoanSummaryModel> summaryCaptor = ArgumentCaptor.forClass(BulkLoanSummaryModel.class);
             verify(bulkLoanSummaryRepository).save(summaryCaptor.capture());
             assertEquals(LoanBookingType.LIQUIDATION, summaryCaptor.getValue().getLoanBookingType());
             assertEquals(1, summaryCaptor.getValue().getSuccessfulCount());
             assertEquals(0, summaryCaptor.getValue().getFailedCount());
-            verify(loanRepository, never()).findByLoanAccount("LM0001");
+            assertEquals(BulkUploadStatus.VALIDATING.name(), summaryCaptor.getValue().getStatus());
+            verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationUploadAsync(eq(response.get(0).getBatchId()), eq(userProfile));
         }
     }
 
     @Test
-    @DisplayName("Should mark invalid liquidation rows as failed and still persist batch")
+    @DisplayName("Should queue valid-looking rows for asynchronous validation")
     void processBulkLiquidationUploadFile_InvalidRow() {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -175,23 +155,6 @@ class BulkLoanLiquidationServiceTest {
                         .data(DocumentUploadResponse.DocumentData.builder().id("doc-2").url("https://example.com/doc-2").build())
                         .build());
 
-        LoanModel loan = new LoanModel();
-        loan.setLoanId(UUID.randomUUID());
-        loan.setLoanAccount("LM0002");
-        loan.setLoanTypeName(LoanTypesEnum.INDIVIDUAL.name());
-        loan.setStatus(LoanStatus.DISBURSED);
-        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0002"))))
-                .thenReturn(List.of(loan));
-        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
-                loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.PARTIAL_LIQUIDATION))
-                .thenReturn(Optional.empty());
-
-        LoanOutstandingBalanceDto outstandingBalanceDto = new LoanOutstandingBalanceDto();
-        outstandingBalanceDto.setTotalPrincipalOwed(new BigDecimal("700"));
-        outstandingBalanceDto.setTotalInterestAccrued(new BigDecimal("300"));
-        outstandingBalanceDto.setTotalOutstandingAmountOwed(new BigDecimal("1000"));
-        when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenReturn(outstandingBalanceDto);
-
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto userProfile = new UserProfileDto();
@@ -206,13 +169,14 @@ class BulkLoanLiquidationServiceTest {
                     bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
 
             assertEquals(1, response.size());
-            assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
-            assertTrue(response.get(0).getStatusDescription().contains("liquidation amount not less than total outstanding amount"));
+            assertEquals(LoanStatus.PENDING, response.get(0).getStatus());
+            assertTrue(response.get(0).getStatusDescription().contains("pending asynchronous validation"));
 
             ArgumentCaptor<BulkLoanSummaryModel> summaryCaptor = ArgumentCaptor.forClass(BulkLoanSummaryModel.class);
             verify(bulkLoanSummaryRepository).save(summaryCaptor.capture());
-            assertEquals(0, summaryCaptor.getValue().getSuccessfulCount());
-            assertEquals(1, summaryCaptor.getValue().getFailedCount());
+            assertEquals(1, summaryCaptor.getValue().getSuccessfulCount());
+            assertEquals(0, summaryCaptor.getValue().getFailedCount());
+            assertEquals(BulkUploadStatus.VALIDATING.name(), summaryCaptor.getValue().getStatus());
         }
     }
 
@@ -249,7 +213,7 @@ class BulkLoanLiquidationServiceTest {
     }
 
     @Test
-    @DisplayName("Should fail row cleanly when loan account does not exist")
+    @DisplayName("Should queue unknown loan accounts for asynchronous validation")
     void processBulkLiquidationUploadFile_LoanNotFound() {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -265,8 +229,6 @@ class BulkLoanLiquidationServiceTest {
                         .success(true)
                         .data(DocumentUploadResponse.DocumentData.builder().id("doc-4").build())
                         .build());
-        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM404"))))
-                .thenReturn(List.of());
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto userProfile = new UserProfileDto();
@@ -281,8 +243,8 @@ class BulkLoanLiquidationServiceTest {
                     bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, LoanTypesEnum.INDIVIDUAL);
 
             assertEquals(1, response.size());
-            assertEquals(LoanStatus.FAILED, response.get(0).getStatus());
-            assertTrue(response.get(0).getStatusDescription().contains("Loan account not found"));
+            assertEquals(LoanStatus.PENDING, response.get(0).getStatus());
+            assertTrue(response.get(0).getStatusDescription().contains("pending asynchronous validation"));
         }
     }
 
@@ -304,8 +266,6 @@ class BulkLoanLiquidationServiceTest {
                         .success(true)
                         .data(DocumentUploadResponse.DocumentData.builder().id("doc-5").build())
                         .build());
-        when(loanRepository.findByLoanAccountIn(argThat(accounts -> accounts.size() == 1 && accounts.contains("LM0005"))))
-                .thenReturn(List.of());
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto userProfile = new UserProfileDto();
@@ -324,7 +284,7 @@ class BulkLoanLiquidationServiceTest {
             assertEquals(LoanStatus.FAILED, response.get(1).getStatus());
             assertTrue(response.get(0).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
             assertTrue(response.get(1).getStatusDescription().contains("Duplicate record found for loan account in upload file"));
-            verify(loanOutstandingBalanceCalculator, never()).calculate(any(), eq(true));
+            verify(bulkLoanLiquidationAsyncProcessor, never()).processBulkLiquidationUploadAsync(any(), any());
         }
     }
 

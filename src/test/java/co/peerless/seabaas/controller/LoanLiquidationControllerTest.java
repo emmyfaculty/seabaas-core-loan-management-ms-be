@@ -69,8 +69,8 @@ class LoanLiquidationControllerTest {
         LoanLiquidationRequestUploadModel success = new LoanLiquidationRequestUploadModel();
         success.setBatchId("liq-batch-001");
         success.setLoanAccount("LM0001");
-        success.setStatus(LoanStatus.VALIDATED);
-        success.setStatusDescription("Validation successful");
+        success.setStatus(LoanStatus.PENDING);
+        success.setStatusDescription("Bulk liquidation upload is pending asynchronous validation");
         requests.add(success);
 
         LoanLiquidationRequestUploadModel failed = new LoanLiquidationRequestUploadModel();
@@ -94,6 +94,7 @@ class LoanLiquidationControllerTest {
         assertEquals(2, data.getTotalCount());
         assertEquals(1, data.getSuccessCount());
         assertEquals(1, data.getFailedCount());
+        assertTrue(data.getMessage().contains("Processing pending requests asynchronously"));
         assertEquals(1, data.getFailedRecords().size());
         assertEquals("LM0002", data.getFailedRecords().get(0).getAccountNumber());
 

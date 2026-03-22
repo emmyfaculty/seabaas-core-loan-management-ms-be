@@ -89,6 +89,7 @@ public class BulkLoanLiquidationService {
 
     public List<LoanLiquidationRequestUploadModel> processBulkLiquidationUploadFile(MultipartFile file, LoanTypesEnum loanType) {
         validateRequest(file, loanType);
+        UserProfileDto currentUserProfile = CommonUtil.getCurrentUserProfile();
 
         final String batchId = UUID.randomUUID().toString();
         final String originalFilename = file.getOriginalFilename();
@@ -106,11 +107,18 @@ public class BulkLoanLiquidationService {
         }
 
         File tempFile = FileUtil.createTempFile(file, "bulk_loan_liquidation_upload_", ".csv");
-        List<LoanLiquidationRequestUploadModel> requests = parseBulkLiquidationCsv(tempFile, batchId, loanType);
+        List<LoanLiquidationRequestUploadModel> requests = parseBulkLiquidationCsv(tempFile, batchId, loanType, currentUserProfile);
         if (requests.isEmpty()) {
             throw new BadRequestException("No bulk liquidation records found to process.");
         }
-        return batchSaveRequests(requests, batchId, loanType, originalFilename, fileId, fileUrl, uploadFileName);
+        List<LoanLiquidationRequestUploadModel> savedRequests =
+                batchSaveRequests(requests, batchId, loanType, originalFilename, fileId, fileUrl, uploadFileName);
+
+        if (savedRequests.stream().anyMatch(request -> LoanStatus.PENDING.equals(request.getStatus()))) {
+            bulkLoanLiquidationAsyncProcessor.processBulkLiquidationUploadAsync(batchId, currentUserProfile);
+        }
+
+        return savedRequests;
     }
 
     public BulkLoanApprovalResponse processBulkLiquidationApproval(String batchId, String status, String comment) {
@@ -231,7 +239,10 @@ public class BulkLoanLiquidationService {
                 BulkLiquidationRequestSpecification.withSearchCriteria(effectiveCriteria));
     }
 
-    private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile, String batchId, LoanTypesEnum loanType) {
+    private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile,
+                                                                            String batchId,
+                                                                            LoanTypesEnum loanType,
+                                                                            UserProfileDto userProfile) {
         List<LoanLiquidationRequestUploadModel> requests = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new FileReader(tempFile))) {
             String line;
@@ -273,12 +284,6 @@ public class BulkLoanLiquidationService {
                     .map(Map.Entry::getKey)
                     .collect(Collectors.toSet());
 
-            List<String> uniqueLoanAccounts = new ArrayList<>(loanAccountCounts.keySet());
-            Map<String, LoanModel> loansByAccount = uniqueLoanAccounts.isEmpty()
-                    ? Collections.emptyMap()
-                    : loanRepository.findByLoanAccountIn(uniqueLoanAccounts).stream()
-                    .collect(Collectors.toMap(LoanModel::getLoanAccount, Function.identity(), (first, second) -> first));
-
             int dataRowNumber = 2;
             for (String[] values : dataRows) {
                 LoanLiquidationRequestUploadModel request = parseLiquidationRow(
@@ -286,8 +291,8 @@ public class BulkLoanLiquidationService {
                         finalHeaderMap,
                         batchId,
                         loanType,
-                        loansByAccount,
-                        duplicateLoanAccounts
+                        duplicateLoanAccounts,
+                        userProfile
                 );
                 requests.add(request);
                 dataRowNumber++;
@@ -306,8 +311,8 @@ public class BulkLoanLiquidationService {
                                                                   Map<String, Integer> headerMap,
                                                                   String batchId,
                                                                   LoanTypesEnum loanType,
-                                                                  Map<String, LoanModel> loansByAccount,
-                                                                  Set<String> duplicateLoanAccounts) {
+                                                                  Set<String> duplicateLoanAccounts,
+                                                                  UserProfileDto userProfile) {
         LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
         request.setBatchId(batchId);
         request.setLoanType(loanType.name());
@@ -340,71 +345,18 @@ public class BulkLoanLiquidationService {
         LiquidationEvent liquidationType = parseLiquidationType(liquidationTypeValue, errors);
         request.setLiquidationType(liquidationType);
 
-        LoanModel loan = null;
         if (request.getLoanAccount() != null) {
             if (duplicateLoanAccounts.contains(request.getLoanAccount())) {
                 errors.add("Duplicate record found for loan account in upload file");
-            } else {
-                loan = loansByAccount.get(request.getLoanAccount());
-            }
-
-            if (loan == null && !duplicateLoanAccounts.contains(request.getLoanAccount())) {
-                errors.add("Loan account not found");
-            } else {
-                if (loan != null) {
-                    request.setLoanId(loan.getLoanId());
-                    request.setCustomerId(loan.getCustomerId());
-                    request.setCustomerName(loan.getCustomerName());
-                    request.setCustomerNumber(loan.getCustomerNumber());
-                    request.setProductName(loan.getProductName());
-                    request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : loanType.name());
-
-                    if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(loanType.name())) {
-                        errors.add(String.format(
-                                "Loan type %s does not match the selected bulk liquidation type %s",
-                                loan.getLoanTypeName(),
-                                loanType.name()
-                        ));
-                    }
-
-                    if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
-                        errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
-                    }
-                }
             }
         }
 
-        if (loan != null) {
-            LoanOutstandingBalanceDto outstandingBalance = loanOutstandingBalanceCalculator.calculate(loan, true);
-            request.setTotalOutstandingPrincipalAmount(zeroIfNull(outstandingBalance.getTotalPrincipalOwed()));
-            request.setTotalOutstandingInterestAmount(zeroIfNull(outstandingBalance.getTotalInterestAccrued()));
-            request.setTotalOutstandingAmount(zeroIfNull(outstandingBalance.getTotalOutstandingAmountOwed()));
-
-            if (request.getTotalOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
-                errors.add("Customer has no outstanding loan amount");
-            }
-
-            if (liquidationType != null) {
-                Optional<co.peerless.seabaas.model.lms.LoanLiquidationModel> pendingLiquidation = loanLiquidationRepository
-                        .findByLoanIdAndStatusAndLiquidationEvent(loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, liquidationType);
-                if (pendingLiquidation.isPresent()) {
-                    errors.add(String.format("A %s loan request for this loan is still pending approval",
-                            liquidationType.name().replace("_", " ").toLowerCase()));
-                }
-            }
-
-            if (liquidationAmount != null && liquidationType != null && request.getTotalOutstandingAmount() != null) {
-                validateLiquidationAmount(liquidationType, liquidationAmount, request.getTotalOutstandingAmount(), errors);
-            }
-        }
-
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         request.setCreatedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         request.setCreatedById(userProfile.getId());
 
         if (errors.isEmpty()) {
-            request.setStatus(LoanStatus.VALIDATED);
-            request.setStatusDescription("Validation successful");
+            request.setStatus(LoanStatus.PENDING);
+            request.setStatusDescription("Bulk liquidation upload is pending asynchronous validation");
         } else {
             request.setStatus(LoanStatus.FAILED);
             request.setStatusDescription(String.join("; ", errors));
@@ -442,7 +394,7 @@ public class BulkLoanLiquidationService {
                                        String uploadFileName) {
         int totalCount = requests.size();
         int successfulCount = (int) requests.stream()
-                .filter(request -> LoanStatus.VALIDATED.equals(request.getStatus()))
+                .filter(request -> LoanStatus.PENDING.equals(request.getStatus()))
                 .count();
         int failedCount = totalCount - successfulCount;
         BigDecimal totalAmount = requests.stream()
@@ -460,7 +412,7 @@ public class BulkLoanLiquidationService {
         summary.setSuccessfulCount(successfulCount);
         summary.setFailedCount(failedCount);
         summary.setTotalAmount(totalAmount);
-        summary.setStatus(successfulCount == 0 ? BulkUploadStatus.FAILED.name() : BulkUploadStatus.VALIDATED.name());
+        summary.setStatus(successfulCount == 0 ? BulkUploadStatus.FAILED.name() : BulkUploadStatus.VALIDATING.name());
         summary.setLoanType(loanType.name());
         summary.setFileName(fileName);
         summary.setFileId(fileId);
