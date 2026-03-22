@@ -94,7 +94,7 @@ class LoanLiquidationControllerTest {
         assertEquals(2, data.getTotalCount());
         assertEquals(1, data.getSuccessCount());
         assertEquals(1, data.getFailedCount());
-        assertTrue(data.getMessage().contains("Processing pending requests asynchronously"));
+        assertTrue(data.getMessage().contains("Processing pending requests."));
         assertEquals(1, data.getFailedRecords().size());
         assertEquals("LM0002", data.getFailedRecords().get(0).getAccountNumber());
 
