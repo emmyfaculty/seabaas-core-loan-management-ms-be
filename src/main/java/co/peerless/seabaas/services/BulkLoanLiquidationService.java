@@ -499,6 +499,77 @@ public class BulkLoanLiquidationService {
         }
     }
 
+    public void deleteBulkLiquidationBatch(String batchId) {
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
+            throw new BadRequestException("Batch is not a bulk liquidation batch");
+        }
+
+        if (BulkUploadStatus.APPROVED.name().equals(summary.getStatus()) ||
+                BulkUploadStatus.REJECTED.name().equals(summary.getStatus())) {
+            throw new BadRequestException("Cannot delete a batch in " + summary.getStatus() + " status");
+        }
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        if (!Objects.equals(summary.getCreatedById(), userProfile.getId())) {
+            throw new BadRequestException("Deletion denied! You cannot delete a batch you did not initiate.");
+        }
+
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        String deletedByName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+
+        summary.setIsDeleted(true);
+        summary.setDeletedDate(now);
+        summary.setDeletedBy(deletedByName);
+        summary.setDeletedById(userProfile.getId());
+        summary.setLastModifiedBy(deletedByName);
+        summary.setLastModifiedById(userProfile.getId());
+        summary.setLastModifiedDate(now);
+        bulkLoanSummaryRepository.save(summary);
+
+        List<LoanLiquidationRequestUploadModel> requests =
+                loanLiquidationRequestUploadRepository.findByBatchId(batchId);
+        if (!requests.isEmpty()) {
+            requests.forEach(r -> {
+                r.setIsDeleted(true);
+                r.setDateUpdated(now);
+            });
+            loanLiquidationRequestUploadRepository.saveAll(requests);
+        }
+
+        log.info("Soft deleted bulk liquidation batch {} and {} associated request(s)", batchId, requests.size());
+    }
+
+    public void deleteBulkLiquidationRequest(UUID requestId) {
+        LoanLiquidationRequestUploadModel request = loanLiquidationRequestUploadRepository.findById(requestId)
+                .orElseThrow(() -> new BadRequestException("Request not found with ID: " + requestId));
+
+        if (Boolean.TRUE.equals(request.getIsDeleted())) {
+            throw new BadRequestException("Request has already been deleted");
+        }
+
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(request.getBatchId())
+                .orElseThrow(() -> new BadRequestException("Batch not found for request: " + requestId));
+
+        if (BulkUploadStatus.APPROVED.name().equals(summary.getStatus()) ||
+                BulkUploadStatus.REJECTED.name().equals(summary.getStatus())) {
+            throw new BadRequestException("Cannot delete a request from a batch in " + summary.getStatus() + " status");
+        }
+
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        if (!Objects.equals(summary.getCreatedById(), userProfile.getId())) {
+            throw new BadRequestException("Deletion denied! You cannot delete a request you did not initiate.");
+        }
+
+        request.setIsDeleted(true);
+        request.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+        loanLiquidationRequestUploadRepository.save(request);
+
+        log.info("Soft deleted bulk liquidation request {} from batch {}", requestId, request.getBatchId());
+    }
+
     private DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
         try {
             DocumentUploadResponse response = documentUploadClient.uploadDocument(

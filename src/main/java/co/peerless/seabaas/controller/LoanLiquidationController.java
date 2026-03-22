@@ -34,6 +34,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -343,11 +344,54 @@ public class LoanLiquidationController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-
     @GetMapping(value = "/outstanding-balance/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanOutstandingBalanceDto>> fetchLoanOutstandingBalance(@PathVariable(value = "loanId") UUID loanId){
 
         return ResponseEntity.ok(loanLiquidationService.fetchLoanOutstandingBalance(loanId));
+    }
+
+    @Operation(
+            summary = "Soft delete a bulk liquidation request",
+            description = "Soft deletes a single request record within a bulk liquidation batch. " +
+                    "Only the initiator of the batch can delete its requests. Requests in APPROVED or REJECTED batches cannot be deleted.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Request deleted successfully",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "400", description = "Request not found, invalid status, or unauthorized",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json"))
+    })
+    @DeleteMapping(value = "/bulk-upload/request/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLiquidationRequest(
+            @PathVariable UUID requestId) {
+        bulkLoanLiquidationService.deleteBulkLiquidationRequest(requestId);
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                "Bulk liquidation request deleted successfully"));
+    }
+
+    @Operation(
+            summary = "Soft delete a bulk liquidation batch",
+            description = "Soft deletes a bulk liquidation batch and all its associated request records. " +
+                    "Only the initiator of the batch can delete it. Batches in APPROVED or REJECTED status cannot be deleted.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Batch deleted successfully",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "400", description = "Batch not found, invalid status, or unauthorized",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json"))
+    })
+    @DeleteMapping(value = "/bulk-upload/{batchId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLiquidationBatch(
+            @PathVariable String batchId) {
+        bulkLoanLiquidationService.deleteBulkLiquidationBatch(batchId);
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                "Bulk liquidation batch deleted successfully"));
     }
 
     private co.peerless.seabaas.dto.response.ResponseStatusDto createResponseStatusDto() {
