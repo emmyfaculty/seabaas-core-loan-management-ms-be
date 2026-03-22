@@ -218,7 +218,7 @@ class BulkLoanProcessorAsyncTest {
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(bulkLoanRequests);
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, "Test comment", mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL);
             verify(bulkLoanRequestRepository).saveAll(anyList());
@@ -247,7 +247,7 @@ class BulkLoanProcessorAsyncTest {
             });
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, "Test comment", mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).saveAll(anyList());
         }
@@ -272,14 +272,14 @@ class BulkLoanProcessorAsyncTest {
                 savedRequests.forEach(req -> {
                     assertEquals(reviewer, req.getReviewer());
                     assertEquals(reviewerBranch, req.getReviewerBranch());
-                    assertEquals(reviewedById, req.getReviewedById());
+                    assertEquals(mockUserProfile.getId(), req.getReviewedById());
                     assertNotNull(req.getReviewedDate());
                 });
                 return savedRequests;
             });
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", reviewer, reviewerBranch, reviewedById, false);
+                    testBatchId, "Test comment", mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).saveAll(anyList());
         }
@@ -291,7 +291,7 @@ class BulkLoanProcessorAsyncTest {
                     .thenReturn(new ArrayList<>());
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, "Test comment", mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).findByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL);
             verify(bulkLoanRequestRepository, never()).saveAll(anyList());
@@ -313,7 +313,7 @@ class BulkLoanProcessorAsyncTest {
             when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(bulkLoanRequests);
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, null, "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, null, mockUserProfile, false);
 
             verify(bulkLoanSummaryRepository).save(argThat(savedSummary ->
                     BulkUploadStatus.PENDING_APPROVAL.name().equals(savedSummary.getStatus())
@@ -340,7 +340,7 @@ class BulkLoanProcessorAsyncTest {
             });
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, comment, "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, comment, mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).saveAll(anyList());
         }
@@ -366,7 +366,7 @@ class BulkLoanProcessorAsyncTest {
             });
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, null, "Test User", "Main Branch", UUID.randomUUID(), false);
+                    testBatchId, null, mockUserProfile, false);
 
             verify(bulkLoanRequestRepository).saveAll(anyList());
         }
@@ -395,7 +395,7 @@ class BulkLoanProcessorAsyncTest {
                     .thenReturn(new ArrayList<>()); // Return empty to end auto-approve quickly
 
             bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", "Test User", "Main Branch", UUID.randomUUID(), true);
+                    testBatchId, "Test comment", mockUserProfile, true);
 
             // Verify auto-approve was triggered
             verify(systemUserAuthenticationService).getSystemUserToken();
@@ -409,7 +409,7 @@ class BulkLoanProcessorAsyncTest {
 
             // Should not throw exception
             assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanReviewAsync(
-                    testBatchId, "Test comment", "Test User", "Main Branch", UUID.randomUUID(), false));
+                    testBatchId, "Test comment", mockUserProfile, false));
         }
     }
 
@@ -420,13 +420,13 @@ class BulkLoanProcessorAsyncTest {
         @Test
         @DisplayName("Should handle null loan list gracefully")
         void processBulkLoanRequestsAsync_NullList() {
-            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(null));
+            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(null, null));
         }
 
         @Test
         @DisplayName("Should handle empty loan list gracefully")
         void processBulkLoanRequestsAsync_EmptyList() {
-            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(new ArrayList<>()));
+            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(new ArrayList<>(), null));
         }
 
         @Test
@@ -444,7 +444,7 @@ class BulkLoanProcessorAsyncTest {
 
             // Processing should only process PENDING loans
             // The method will filter internally and only process PENDING status
-            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests));
+            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests, mockUserProfile));
         }
 
         @Test
@@ -460,7 +460,7 @@ class BulkLoanProcessorAsyncTest {
             when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
 
-            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests));
+            assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests, mockUserProfile));
 
             verify(bulkLoanSummaryRepository).save(argThat(savedSummary ->
                     "FAILED".equals(savedSummary.getStatus())

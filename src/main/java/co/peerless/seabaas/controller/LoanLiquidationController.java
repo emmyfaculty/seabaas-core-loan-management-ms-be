@@ -293,7 +293,7 @@ public class LoanLiquidationController {
                     .toList();
 
             String batchId = !liquidationRequests.isEmpty() ? liquidationRequests.get(0).getBatchId() : null;
-            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed. Processing pending requests asynchronously in the background.",
+            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed. Processing pending requests.",
                     liquidationRequests.size(), successfulRecords.size(), failedRecords.size());
 
             return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()

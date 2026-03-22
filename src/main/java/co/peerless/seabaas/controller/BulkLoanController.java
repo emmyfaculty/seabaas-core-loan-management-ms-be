@@ -19,6 +19,7 @@ import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.services.BulkLoanProcessorAsync;
 import co.peerless.seabaas.services.BulkLoanService;
+import co.peerless.seabaas.util.CommonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -142,7 +143,7 @@ public class BulkLoanController {
             // Trigger async processing - this will not block the response
             // The processing happens in the background while the response is returned immediately
             try {
-                bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests);
+                bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests, resolveCurrentUserProfile());
                 log.info("Async processing initiated for {} bulk loan requests", bulkLoanRequests.size());
             } catch (Exception e) {
                 // Log error but don't fail the request - async processing can be retried later
@@ -550,5 +551,14 @@ public class BulkLoanController {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
+    }
+
+    private co.peerless.seabaas.client.user.UserProfileDto resolveCurrentUserProfile() {
+        try {
+            return CommonUtil.getCurrentUserProfile();
+        } catch (Exception ex) {
+            log.warn("Unable to resolve current user profile for bulk loan upload. Async processing will use fallback profile: {}", ex.getMessage());
+            return null;
+        }
     }
 }
