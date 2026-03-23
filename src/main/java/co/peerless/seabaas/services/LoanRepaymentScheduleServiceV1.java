@@ -263,20 +263,27 @@ public class LoanRepaymentScheduleServiceV1 {
         if (isLoanModification) {
             boolean isRestructuring = LoanRequestType.RESTRUCTURING.equals(loanDetails.getLoanRequestType());
             boolean isModification = LoanRequestType.MODIFICATION.equals(loanDetails.getLoanRequestType());
-            // Determine cycle anchor for modification (use repaymentStartDate with fallback)
+            // Cycle anchor must match the original schedule's repayment day. Do not use disburseDate /
+            // interestValueScheduledDate here: the first schedule was not built from those alone (e.g.
+            // first due can be one month from disburse on a different calendar alignment), which shifts
+            // all regenerated due dates.
+            // Use the earliest due date from any existing schedule (paid or not) to preserve the cycle.
             LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
 
-            if (cycleAnchor == null && loanDetails.getDisburseDate() != null) {
-                cycleAnchor = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
-            }
-            // Fallback to interestValueScheduledDate or disburseDate if repaymentStartDate is null
-            if (cycleAnchor == null && loanDetails.getInterestValueScheduledDate() != null) {
-                cycleAnchor = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
+            if (cycleAnchor == null && loanDetails.getLoanId() != null) {
+                List<LoanRepaymentScheduleModel> existingSchedules = loanRepaymentScheduleRepository
+                        .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
+                cycleAnchor = existingSchedules.stream()
+                        .map(LoanRepaymentScheduleModel::getDueDate)
+                        .filter(Objects::nonNull)
+                        .min(LocalDate::compareTo)
+                        .orElse(null);
             }
 
             if (cycleAnchor == null) {
                 throw new BadRequestException(
-                        "Repayment start date, interest value scheduled date, or disburse date is required."
+                        "Repayment start date is required for modification, or the loan must have an existing "
+                                + "repayment schedule to preserve due dates."
                 );
             }
 
