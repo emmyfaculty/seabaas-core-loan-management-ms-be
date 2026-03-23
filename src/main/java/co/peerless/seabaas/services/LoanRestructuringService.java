@@ -539,7 +539,7 @@ public class LoanRestructuringService {
 
                     model.setPrincipalPaid(currentPrincipalPaid.add(obppstPrincipalPaid));
                     model.setLoanStatus(LoanRepaymentStatus.RESCHEDULED);
-                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+                    if(model.getPaymentStatus() != null && model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
                         model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     }
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
@@ -553,7 +553,7 @@ public class LoanRestructuringService {
                     BigDecimal obppsInterestPaid2 = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid2.add(obppsInterestPaid2));
                     model.setLoanStatus(LoanRepaymentStatus.RESCHEDULED);
-                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+                    if(model.getPaymentStatus() != null && model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
                         model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     }
                     model.setInterestAccrued(BigDecimal.ZERO);
