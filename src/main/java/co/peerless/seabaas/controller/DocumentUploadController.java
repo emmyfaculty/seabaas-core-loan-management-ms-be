@@ -32,6 +32,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Arrays;
 import java.util.UUID;
 
 @Tag(name = "Document-Upload", description = "Document Upload APIs")
@@ -217,8 +219,25 @@ public class DocumentUploadController {
     })
     @GetMapping("/bulk-loan-template/latest")
     public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate(
-            @RequestParam(value = "uploadType", defaultValue = "BULK_LOAN_TEMPLATE") DocumentUploadType uploadType) {
+            @RequestParam("uploadType") String uploadTypeParam,
+            HttpServletRequest request) {
         try {
+            // When multiple uploadType params are passed, use the last one (explicit override wins)
+            String uploadTypeValue = uploadTypeParam;
+            String[] uploadTypeValues = request.getParameterValues("uploadType");
+            if (uploadTypeValues != null && uploadTypeValues.length > 1) {
+                uploadTypeValue = uploadTypeValues[uploadTypeValues.length - 1];
+                log.debug("Multiple uploadType params received, using last value: {}", uploadTypeValue);
+            }
+
+            DocumentUploadType uploadType;
+            try {
+                uploadType = DocumentUploadType.valueOf(uploadTypeValue.trim());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Invalid uploadType: " + uploadTypeValue +
+                        ". Valid values: " + Arrays.toString(DocumentUploadType.values()));
+            }
+
             log.info("Fetching latest template for uploadType: {}", uploadType);
 
             DocumentUploadModel latestTemplate = documentUploadService.getLatestDocumentByUploadType(uploadType.name());
@@ -232,7 +251,7 @@ public class DocumentUploadController {
         } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error fetching latest template for uploadType {}: {}", uploadType, e.getMessage(), e);
+            log.error("Error fetching latest template for uploadType {}: {}", uploadTypeParam, e.getMessage(), e);
             throw new BadRequestException("Error fetching latest template: " + e.getMessage());
         }
     }
