@@ -130,6 +130,10 @@ public class LoanDto {
     private BigDecimal previousPrincipal;
     private BigDecimal penalInterest;
 
+    private Boolean isSuspenseAccount = Boolean.FALSE;
+    private String suspenseAccount;
+    private Timestamp loanMaturityDate;
+
     @Setter
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
