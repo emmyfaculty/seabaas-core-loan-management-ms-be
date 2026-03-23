@@ -1406,25 +1406,15 @@ public class LoanService {
             if (shouldGenerateNewSchedule) {
                 log.info("Generating new repayment schedule for loan modification. Loan ID: {}, Principal : {}",
                         updatedLoanModel.getLoanId(), updatedLoanModel.getPrincipal());
-                //Get a copy of LoanModel for generating repayment schedule
-                LoanModel loanCopy = new LoanModel();
-                modelMapper.map(loanRequestModel, loanCopy);
-
-                loanCopy.setLoanId(updatedLoanModel.getLoanId());
-                loanCopy.setLoanAccount(updatedLoanModel.getLoanAccount());
-
-                loanCopy.setEquityContributionRequired(false);
-                loanCopy.setEquityContribution(null);
 
                 boolean usePartialLiquidationFeature = false;
 
                 if (!isTenorPeriodChanged && !isTenorValueChanged) {
-
                     if (loanRequestModel.getRepaymentStartDate() == null) {
-                        loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+                        updatedLoanModel.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
                         usePartialLiquidationFeature = true;
                     } else {
-                        loanCopy.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
+                        updatedLoanModel.setRepaymentStartDate(loanRequestModel.getRepaymentStartDate());
                     }
                 }
 
