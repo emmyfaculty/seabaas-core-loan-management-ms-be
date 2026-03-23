@@ -2064,7 +2064,7 @@ public class LoanRepaymentScheduleServiceV1 {
         dto.setTenantId(userProfile.getTenant_id());
         dto.setCurrency(loanDetails.getCurrency());
         dto.setGracePeriod(dueDate.plusDays(gracePeriodAddition));
-        dto.setPaymentStatus(LoanRepaymentStatus.NOT_DUE);
+        dto.setLoanStatus(LoanRepaymentStatus.NOT_DUE);
         dto.setOutstandingFeesBalance(BigDecimal.ZERO);
         dto.setOutstandingPenaltyBalance(BigDecimal.ZERO);
         dto.setTotalOutstandingBalance(BigDecimal.ZERO);
@@ -2817,6 +2817,8 @@ public class LoanRepaymentScheduleServiceV1 {
             int customTenor,
             LoanCustomTenorPeriod customUnit
     ) {
+
+
         // Modification before first repayment: next due date is the cycle anchor itself
         if (currentDate.isBefore(cycleAnchor)) {
             return cycleAnchor.isAfter(loanEndDate) ? loanEndDate : cycleAnchor;
