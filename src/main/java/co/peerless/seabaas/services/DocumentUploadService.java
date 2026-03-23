@@ -89,7 +89,9 @@ public class DocumentUploadService {
                                                       String serviceName,
                                                       String base64String,
                                                       String uploadType) {
-        MultipartFile fileToUpload = new RenamedMultipartFile(file, generateUploadFileName(file.getOriginalFilename()));
+
+        MultipartFile fileToUpload = new RenamedMultipartFile(file,
+                generateUploadFileName(file.getOriginalFilename(), uploadType));
         log.info("Uploading document to document management service: {}, uploadType: {}", fileToUpload.getOriginalFilename(), uploadType);
 
         DocumentUploadResponse response = documentUploadClient.uploadDocument(
@@ -173,7 +175,7 @@ public class DocumentUploadService {
         model.setDocumentType(documentType);
         model.setServiceName(serviceName);
         model.setOriginalFilename(file.getOriginalFilename());
-        model.setFileName(file.getOriginalFilename());
+        model.setFileName(generateUploadFileName(file.getOriginalFilename(), uploadType));
         model.setBlobString(blob);
 
         DocumentUploadModel saved = documentUploadRepository.save(model);
@@ -216,7 +218,7 @@ public class DocumentUploadService {
         return base + path;
     }
 
-    private String generateUploadFileName(String originalFileName) {
+    private String generateUploadFileName(String originalFileName, String uploadType) {
         String extension = "";
         if (originalFileName != null) {
             int extensionIndex = originalFileName.lastIndexOf('.');
@@ -224,7 +226,8 @@ public class DocumentUploadService {
                 extension = originalFileName.substring(extensionIndex);
             }
         }
-        return "Bulk loan booking" + extension;
+        String baseName = (uploadType == null || uploadType.isBlank()) ? "DOCUMENT" : uploadType.trim();
+        return baseName + extension;
     }
 
     /**
@@ -332,9 +335,13 @@ public class DocumentUploadService {
      * @return The latest DocumentUploadModel with upload type BULK_LOAN_TEMPLATE
      * @throws BadRequestException if no bulk loan template is found
      */
+    public DocumentUploadModel getLatestDocumentByUploadType(String uploadType) {
+        return documentUploadRepository.findFirstByUploadTypeOrderByDateCreatedDesc(uploadType)
+                .orElseThrow(() -> new BadRequestException("No document found for upload type: " + uploadType));
+    }
+
     public DocumentUploadModel getLatestBulkLoanTemplate() {
-        return documentUploadRepository.findFirstByUploadTypeOrderByDateCreatedDesc(UPLOAD_TYPE_BULK_LOAN_TEMPLATE)
-                .orElseThrow(() -> new BadRequestException("No bulk loan template found"));
+        return getLatestDocumentByUploadType(UPLOAD_TYPE_BULK_LOAN_TEMPLATE);
     }
 
     /**

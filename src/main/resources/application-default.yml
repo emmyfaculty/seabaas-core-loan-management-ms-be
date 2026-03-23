@@ -75,9 +75,15 @@ job:
             enabled: ${BULK_LOAN_COMPLETION_JOB_ENABLED:false}
             lock-at-most-for: ${BULK_LOAN_COMPLETION_LOCK_AT_MOST_FOR:PT20M}
             lock-at-least-for: ${BULK_LOAN_COMPLETION_LOCK_AT_LEAST_FOR:5m}
+        debit-attestation:
+            enabled: ${DEBIT_ATTESTATION_JOB_ENABLED:true}
+            business-date-days-offset: ${DEBIT_ATTESTATION_BUSINESS_DATE_DAYS_OFFSET:1}
+            lock-at-most-for: ${DEBIT_ATTESTATION_LOCK_AT_MOST_FOR:PT30M}
+            lock-at-least-for: ${DEBIT_ATTESTATION_LOCK_AT_LEAST_FOR:5m}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
         bulk-loan-completion-cron: ${BULK_LOAN_COMPLETION_JOB:0 0 */2 * * *} # Job will execute every 2 hours
+        debit-attestation-cron: ${DEBIT_ATTESTATION_JOB:0 0 6 * * *} # Job executes daily at 6:00 AM
 lm:
     openapi:
         dev-url: http://localhost:8082

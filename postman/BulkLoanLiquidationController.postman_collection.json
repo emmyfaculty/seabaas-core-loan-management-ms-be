@@ -1,0 +1,310 @@
+{
+  "info": {
+    "name": "Bulk Loan Liquidation Controller",
+    "description": "Bulk loan liquidation APIs for upload, review, approval, batch row retrieval, and cleanup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "your-access-token-here",
+      "type": "string"
+    },
+    {
+      "key": "batchId",
+      "value": "your-batch-id-here",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "550e8400-e29b-41d4-a716-446655440000",
+      "type": "string"
+    },
+    {
+      "key": "loanType",
+      "value": "INDIVIDUAL",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Bulk Liquidation Upload",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "",
+              "description": "CSV file containing bulk liquidation rows"
+            },
+            {
+              "key": "loanType",
+              "value": "{{loanType}}",
+              "type": "text",
+              "description": "Loan type for the upload. Example: INDIVIDUAL or CORPORATE"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/bulk-upload",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "bulk-upload"
+          ]
+        },
+        "description": "Uploads a bulk liquidation CSV file, validates each row, creates a batch summary, and stores all upload rows."
+      },
+      "response": []
+    },
+    {
+      "name": "Review Bulk Liquidation Batch",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batchId\": \"{{batchId}}\",\n  \"status\": \"REVIEWED\",\n  \"comment\": \"Validated in bulk review and sent for approval\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "review"
+          ]
+        },
+        "description": "Moves the validated bulk liquidation rows in a batch into the approval stage."
+      },
+      "response": []
+    },
+    {
+      "name": "Approve Or Reject Bulk Liquidation Batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"batchId\": \"{{batchId}}\",\n  \"status\": \"APPROVE\",\n  \"comment\": \"Bulk liquidation batch approved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/bulk-approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "bulk-approve"
+          ]
+        },
+        "description": "Approves or rejects a reviewed bulk liquidation batch."
+      },
+      "response": []
+    },
+    {
+      "name": "Fetch Bulk Liquidation Requests By Batch",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/bulk-upload/{{batchId}}/requests?status=PENDING&loanAccount=&customerId=&customerName=&customerNumber=&productName=&loanType=&liquidationType=&dateFrom=&dateTo=&searchTerm=&isDeleted=false",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "bulk-upload",
+            "{{batchId}}",
+            "requests"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "PENDING",
+              "description": "Optional row status filter"
+            },
+            {
+              "key": "loanAccount",
+              "value": "",
+              "description": "Optional loan account filter"
+            },
+            {
+              "key": "customerId",
+              "value": "",
+              "description": "Optional customer ID filter"
+            },
+            {
+              "key": "customerName",
+              "value": "",
+              "description": "Optional customer name filter"
+            },
+            {
+              "key": "customerNumber",
+              "value": "",
+              "description": "Optional customer number filter"
+            },
+            {
+              "key": "productName",
+              "value": "",
+              "description": "Optional product name filter"
+            },
+            {
+              "key": "loanType",
+              "value": "",
+              "description": "Optional loan type filter"
+            },
+            {
+              "key": "liquidationType",
+              "value": "",
+              "description": "Optional liquidation type filter. Example: FULL_LIQUIDATION or PARTIAL_LIQUIDATION"
+            },
+            {
+              "key": "dateFrom",
+              "value": "",
+              "description": "Optional created date from filter in yyyy-MM-dd format"
+            },
+            {
+              "key": "dateTo",
+              "value": "",
+              "description": "Optional created date to filter in yyyy-MM-dd format"
+            },
+            {
+              "key": "searchTerm",
+              "value": "",
+              "description": "Optional general search term"
+            },
+            {
+              "key": "isDeleted",
+              "value": "false",
+              "description": "Whether to include deleted rows"
+            }
+          ]
+        },
+        "description": "Fetches stored bulk liquidation rows for a specific batch, with optional filters."
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Bulk Liquidation Request",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/bulk-upload/request/{{requestId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "bulk-upload",
+            "request",
+            "{{requestId}}"
+          ]
+        },
+        "description": "Soft deletes one bulk liquidation row from a batch."
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Bulk Liquidation Batch",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/loan-liquidation/bulk-upload/{{batchId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loan-liquidation",
+            "bulk-upload",
+            "{{batchId}}"
+          ]
+        },
+        "description": "Soft deletes a bulk liquidation batch and its associated rows when the batch is still eligible for deletion."
+      },
+      "response": []
+    }
+  ]
+}

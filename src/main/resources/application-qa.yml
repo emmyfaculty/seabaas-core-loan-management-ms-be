@@ -88,10 +88,16 @@ job:
             enabled: ${BULK_LOAN_COMPLETION_JOB_ENABLED:false}
             lock-at-most-for: ${BULK_LOAN_COMPLETION_LOCK_AT_MOST_FOR:PT20M}
             lock-at-least-for: ${BULK_LOAN_COMPLETION_LOCK_AT_LEAST_FOR:5m}
+        debit-attestation:
+            enabled: ${DEBIT_ATTESTATION_JOB_ENABLED:true}
+            business-date-days-offset: ${DEBIT_ATTESTATION_BUSINESS_DATE_DAYS_OFFSET:1}
+            lock-at-most-for: ${DEBIT_ATTESTATION_LOCK_AT_MOST_FOR:PT30M}
+            lock-at-least-for: ${DEBIT_ATTESTATION_LOCK_AT_LEAST_FOR:5m}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}
         loan-repayment-email-notification-cron: ${LOAN_REPAYMENT_NOTIFICATION:0 0 8 * * *} # Job will execute everyday at 8:00 AM
         consumed-portfolio-cron: ${CONSUMED_PORTFOLIO_JOB_RUN:0 0 2 * * *} # Job executes everyday at 2:00 AM
         bulk-loan-completion-cron: ${BULK_LOAN_COMPLETION_JOB:0 0 */2 * * *} # Job will execute every 2 hours
+        debit-attestation-cron: ${DEBIT_ATTESTATION_JOB:0 0 6 * * *} # Job executes daily at 6:00 AM
 lm:
     openapi:
         dev-url: http://localhost:8082
@@ -263,11 +269,13 @@ notifications:
             loan-part-liquidation-template: ${LOAN_PART_LIQUIDATION_TEMPLATE:loan-part-liquidation}
             notice-of-downward-review-template: ${NOTICE_OF_DOWNWARD_REVIEW_TEMPLATE:notice-of-downward-review}
             notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-interest-rate-review}
+            debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:debit-attestation}
     email-subject:
         loan-repayment-reminder-penal-charges-on-past-due-obligations-subject: ${PAST_DUE_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder Update - Important!}
         loan-repayment-reminder-imminent-obligation-template-subject: ${IMMINENT_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder - Important!}
         loan-full-liquidation-template-subject: ${LOAN_FULL_LIQUIDATION_EMAIL_SUBJECT:Notification of Full Liquidation – [Facility/Account Number]}
         loan-part-liquidation-template-subject: ${LOAN_PART_LIQUIDATION_EMAIL_SUBJECT:Notification of part Liquidation – [Facility/Account Number]}
+        debit-attestation-template-subject: ${DEBIT_ATTESTATION_EMAIL_SUBJECT:Attestation of Debit - [Loan Account]}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval

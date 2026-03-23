@@ -45,9 +45,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -120,6 +123,13 @@ public class EmailNotificationService {
 
     @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
     private String partialLiquidationApprovedSubject;
+
+    @Value("${notifications.email.templateCodes.debit-attestation-template:debit-attestation}")
+    private String debitAttestationTemplate;
+
+    @Value("${notifications.email-subject.debit-attestation-template-subject:Attestation of Debit - [Loan Account]}")
+    private String debitAttestationSubject;
+
 
 //    @Autowired
 //    private LoggerUtil log;
@@ -1098,6 +1108,100 @@ public class EmailNotificationService {
         } catch (Exception e) {
             log.error("EmailNotificationService | sendLoanLiquidationNotification | Error: {}",
                     e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Sends debit attestation email notification for a loan with schedules due on the business date.
+     * Uses system account as this is typically invoked from a scheduled job.
+     */
+    public void sendDebitAttestationNotification(LoanModel loan, List<LoanRepaymentScheduleModel> schedules,
+                                                 LocalDate businessDate) {
+        final String CLASS_NAME = "EmailNotificationService.sendDebitAttestationNotification";
+
+        if (schedules == null || schedules.isEmpty()) {
+            log.debug("{} | No schedules to send attestation for loanId={}", CLASS_NAME, loan.getLoanId());
+            return;
+        }
+
+        List<Personalization> recipients = buildRecipients(
+                loan.getCustomerName(),
+                loan.getRelationshipOfficerEmail(),
+                loan.getRelationshipOfficerName(),
+                loan.getEmails(),
+                internalNotificationEmailAddress
+        );
+
+        if (recipients.isEmpty()) {
+            log.info("{} | No recipients found for loanId={}, skipping debit attestation email", CLASS_NAME, loan.getLoanId());
+            return;
+        }
+
+        BigDecimal principalAmount = schedules.stream()
+                .map(s -> s.getPrincipal() != null ? s.getPrincipal() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal interestAmount = schedules.stream()
+                .map(s -> s.getInterest() != null ? s.getInterest() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal penaltyAmount = schedules.stream()
+                .map(s -> s.getPenalty() != null ? s.getPenalty() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalDebits = principalAmount.add(interestAmount).add(penaltyAmount);
+
+        BigDecimal openingBalance = schedules.get(0).getOpeningPrincipalBalance() != null
+                ? schedules.get(0).getOpeningPrincipalBalance() : BigDecimal.ZERO;
+        BigDecimal closingBalance = schedules.get(schedules.size() - 1).getOutstandingPrincipalBalance() != null
+                ? schedules.get(schedules.size() - 1).getOutstandingPrincipalBalance() : BigDecimal.ZERO;
+
+        LocalDate periodStart = schedules.stream()
+                .map(LoanRepaymentScheduleModel::getScheduleStartDate)
+                .filter(Objects::nonNull)
+                .min(LocalDate::compareTo)
+                .orElse(businessDate.withDayOfMonth(1));
+        LocalDate periodEnd = schedules.stream()
+                .map(LoanRepaymentScheduleModel::getDueDate)
+                .filter(Objects::nonNull)
+                .max(LocalDate::compareTo)
+                .orElse(businessDate);
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy");
+        String statementPeriod = periodStart.format(dateFormatter) + " – " + periodEnd.format(dateFormatter);
+
+        JSONObject requestData = new JSONObject();
+        requestData.put("customerName", loan.getCustomerName() != null ? loan.getCustomerName() : "");
+        requestData.put("loanAccountNumber", loan.getLoanAccount() != null ? loan.getLoanAccount() : loan.getAcctNo());
+        requestData.put("statementPeriod", statementPeriod);
+        requestData.put("openingBalance", CommonUtil.totalAmountFormat(openingBalance));
+        requestData.put("principalAmount", CommonUtil.totalAmountFormat(principalAmount));
+        requestData.put("interestAmount", CommonUtil.totalAmountFormat(interestAmount));
+        requestData.put("penaltyAmount", CommonUtil.totalAmountFormat(penaltyAmount));
+        requestData.put("totalDebits", CommonUtil.totalAmountFormat(totalDebits));
+        requestData.put("closingBalance", CommonUtil.totalAmountFormat(closingBalance));
+        requestData.put("businessName", loan.getCustomerName() != null ? loan.getCustomerName() : "");
+        requestData.put("dueDate", businessDate.format(dateFormatter));
+
+        EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
+        emailDto.setMedium(EMAIL_MEDIUM);
+        emailDto.setService(Constants.SYSTEM_NAME);
+        emailDto.setSubject(debitAttestationSubject.replace("[Loan Account]", requestData.optString("loanAccountNumber", "")));
+        emailDto.setTemplateCode(debitAttestationTemplate);
+        emailDto.setData(requestData.toMap());
+        emailDto.setRecipient(recipients.stream().map(Personalization::getAddress).reduce((a, b) -> a + "," + b).orElse(""));
+
+        EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+        meta.setPersonalizations(recipients);
+        emailDto.setMeta(meta);
+
+        try {
+            ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailDto);
+            String errors = null;
+            if (response != null && !response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().has(MESSAGE)) {
+                errors = response.getBody().get(MESSAGE).asText();
+            }
+            commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipients,
+                    NotificationEventType.DEBIT_ATTESTATION_EVENT, requestData, response, errors);
+            log.info("{} | Debit attestation email sent for loanId={}", CLASS_NAME, loan.getLoanId());
+        } catch (Exception e) {
+            log.error("{} | Error sending debit attestation email for loanId={}: {}", CLASS_NAME, loan.getLoanId(), e.getMessage(), e);
         }
     }
 

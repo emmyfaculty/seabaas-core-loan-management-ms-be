@@ -2,17 +2,29 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
+import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
+import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
+import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.LoanTypesEnum;
+import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.LoanLiquidationModel;
+import co.peerless.seabaas.model.lms.LoanLiquidationRequestUploadModel;
+import co.peerless.seabaas.services.BulkLoanLiquidationService;
 import co.peerless.seabaas.services.LoanLiquidationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -24,15 +36,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +64,7 @@ import java.util.UUID;
 public class LoanLiquidationController {
 
     private final LoanLiquidationService loanLiquidationService;
+    private final BulkLoanLiquidationService bulkLoanLiquidationService;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
 
@@ -58,10 +76,13 @@ public class LoanLiquidationController {
 
     @Autowired
     public LoanLiquidationController(LoanLiquidationService loanLiquidationService,
-                                    RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+                                     BulkLoanLiquidationService bulkLoanLiquidationService,
+                                     RetrieveUserDetailsService retrieveUserDetailsService,
+                                     HttpServletRequest httpServletRequest) {
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanLiquidationService = loanLiquidationService;
+        this.bulkLoanLiquidationService = bulkLoanLiquidationService;
 
     }
 
@@ -216,12 +237,251 @@ public class LoanLiquidationController {
                     @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
             @ApiResponse(responseCode = "401",description = "Unauthorized", content = { @Content(schema = @Schema()) })
     })
-
     @GetMapping(value = "/outstanding-balance/{loanId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanOutstandingBalanceDto>> fetchLoanOutstandingBalance(@PathVariable(value = "loanId") UUID loanId){
 
         return ResponseEntity.ok(loanLiquidationService.fetchLoanOutstandingBalance(loanId));
     }
 
+
+
+    @Operation(
+            summary = "Bulk liquidation upload from CSV file",
+            description = "Uploads a CSV file containing multiple loan liquidation records for bulk validation. " +
+                    "The file is validated and each row is stored in the bulk liquidation request table together with a batch summary.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation file uploaded and validated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid file format or validation errors",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/bulk-upload", consumes = "multipart/form-data")
+    public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> bulkLiquidationUploadFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("loanType") LoanTypesEnum loanType) {
+        try {
+            List<LoanLiquidationRequestUploadModel> liquidationRequests =
+                    bulkLoanLiquidationService.processBulkLiquidationUploadFile(file, loanType);
+
+            List<LoanLiquidationRequestUploadModel> successfulRecords = liquidationRequests.stream()
+                    .filter(record -> LoanStatus.PENDING.equals(record.getStatus()))
+                    .toList();
+            List<LoanLiquidationRequestUploadModel> failedRecords = liquidationRequests.stream()
+                    .filter(record -> LoanStatus.FAILED.equals(record.getStatus()))
+                    .toList();
+
+            List<LoanUploadResponse.FailedLoanUpload> failedUploads = failedRecords.stream()
+                    .map(record -> LoanUploadResponse.FailedLoanUpload.builder()
+                            .accountNumber(record.getLoanAccount())
+                            .customerId(record.getCustomerId())
+                            .failureReason(record.getStatusDescription())
+                            .build())
+                    .toList();
+
+            String batchId = !liquidationRequests.isEmpty() ? liquidationRequests.get(0).getBatchId() : null;
+            String message = String.format("Processed %d bulk liquidation requests: %d successful, %d failed. Processing pending requests.",
+                    liquidationRequests.size(), successfulRecords.size(), failedRecords.size());
+
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                    .batchId(batchId)
+                    .totalCount(liquidationRequests.size())
+                    .successCount(successfulRecords.size())
+                    .failedCount(failedRecords.size())
+                    .message(message)
+                    .failedRecords(failedUploads)
+                    .build()));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ExcelProcessingException("Error processing bulk liquidation file: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Review bulk loan liquidation",
+            description = "Process review for all validated records in a bulk liquidation batch. " +
+                    "Moves all VALIDATED liquidation rows in the batch to PENDING_APPROVAL status.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation review processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BulkLoanApprovalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or no validated liquidation rows found",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PutMapping("/review")
+    @DuplicatePrevention(cacheKey = "batchId", useTimeBasedPrevention = true)
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLiquidationReview(
+            @Valid @RequestBody BulkLoanReviewRequest request) {
+        try {
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationReview(
+                    request.getBatchId(),
+                    request.getComment()
+            );
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Error processing bulk liquidation review: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Approve bulk liquidation batch",
+            description = "Approves or rejects a validated bulk liquidation batch and processes full and partial liquidation rows separately.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation approval processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BulkLoanApprovalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or approval status",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PostMapping(value = "/bulk-approve", produces = MediaType.APPLICATION_JSON_VALUE)
+    @DuplicatePrevention(cacheKey = "batchId")
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLiquidationApprove(
+            @Valid @RequestBody BulkLoanApprovalRequest request) {
+        try {
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationApproval(
+                    request.getBatchId(),
+                    request.getStatus(),
+                    request.getComment()
+            );
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Error processing bulk liquidation approval: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Fetch bulk liquidation requests by batch ID",
+            description = "Retrieves all non-deleted bulk liquidation request rows for a liquidation batch.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation requests retrieved successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Batch not found or invalid batch type",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @GetMapping(value = "/bulk-upload/{batchId}/requests", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<List<LoanLiquidationRequestUploadModel>>> fetchBulkLiquidationRequestsByBatchId(
+            @PathVariable String batchId,
+            @ModelAttribute BulkLiquidationSearchCriteria criteria) {
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                bulkLoanLiquidationService.fetchBulkLiquidationRequestsByBatchId(batchId, criteria)));
+    }
+
+
+    @Operation(
+            summary = "Soft delete a bulk liquidation request",
+            description = "Soft deletes a single request record within a bulk liquidation batch. " +
+                    "Only the initiator of the batch can delete its requests. Requests in APPROVED or REJECTED batches cannot be deleted.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Request deleted successfully",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "400", description = "Request not found, invalid status, or unauthorized",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json"))
+    })
+    @DeleteMapping(value = "/bulk-upload/request/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLiquidationRequest(
+            @PathVariable UUID requestId) {
+        bulkLoanLiquidationService.deleteBulkLiquidationRequest(requestId);
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                "Bulk liquidation request deleted successfully"));
+    }
+
+    @Operation(
+            summary = "Soft delete a bulk liquidation batch",
+            description = "Soft deletes a bulk liquidation batch and all its associated request records. " +
+                    "Only the initiator of the batch can delete it. Batches in APPROVED or REJECTED status cannot be deleted.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Batch deleted successfully",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "400", description = "Batch not found, invalid status, or unauthorized",
+                    content = @Content(mediaType = "application/json")),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json"))
+    })
+    @DeleteMapping(value = "/bulk-upload/{batchId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLiquidationBatch(
+            @PathVariable String batchId) {
+        bulkLoanLiquidationService.deleteBulkLiquidationBatch(batchId);
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                "Bulk liquidation batch deleted successfully"));
+    }
+
+    private co.peerless.seabaas.dto.response.ResponseStatusDto createResponseStatusDto() {
+        co.peerless.seabaas.dto.response.ResponseStatusDto status = new co.peerless.seabaas.dto.response.ResponseStatusDto();
+        status.setStatusDesc("Success");
+        status.setStatusCode("0");
+        return status;
+    }
 
 }
