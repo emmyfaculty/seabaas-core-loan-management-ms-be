@@ -293,7 +293,7 @@ class BulkLoanLiquidationServiceTest {
     void processBulkLiquidationApproval_Success() {
         BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
         summary.setBatchId("liq-batch-001");
-        summary.setStatus(BulkUploadStatus.VALIDATED.name());
+        summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
 
         LoanLiquidationRequestUploadModel fullRequest = new LoanLiquidationRequestUploadModel();
         fullRequest.setBatchId("liq-batch-001");
@@ -315,9 +315,8 @@ class BulkLoanLiquidationServiceTest {
 
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001"))
                 .thenReturn(Optional.of(summary));
-        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.PENDING_APPROVAL))
                 .thenReturn(List.of(fullRequest, partialRequest));
-        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserProfileDto reviewer = new UserProfileDto();
         reviewer.setId(UUID.randomUUID());
@@ -335,12 +334,45 @@ class BulkLoanLiquidationServiceTest {
 
             assertEquals(0, response.getApprovedCount());
             assertEquals(0, response.getFailedCount());
-            assertEquals(LoanStatus.PENDING_APPROVAL, fullRequest.getStatus());
-            assertEquals(LoanStatus.PENDING_APPROVAL, partialRequest.getStatus());
             assertEquals(BulkUploadStatus.APPROVING.name(), summary.getStatus());
             verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationApprovalAsync("liq-batch-001", "Approved for processing", reviewer);
             verify(bulkLoanSummaryRepository).save(summary);
         }
+    }
+
+    @Test
+    @DisplayName("Should move validated bulk liquidation rows to pending approval on review")
+    void processBulkLiquidationReview_Success() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-batch-001");
+        summary.setStatus(BulkUploadStatus.VALIDATED.name());
+        summary.setLoanBookingType(LoanBookingType.LIQUIDATION);
+
+        LoanLiquidationRequestUploadModel requestOne = new LoanLiquidationRequestUploadModel();
+        requestOne.setBatchId("liq-batch-001");
+        requestOne.setLoanAccount("LM0001");
+        requestOne.setStatus(LoanStatus.VALIDATED);
+
+        LoanLiquidationRequestUploadModel requestTwo = new LoanLiquidationRequestUploadModel();
+        requestTwo.setBatchId("liq-batch-001");
+        requestTwo.setLoanAccount("LM0002");
+        requestTwo.setStatus(LoanStatus.VALIDATED);
+
+        when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
+                .thenReturn(List.of(requestOne, requestTwo));
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationReview(
+                "liq-batch-001",
+                "Reviewed and ready for approval"
+        );
+
+        assertEquals("liq-batch-001", response.getBatchId());
+        assertEquals(2, response.getTotalCount());
+        assertEquals(LoanStatus.PENDING_APPROVAL, requestOne.getStatus());
+        assertEquals(LoanStatus.PENDING_APPROVAL, requestTwo.getStatus());
+        assertEquals(BulkUploadStatus.PENDING_APPROVAL.name(), summary.getStatus());
     }
 
     @Test

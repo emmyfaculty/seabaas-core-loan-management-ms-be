@@ -2,6 +2,7 @@ package co.peerless.seabaas.controller;
 
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
@@ -182,6 +183,34 @@ class LoanLiquidationControllerTest {
                 "Approved for processing")).thenThrow(new BadRequestException("Invalid status"));
 
         assertThrows(BadRequestException.class, () -> loanLiquidationController.bulkLiquidationApprove(request));
+    }
+
+    @Test
+    @DisplayName("Should successfully review bulk liquidation batch")
+    void bulkLiquidationReview_Success() {
+        BulkLoanReviewRequest request = BulkLoanReviewRequest.builder()
+                .batchId("liq-batch-001")
+                .comment("Reviewed and ready for approval")
+                .build();
+
+        BulkLoanApprovalResponse reviewResponse = BulkLoanApprovalResponse.builder()
+                .batchId("liq-batch-001")
+                .totalCount(2)
+                .approvedCount(0)
+                .failedCount(0)
+                .message("Review initiated for 2 bulk liquidation requests. Pending approval.")
+                .build();
+
+        when(bulkLoanLiquidationService.processBulkLiquidationReview("liq-batch-001", "Reviewed and ready for approval"))
+                .thenReturn(reviewResponse);
+
+        ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> response =
+                loanLiquidationController.bulkLiquidationReview(request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("liq-batch-001", response.getBody().getData().getBatchId());
+        assertEquals(2, response.getBody().getData().getTotalCount());
     }
 
     @Test
