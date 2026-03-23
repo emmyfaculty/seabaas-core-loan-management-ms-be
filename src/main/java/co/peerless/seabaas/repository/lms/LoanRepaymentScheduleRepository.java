@@ -114,6 +114,13 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             @Param("loanId") UUID loanId,
             @Param("recalculationStartDate") LocalDate recalculationStartDate);
 
-
+    @Query(value = """
+            SELECT lrs.* FROM lm_loan_repayment_schedule lrs
+            INNER JOIN lm_loan l ON lrs.lm_loan_id = l.lm_id
+            WHERE l.lm_status = 'DISBURSED'
+            AND lrs.lm_due_date = :businessDate
+            AND lrs.lm_is_deleted = false
+            """, nativeQuery = true)
+    List<LoanRepaymentScheduleModel> findSchedulesDueOnBusinessDateForDisbursedLoans(@Param("businessDate") LocalDate businessDate);
 
 }
