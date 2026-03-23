@@ -704,6 +704,7 @@ public class LoanService {
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
             loanRequestModel.setBookingDate(loan.getBookingDate());
+            loanRequestModel.setLoanMaturityDate(loan.getLoanMaturityDate());
             loanRequestModel.setDisburseDate(loan.getDisburseDate());
             loanRequestModel.setInterestValueScheduledDate(loan.getInterestValueScheduledDate());
             if (request.getLoan().getGenerateAccount()) {

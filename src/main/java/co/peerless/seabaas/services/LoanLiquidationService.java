@@ -571,11 +571,11 @@ public class LoanLiquidationService {
             loanCopy.setEquityContribution(null);
             // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
             // so partial liquidation recomputes amounts without shifting/removing installments.
-            if (loanOutstandingBalanceDto.getNextRepaymentDate() != null) {
-                loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getNextRepaymentDate());
-            } else {
-            loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
-            }
+//            if (loanOutstandingBalanceDto.getNextRepaymentDate() != null) {
+//                loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getNextRepaymentDate());
+//            } else {
+//            loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
+//            }
             loanCopy.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
 
             //In case the partial liquidation fully liquidates the loan
@@ -655,9 +655,9 @@ public class LoanLiquidationService {
             BigDecimal principalPaid = schedule.getPrincipalPaid() == null ? BigDecimal.ZERO : schedule.getPrincipalPaid();
 
             if (isEligibleForUpdate(schedule)) {
-                remainingPenalty = updateComponent(schedule, remainingPenalty, penalty, penaltyPaid, schedule::setPenaltyPaid);
-                remainingInterest = updateComponent(schedule, remainingInterest, interest, interestPaid, schedule::setInterestPaid);
-                remainingPrincipal = updateComponent(schedule, remainingPrincipal, principal, principalPaid, schedule::setPrincipalPaid);
+                remainingPenalty = updateComponent(schedule, remainingPenalty, penalty, penaltyPaid, schedule::setPenaltyPaid, false);
+                remainingInterest = updateComponent(schedule, remainingInterest, interest, interestPaid, schedule::setInterestPaid, true);
+                remainingPrincipal = updateComponent(schedule, remainingPrincipal, principal, principalPaid, schedule::setPrincipalPaid, true);
                 updatePaymentStatus(schedule, atLeastAPaymentWasMadeForThisSchedule);
             }
         }
@@ -670,14 +670,17 @@ public class LoanLiquidationService {
                 LoanRepaymentStatus.PARTIALLY_PAID.equals(schedule.getPaymentStatus());
     }
 
-    private BigDecimal updateComponent(LoanRepaymentScheduleModel schedule, BigDecimal remainingAmount, BigDecimal total, BigDecimal paid, Consumer<BigDecimal> setPaid) {
+    private BigDecimal updateComponent(LoanRepaymentScheduleModel schedule, BigDecimal remainingAmount, BigDecimal total, BigDecimal paid, Consumer<BigDecimal> setPaid, boolean addToTotal) {
         BigDecimal outstanding = total.subtract((paid != null && paid.compareTo(BigDecimal.ZERO) > 0) ? paid : BigDecimal.ZERO);
         BigDecimal amountToApply = remainingAmount.min(outstanding);
-        setPaid.accept((paid != null ? paid : BigDecimal.ZERO).add(amountToApply));
-        schedule.setTotalAmountPaid((schedule.getTotalAmountPaid() == null ? BigDecimal.ZERO : schedule.getTotalAmountPaid()).add(amountToApply));
+        if (addToTotal) {
+            setPaid.accept((paid != null ? paid : BigDecimal.ZERO).add(amountToApply));
+            schedule.setTotalAmountPaid((schedule.getTotalAmountPaid() == null ? BigDecimal.ZERO : schedule.getTotalAmountPaid()).add(amountToApply));
+        } else {
+            schedule.setPenaltyPaid((schedule.getPenaltyPaid() == null ? BigDecimal.ZERO : schedule.getPenaltyPaid()).add(amountToApply));
+        }
         return remainingAmount.subtract(amountToApply);
     }
-
     private void updatePaymentStatus(LoanRepaymentScheduleModel schedule, Boolean atLeastAPaymentWasMadeForThisSchedule) {
 
         BigDecimal penalty = schedule.getPenalty() == null ? BigDecimal.ZERO : schedule.getPenalty();
