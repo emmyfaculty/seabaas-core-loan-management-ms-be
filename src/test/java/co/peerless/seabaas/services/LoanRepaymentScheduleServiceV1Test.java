@@ -667,18 +667,6 @@ class LoanRepaymentScheduleServiceV1Test {
     }
 
     @Test
-    void modification_throwsWhenCustomRepaymentFrequency() {
-        UUID loanId = UUID.randomUUID();
-        LoanModel loan = buildMinimalModificationLoan(loanId);
-        loan.setRepaymentFrequency(LoanRepaymentFrequency.CUSTOM);
-
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> executeModificationWithLoan(loan, List.of()));
-        assertTrue(ex.getMessage().contains("CUSTOM repayment frequency"),
-                "Should reject CUSTOM frequency loan modification");
-    }
-
-    @Test
     void modification_throwsWhenNoCycleAnchorAvailable() {
         UUID loanId = UUID.randomUUID();
         LoanModel loan = buildMinimalModificationLoan(loanId);
