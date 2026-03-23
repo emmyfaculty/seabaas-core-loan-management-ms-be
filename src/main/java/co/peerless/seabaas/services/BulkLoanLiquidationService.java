@@ -121,6 +121,52 @@ public class BulkLoanLiquidationService {
         return savedRequests;
     }
 
+    public BulkLoanApprovalResponse processBulkLiquidationReview(String batchId, String comment) {
+        log.info("Processing bulk loan liquidation review for batchId: {}", batchId);
+
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found. Batch ID: " + batchId));
+
+        if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
+            throw new BadRequestException("Batch is not a bulk liquidation batch. Batch ID: " + batchId);
+        }
+
+        if (!BulkUploadStatus.VALIDATED.name().equals(summary.getStatus())) {
+            throw new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: " + batchId);
+        }
+
+        List<LoanLiquidationRequestUploadModel> validatedRequests =
+                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+
+        if (validatedRequests.isEmpty()) {
+            throw new BadRequestException("No validated bulk liquidation requests found for this batch. Batch ID: " + batchId);
+        }
+
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        for (LoanLiquidationRequestUploadModel request : validatedRequests) {
+            request.setStatus(LoanStatus.PENDING_APPROVAL);
+            request.setStatusDescription(comment != null && !comment.trim().isEmpty()
+                    ? comment
+                    : "Bulk liquidation request pending approval");
+            request.setDateUpdated(now);
+        }
+        loanLiquidationRequestUploadRepository.saveAll(validatedRequests);
+
+        summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+        summary.setDateUpdated(now);
+        bulkLoanSummaryRepository.save(summary);
+
+        String message = String.format("Review initiated for %d bulk liquidation requests. Pending approval.",
+                validatedRequests.size());
+        return BulkLoanApprovalResponse.builder()
+                .batchId(batchId)
+                .totalCount(validatedRequests.size())
+                .approvedCount(0)
+                .failedCount(0)
+                .message(message)
+                .build();
+    }
+
     public BulkLoanApprovalResponse processBulkLiquidationApproval(String batchId, String status, String comment) {
         log.info("Processing bulk loan liquidation approval for batchId: {}, status: {}", batchId, status);
 
@@ -131,12 +177,12 @@ public class BulkLoanLiquidationService {
             throw new BadRequestException("Bulk liquidation approval is already in progress for batch: " + batchId);
         }
 
-        if (!BulkUploadStatus.VALIDATED.name().equals(summary.getStatus())) {
-            throw new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: " + batchId);
+        if (!BulkUploadStatus.PENDING_APPROVAL.name().equals(summary.getStatus())) {
+            throw new BadRequestException("Batch not found or not in PENDING_APPROVAL status. Batch ID: " + batchId);
         }
 
         List<LoanLiquidationRequestUploadModel> pendingRequests =
-                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
 
         if (pendingRequests.isEmpty()) {
             return BulkLoanApprovalResponse.builder()
@@ -144,7 +190,7 @@ public class BulkLoanLiquidationService {
                     .totalCount(0)
                     .approvedCount(0)
                     .failedCount(0)
-                    .message("No validated bulk liquidation requests found for this batch")
+                    .message("No pending bulk liquidation requests found for this batch")
                     .build();
         }
 
@@ -159,13 +205,6 @@ public class BulkLoanLiquidationService {
         int failedCount = 0;
 
         if ("APPROVE".equalsIgnoreCase(status)) {
-            pendingRequests.forEach(request -> {
-                request.setStatus(LoanStatus.PENDING_APPROVAL);
-                request.setStatusDescription("Bulk loan liquidation approval is being processed asynchronously");
-                request.setDateUpdated(now);
-            });
-            loanLiquidationRequestUploadRepository.saveAll(pendingRequests);
-
             summary.setStatus(BulkUploadStatus.APPROVING.name());
             summary.setSuccessfulCount(0);
             summary.setFailedCount(0);

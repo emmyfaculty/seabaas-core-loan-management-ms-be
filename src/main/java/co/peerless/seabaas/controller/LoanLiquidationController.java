@@ -3,6 +3,7 @@ package co.peerless.seabaas.controller;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
+import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -308,6 +310,49 @@ public class LoanLiquidationController {
             throw e;
         } catch (Exception e) {
             throw new ExcelProcessingException("Error processing bulk liquidation file: " + e.getMessage());
+        }
+    }
+
+    @Operation(
+            summary = "Review bulk loan liquidation",
+            description = "Process review for all validated records in a bulk liquidation batch. " +
+                    "Moves all VALIDATED liquidation rows in the batch to PENDING_APPROVAL status.",
+            security = @SecurityRequirement(name = "bearer-key")
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Bulk liquidation review processed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = BulkLoanApprovalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid batch ID or no validated liquidation rows found",
+                    content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized - Invalid or missing access token",
+                    content = @Content(mediaType = "application/json")
+            )
+    })
+    @PutMapping("/review")
+    @DuplicatePrevention(cacheKey = "batchId", useTimeBasedPrevention = true)
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> bulkLiquidationReview(
+            @Valid @RequestBody BulkLoanReviewRequest request) {
+        try {
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationReview(
+                    request.getBatchId(),
+                    request.getComment()
+            );
+            return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), response));
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadRequestException("Error processing bulk liquidation review: " + e.getMessage());
         }
     }
 
