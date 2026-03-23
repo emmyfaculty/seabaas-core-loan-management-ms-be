@@ -90,6 +90,7 @@ job:
             lock-at-least-for: ${BULK_LOAN_COMPLETION_LOCK_AT_LEAST_FOR:5m}
         debit-attestation:
             enabled: ${DEBIT_ATTESTATION_JOB_ENABLED:true}
+            business-date-days-offset: ${DEBIT_ATTESTATION_BUSINESS_DATE_DAYS_OFFSET:1}
             lock-at-most-for: ${DEBIT_ATTESTATION_LOCK_AT_MOST_FOR:PT30M}
             lock-at-least-for: ${DEBIT_ATTESTATION_LOCK_AT_LEAST_FOR:5m}
         loan-disbursement-cron: ${LOAN_DISBURSEMENT_JOB:* 0/10 * * * *}

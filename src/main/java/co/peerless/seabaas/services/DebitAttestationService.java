@@ -7,6 +7,7 @@ import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -30,28 +31,33 @@ public class DebitAttestationService {
     private final LoanRepository loanRepository;
     private final EmailNotificationService emailNotificationService;
 
+    @Value("${job.schedules.debit-attestation.business-date-days-offset:1}")
+    private int businessDateDaysOffset;
+
     /**
-     * Gets repayment schedules where lm_due_date equals the current business date
+     * Gets repayment schedules where lm_due_date equals business date + 1
      * for loans with status DISBURSED.
      *
-     * @return list of repayment schedules due today for disbursed loans
+     * @return list of repayment schedules due on business date + 1 for disbursed loans
      */
     public List<LoanRepaymentScheduleModel> getSchedulesDueOnBusinessDateForDisbursedLoans() {
         LocalDate businessDate = CommonUtil.businessDate(camsService);
-        return loanRepaymentScheduleRepository.findSchedulesDueOnBusinessDateForDisbursedLoans(businessDate);
+        LocalDate dueDate = businessDate.plusDays(businessDateDaysOffset);
+        return loanRepaymentScheduleRepository.findSchedulesDueOnBusinessDateForDisbursedLoans(dueDate);
     }
 
     /**
-     * Runs debit attestation: fetches schedules due on business date for disbursed loans,
+     * Runs debit attestation: fetches schedules due on business date + 1 for disbursed loans,
      * groups by loan, and sends attestation email notification for each.
      */
     public int runDebitAttestationAndSendNotifications() {
         LocalDate businessDate = CommonUtil.businessDate(camsService);
+        LocalDate dueDate = businessDate.plusDays(businessDateDaysOffset);
         List<LoanRepaymentScheduleModel> schedules =
-                loanRepaymentScheduleRepository.findSchedulesDueOnBusinessDateForDisbursedLoans(businessDate);
+                loanRepaymentScheduleRepository.findSchedulesDueOnBusinessDateForDisbursedLoans(dueDate);
 
         if (schedules.isEmpty()) {
-            log.info("DebitAttestationService | No schedules due on business date {}, skipping", businessDate);
+            log.info("DebitAttestationService | No schedules due on {}, skipping", dueDate);
             return 0;
         }
 
@@ -70,7 +76,7 @@ public class DebitAttestationService {
             }
 
             try {
-                emailNotificationService.sendDebitAttestationNotification(loanOpt.get(), loanSchedules, businessDate);
+                emailNotificationService.sendDebitAttestationNotification(loanOpt.get(), loanSchedules, dueDate);
                 sentCount++;
             } catch (Exception e) {
                 log.error("DebitAttestationService | Error sending attestation for loanId={}: {}", loanId, e.getMessage(), e);
