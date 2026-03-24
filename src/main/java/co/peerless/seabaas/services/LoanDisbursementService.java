@@ -378,6 +378,9 @@ public class LoanDisbursementService {
                                     .build();
 
                             journalStatusResponse = postJournalEntry(transactionJournalDto);
+                            if(journalStatusResponse.is_posting_success() && !journalStatusResponse.getTransactionId().isBlank()) {
+                                // send fee notice notification
+                            }
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }
                         if (!taxCreditEntries.isEmpty() && !taxDebitEntries.isEmpty() &&  journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
