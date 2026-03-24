@@ -272,8 +272,9 @@ notifications:
             loan-full-liquidation-template: ${LOAN_FULL_LIQUIDATION_TEMPLATE:loan-full-liquidation}
             loan-part-liquidation-template: ${LOAN_PART_LIQUIDATION_TEMPLATE:loan-part-liquidation}
             notice-of-downward-review-template: ${NOTICE_OF_DOWNWARD_REVIEW_TEMPLATE:notice-of-downward-review}
-            notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-interest-rate-review}
-            debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:debit-attestation}
+            notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-rate-review-non-npr}
+            notice-of-interest-rate-review-reason: ${NOTICE_OF_INTEREST_RATE_REASON:market conditions and operational cost adjustments}
+            debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:attestation-of-debit}
     email-subject:
         loan-repayment-reminder-penal-charges-on-past-due-obligations-subject: ${PAST_DUE_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder Update - Important!}
         loan-repayment-reminder-imminent-obligation-template-subject: ${IMMINENT_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder - Important!}

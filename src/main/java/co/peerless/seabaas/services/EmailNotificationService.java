@@ -47,13 +47,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-import java.util.ArrayList;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.CommonUtil.containsValidEmail;
 
@@ -120,6 +116,9 @@ public class EmailNotificationService {
 
     @Value("${notifications.email.templateCodes.notice-of-interest-rate-review-template}")
     private String noticeOfInterestRateReviewTemplate;
+
+    @Value("${notifications.email.templateCodes.notice-of-interest-rate-review-reason}")
+    private String noticeOfInterestRateReviewReason;
 
     @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
     private String partialLiquidationApprovedSubject;
@@ -448,14 +447,16 @@ public class EmailNotificationService {
                         ? noticeOfDownwardReviewTemplate
                         : noticeOfInterestRateReviewTemplate;
 
-                String subject = "Notice of Interest Rate Change";
+                String subject = "Notice of Interest Rate Review";
 
                 JSONObject requestData = new JSONObject();
-                requestData.put("customerName", newLoan.getCustomerName());
+                requestData.put("name", newLoan.getCustomerName());
+                requestData.put("reviewReason", noticeOfInterestRateReviewReason);
                 requestData.put("facilityType", newLoan.getProductName());
                 requestData.put("facilityAmount", CommonUtil.totalAmountFormat(newLoan.getPrincipal()));
                 requestData.put("currentRate", CommonUtil.totalAmountFormat(oldLoan.getInterestRate()));
                 requestData.put("revisedRate", CommonUtil.totalAmountFormat(newLoan.getInterestRate()));
+                requestData.put("contactDetails", oldLoan.getRelationshipOfficerEmail() != null ? oldLoan.getRelationshipOfficerEmail() : "");
 
                 if (isDownwardReview) {
                     requestData.put("effectiveDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
@@ -1166,10 +1167,45 @@ public class EmailNotificationService {
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy");
         String statementPeriod = periodStart.format(dateFormatter) + " – " + periodEnd.format(dateFormatter);
 
+        List<Map<String, Object>> transactions = schedules.stream()
+                .map(schedule -> {
+                    Map<String, Object> transaction = new LinkedHashMap<>();
+
+                    BigDecimal principal = schedule.getPrincipal() != null ? schedule.getPrincipal() : BigDecimal.ZERO;
+                    BigDecimal interest = schedule.getInterest() != null ? schedule.getInterest() : BigDecimal.ZERO;
+                    BigDecimal penalty = schedule.getPenalty() != null ? schedule.getPenalty() : BigDecimal.ZERO;
+                    BigDecimal amount = principal.add(interest).add(penalty);
+
+                    String description;
+                    if (principal.compareTo(BigDecimal.ZERO) > 0 && interest.compareTo(BigDecimal.ZERO) > 0) {
+                        description = "Loan Principal and Interest Payment";
+                    } else if (principal.compareTo(BigDecimal.ZERO) > 0) {
+                        description = "Loan Principal Payment";
+                    } else if (interest.compareTo(BigDecimal.ZERO) > 0) {
+                        description = "Loan Interest Payment";
+                    } else if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                        description = "Loan Penalty Payment";
+                    } else {
+                        description = "Loan Repayment";
+                    }
+
+                    LocalDate transactionDate = schedule.getDueDate() != null
+                            ? schedule.getDueDate()
+                            : businessDate;
+
+                    transaction.put("date", transactionDate.format(dateFormatter));
+                    transaction.put("description", description);
+                    transaction.put("amount", CommonUtil.totalAmountFormat(amount));
+
+                    return transaction;
+                })
+                .collect(Collectors.toList());
+
         JSONObject requestData = new JSONObject();
         requestData.put("customerName", loan.getCustomerName() != null ? loan.getCustomerName() : "");
-        requestData.put("loanAccountNumber", loan.getLoanAccount() != null ? loan.getLoanAccount() : loan.getAcctNo());
+        requestData.put("accountNumber", loan.getLoanAccount() != null ? loan.getLoanAccount() : loan.getAcctNo());
         requestData.put("statementPeriod", statementPeriod);
+        requestData.put("currencyCode", loan.getCurrency() != null ? loan.getCurrency() : "");
         requestData.put("openingBalance", CommonUtil.totalAmountFormat(openingBalance));
         requestData.put("principalAmount", CommonUtil.totalAmountFormat(principalAmount));
         requestData.put("interestAmount", CommonUtil.totalAmountFormat(interestAmount));
@@ -1178,6 +1214,7 @@ public class EmailNotificationService {
         requestData.put("closingBalance", CommonUtil.totalAmountFormat(closingBalance));
         requestData.put("businessName", loan.getCustomerName() != null ? loan.getCustomerName() : "");
         requestData.put("dueDate", businessDate.format(dateFormatter));
+        requestData.put("transactions", transactions);
 
         EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
         emailDto.setMedium(EMAIL_MEDIUM);
@@ -1192,7 +1229,10 @@ public class EmailNotificationService {
         emailDto.setMeta(meta);
 
         try {
+            log.info("ATTESTATION OF DEBIT EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
             ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotificationUsingSystemAccount(emailDto);
+            log.info("ATTESTATION OF DEBIT EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+
             String errors = null;
             if (response != null && !response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().has(MESSAGE)) {
                 errors = response.getBody().get(MESSAGE).asText();
