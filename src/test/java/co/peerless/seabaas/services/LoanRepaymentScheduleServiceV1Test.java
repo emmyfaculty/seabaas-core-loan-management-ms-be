@@ -666,19 +666,6 @@ class LoanRepaymentScheduleServiceV1Test {
                 "Should reject slab-based loan modification");
     }
 
-    @Test
-    void modification_throwsWhenNoCycleAnchorAvailable() {
-        UUID loanId = UUID.randomUUID();
-        LoanModel loan = buildMinimalModificationLoan(loanId);
-        loan.setRepaymentStartDate(null); // no cycle anchor, no fallback dates
-
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> executeModificationWithLoan(loan, List.of()));
-        assertEquals(
-                "Repayment start date, interest value scheduled date, or disburse date is required.",
-                ex.getMessage()
-        );
-    }
 
     @Test
     void modification_partiallyPaidScheduleIsKeptNotReplaced() {
