@@ -398,7 +398,7 @@ public class LoanRepaymentScheduleServiceV1 {
                     .findByLoanIdOrderByDueDateAsc(loanDetails.getLoanId());
 
             List<LoanRepaymentScheduleModel> keptModels = allExisting.stream()
-                    .filter(m -> !isNotDueSchedule(m))
+                    .filter(m -> !isNotDueSchedule(m, businessDate))
                     .toList();
 
             Set<LocalDate> keptDueDates = keptModels.stream()
@@ -680,6 +680,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setPrincipal(BigDecimal.ZERO);
                 dto.setTotalAmount(BigDecimal.ZERO);
                 dto.setDeferredInterest(BigDecimal.ZERO);
+                dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
 
                 outstandingBalance = outstandingBalance.add(interestThis);
                 dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
@@ -944,7 +945,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 dto.setPrincipal(BigDecimal.ZERO);
                 dto.setTotalAmount(BigDecimal.ZERO); // No payment during moratorium
                 dto.setDeferredInterest(BigDecimal.ZERO);
-
+                dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                 outstandingBalance = outstandingBalance.add(interestThis);
                 dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
             } else {
@@ -1151,6 +1152,7 @@ public class LoanRepaymentScheduleServiceV1 {
                                 .divide(BigDecimal.valueOf(CommonUtil.maxPercent), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP))
                         .multiply(df);
                 totalMorInterest = totalMorInterest.add(ip);
+
             }
         }
         BigDecimal deferredPerPeriod = BigDecimal.ZERO;
@@ -1195,9 +1197,10 @@ public class LoanRepaymentScheduleServiceV1 {
                     dto.setPrincipal(BigDecimal.ZERO);
                     dto.setTotalAmount(BigDecimal.ZERO); // No payment during moratorium
                     dto.setDeferredInterest(BigDecimal.ZERO);
-
+                    dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                     outstandingBalance = outstandingBalance.add(interestThis);
                     dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                    dto.setPaymentStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                 } else {
                     dto.setDeferredInterest(roundBigDecimalAmount(deferredPerPeriod));
 
@@ -2820,6 +2823,19 @@ public class LoanRepaymentScheduleServiceV1 {
                 ? schedule.getPaymentStatus()
                 : schedule.getLoanStatus();
         return LoanRepaymentStatus.NOT_DUE.equals(effectiveStatus);
+    }
+
+    private boolean isNotDueSchedule(LoanRepaymentScheduleModel schedule, LocalDate businessDate) {
+        if (isNotDueSchedule(schedule)) {
+            return true;
+        }
+
+        // Older rows may have both status columns unset even though they are future NOT_DUE schedules.
+        return schedule.getPaymentStatus() == null
+                && schedule.getLoanStatus() == null
+                && businessDate != null
+                && schedule.getDueDate() != null
+                && !schedule.getDueDate().isBefore(businessDate);
     }
 
     private LocalDate resolveCycleAnchorFromSavedSchedule(
