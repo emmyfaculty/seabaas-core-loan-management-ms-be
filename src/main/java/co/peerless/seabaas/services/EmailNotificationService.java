@@ -480,10 +480,7 @@ public class EmailNotificationService {
                     requestData.put("currentRate", CommonUtil.totalAmountFormat(oldLoan.getInterestRate()));
                     requestData.put("revisedRate", CommonUtil.totalAmountFormat(newLoan.getInterestRate()));
                     requestData.put("contactDetails", oldLoan.getRelationshipOfficerEmail() != null ? oldLoan.getRelationshipOfficerEmail() : "");
-
-                    if (isDownwardReview) {
-                        requestData.put("effectiveDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
-                    }
+                    requestData.put("effectiveDate", firstRepaymentDate != null ? String.valueOf(firstRepaymentDate) : "");
 
                     EmailNotificationRequestDto emailNotificationRequestDto = new EmailNotificationRequestDto();
                     emailNotificationRequestDto.setMedium(EMAIL_MEDIUM);
@@ -1332,7 +1329,7 @@ public class EmailNotificationService {
                     requestData.put("customerName", loanRequest.getCustomerName());
                     requestData.put("chargedAmount", CommonUtil.totalAmountFormat(totalFeeAmount));
                     requestData.put("facilityType", loanRequest.getProductName());
-                    requestData.put("facilityAccountNumber", loanRequest.getLoanAccount());
+                    requestData.put("accountNumber", loanRequest.getLoanAccount());
                     requestData.put("initialFee", CommonUtil.totalAmountFormat(totalFeeAmount));
                     requestData.put("annualFee", CommonUtil.totalAmountFormat(totalFeeAmount));
                     requestData.put("effectiveDate", effectiveDate != null
@@ -1352,7 +1349,20 @@ public class EmailNotificationService {
                     meta.setPersonalizations(recipients);
                     emailDto.setMeta(meta);
 
+                    try {
+                        log.info("ANNUAL FEE CHARGE EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
+                    } catch (JsonProcessingException e) {
+                        throw new RuntimeException(e);
+                    }
+
                     ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailDto);
+
+                    try {
+                        log.info("ANNUAL FEE CHARGE EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                    } catch (JsonProcessingException e) {
+                        throw new RuntimeException(e);
+                    }
+
                     String errors = null;
                     if (response != null && !response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().has(MESSAGE)) {
                         errors = response.getBody().get(MESSAGE).asText();
