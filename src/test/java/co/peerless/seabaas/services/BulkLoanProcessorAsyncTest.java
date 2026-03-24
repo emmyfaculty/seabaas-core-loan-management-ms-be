@@ -702,4 +702,33 @@ class BulkLoanProcessorAsyncTest {
             assertEquals(BigDecimal.valueOf(1).setScale(2), result);
         }
     }
+
+    @Nested
+    @DisplayName("Loan Tenor Range Tests")
+    class LoanTenorRangeTests {
+
+        @Test
+        @DisplayName("Should allow 12 months when product max is rounded up from days")
+        void shouldAllowTwelveMonthsAgainstThreeHundredFiftySixDayMaximum() {
+            boolean result = CommonUtil.isLoanTenorWithinRange(
+                    BigDecimal.valueOf(12), LoanTenorPeriod.MONTHS,
+                    BigDecimal.ONE, LoanTenorPeriod.MONTHS,
+                    BigDecimal.valueOf(356), LoanTenorPeriod.DAYS,
+                    false);
+
+            assertTrue(result);
+        }
+
+        @Test
+        @DisplayName("Should still reject tenors beyond the rounded mixed-unit maximum")
+        void shouldRejectTenorAboveRoundedMixedUnitMaximum() {
+            boolean result = CommonUtil.isLoanTenorWithinRange(
+                    BigDecimal.valueOf(13), LoanTenorPeriod.MONTHS,
+                    BigDecimal.ONE, LoanTenorPeriod.MONTHS,
+                    BigDecimal.valueOf(356), LoanTenorPeriod.DAYS,
+                    false);
+
+            assertFalse(result);
+        }
+    }
 }
