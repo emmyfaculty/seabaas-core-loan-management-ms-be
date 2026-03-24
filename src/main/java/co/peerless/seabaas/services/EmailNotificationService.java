@@ -1,6 +1,7 @@
 package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.client.audit.AuditLogPublisherService;
+import co.peerless.seabaas.client.dms.DocumentUploadClient;
 import co.peerless.seabaas.client.eod.ActivityLogging.EODActivityLoggingClient;
 import co.peerless.seabaas.client.notificationTemplates.EmailNotificationSender;
 import co.peerless.seabaas.client.user.RetrieveAllUsersByUserIdsService;
@@ -8,6 +9,7 @@ import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.*;
 import co.peerless.seabaas.dto.request.EmailNotificationRequestDto;
 import co.peerless.seabaas.dto.request.Personalization;
+import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.EmailNotificationResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
@@ -22,8 +24,19 @@ import co.peerless.seabaas.repository.lms.EmailNotificationsRepository;
 import co.peerless.seabaas.repository.lms.LoanRepaymentScheduleRepository;
 import co.peerless.seabaas.repository.lms.LoanRepository;
 import co.peerless.seabaas.util.CommonUtil;
+import co.peerless.seabaas.util.InMemoryMultipartFile;
 import co.peerless.seabaas.util.Constants;
 import co.peerless.seabaas.util.SystemsAuditUtil;
+import com.lowagie.text.Document;
+import com.lowagie.text.DocumentException;
+import com.lowagie.text.Element;
+import com.lowagie.text.Font;
+import com.lowagie.text.PageSize;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfWriter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -42,12 +55,17 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
@@ -86,6 +104,7 @@ public class EmailNotificationService {
     private final AuditLogPublisherService auditLogPublisherService;
     private final SystemsAuditUtil systemsAuditUtil;
     private final EmailNotificationsRepository emailNotificationsRepository;
+    private final DocumentUploadClient documentUploadClient;
 
     @Value("${notifications.email.templateCodes.loan-request-approved-template}")
     private String loanRequestApprovedTemplate;
@@ -146,6 +165,7 @@ public class EmailNotificationService {
                                     final AuditLogPublisherService auditLogPublisherService,
                                     final SystemsAuditUtil systemsAuditUtil,
                                     final EmailNotificationsRepository emailNotificationsRepository,
+                                    final DocumentUploadClient documentUploadClient,
                                     CommonUtil commonUtil, AsyncTaskExecutor notificationTaskExecutor) {
 
         this.emailNotificationSender = emailNotificationSender;
@@ -162,6 +182,7 @@ public class EmailNotificationService {
         this.systemsAuditUtil = systemsAuditUtil;
         this.auditLogPublisherService = auditLogPublisherService;
         this.emailNotificationsRepository = emailNotificationsRepository;
+        this.documentUploadClient = documentUploadClient;
     }
 
     @Async("asyncTaskExecutor")
@@ -757,7 +778,7 @@ public class EmailNotificationService {
         }
     }
 
-    @Async("asyncTaskExecutor")
+//    @Async("asyncTaskExecutor")
     public void sendLoanDisbursementEmailNotification(LoanModel loan, Double disbursedAmount) {
 
         if (!Boolean.TRUE.equals(loan.getIsDisburseNotificationReq())) {
@@ -767,7 +788,7 @@ public class EmailNotificationService {
         }
         log.info("EmailNotificationService | sendLoanDisbursementEmailNotification |  sending loan disbursement notification ....");
         try {
-            CompletableFuture.runAsync(() -> {
+//            CompletableFuture.runAsync(() -> {
                 SecurityContext context = SecurityContextHolder.getContext();
                 SecurityContextHolder.setContext(context);
                 if (loan.getEmails() == null) {
@@ -789,11 +810,13 @@ public class EmailNotificationService {
                         }
 
                         for (String email : emails) {
-                            Personalization personalization = Personalization.builder()
-                                    .name(loan.getCustomerName())
-                                    .address(email)
-                                    .build();
-                            recipientEmails.add(personalization);
+                            if (StringUtils.isNotBlank(email) && containsValidEmail(email)) {
+                                Personalization personalization = Personalization.builder()
+                                        .name(loan.getCustomerName())
+                                        .address(email)
+                                        .build();
+                                recipientEmails.add(personalization);
+                            }
                         }
 
                         if (recipientEmails.isEmpty()) {
@@ -818,24 +841,180 @@ public class EmailNotificationService {
 
                             EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                             meta.setPersonalizations(recipientEmails);
+                            List<EmailNotificationRequestDto.Attachment> attachments = safelyBuildLoanRepaymentScheduleAttachments(loan);
+                            if (attachments != null && !attachments.isEmpty()) {
+                                meta.setAttachments(attachments);
+                            }
                             emailNotificationRequestDto.setMeta(meta);
 
                             // send email notification
                             ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailNotificationRequestDto);
                             String errors = null;
-                            if (!response.getStatusCode().is2xxSuccessful()) {
+                            if (response != null && !response.getStatusCode().is2xxSuccessful()) {
                                 if (response.getBody().has(MESSAGE))
                                     errors = response.getBody().get(MESSAGE).asText();
+                            } else if (response == null) {
+                                errors = "Notification service returned no response";
                             }
 
                             commonUtil.persistEmailNotifications(loan.getLoanId(), null, loan.getStatus(), recipientEmails, NotificationEventType.LOAN_DISBURSEMENT_EVENT, requestData, response, errors);
                         }
                     }
                 }
-            }, notificationTaskExecutor);
+//            }, notificationTaskExecutor);
         } catch (Exception e) {
             log.error("EmailNotificationService | sendLoanDisbursementEmailNotification | An error occurred: {}", e.getLocalizedMessage());
         }
+    }
+
+    private List<EmailNotificationRequestDto.Attachment> safelyBuildLoanRepaymentScheduleAttachments(LoanModel loan) {
+        try {
+            return buildLoanRepaymentScheduleAttachments(loan);
+        } catch (Exception exception) {
+            log.error("EmailNotificationService | safelyBuildLoanRepaymentScheduleAttachments | Attachment generation failed for loanId={}. Sending notification without attachment. Reason: {}",
+                    loan.getLoanId(), exception.getLocalizedMessage(), exception);
+            return Collections.emptyList();
+        }
+    }
+
+    private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(LoanModel loan) {
+        try {
+            List<LoanRepaymentScheduleDto> repaymentSchedule = loanRepaymentScheduleRepository
+                    .findByLoanIdOrderByDueDateAsc(loan.getLoanId())
+                    .stream()
+                    .map(this::toLoanRepaymentScheduleDto)
+                    .toList();
+
+            if (repaymentSchedule == null || repaymentSchedule.isEmpty()) {
+                log.info("EmailNotificationService | buildLoanRepaymentScheduleAttachments | No repayment schedule found for loanId={}", loan.getLoanId());
+                return Collections.emptyList();
+            }
+
+            byte[] pdfBytes = generateLoanRepaymentSchedulePdf(loan, repaymentSchedule);
+            DocumentUploadResponse uploadResponse = uploadRepaymentSchedulePdf(loan, pdfBytes);
+            if (uploadResponse == null || uploadResponse.getData() == null || StringUtils.isBlank(uploadResponse.getData().getUrl())) {
+                log.info("EmailNotificationService | buildLoanRepaymentScheduleAttachments | Upload response missing URL for loanId={}", loan.getLoanId());
+                return Collections.emptyList();
+            }
+
+            EmailNotificationRequestDto.Attachment attachment = new EmailNotificationRequestDto.Attachment();
+            attachment.setUrl(uploadResponse.getData().getUrl());
+            attachment.setFileName(uploadResponse.getData().getFileName());
+            attachment.setFileType("pdf");
+            return List.of(attachment);
+        } catch (Exception exception) {
+            log.error("EmailNotificationService | buildLoanRepaymentScheduleAttachments | Unable to build repayment schedule attachment for loanId={} due to: {}",
+                    loan.getLoanId(), exception.getLocalizedMessage(), exception);
+            return Collections.emptyList();
+        }
+    }
+
+    private LoanRepaymentScheduleDto toLoanRepaymentScheduleDto(LoanRepaymentScheduleModel model) {
+        LoanRepaymentScheduleDto dto = new LoanRepaymentScheduleDto();
+        dto.setId(model.getId());
+        dto.setLoanId(model.getLoanId());
+        dto.setDueDate(model.getDueDate());
+        dto.setPrincipal(model.getPrincipal());
+        dto.setInterest(model.getInterest());
+        dto.setTotalAmount(model.getTotalAmount());
+        dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+        dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+        dto.setCurrency(model.getCurrency());
+        dto.setPaymentStatus(model.getPaymentStatus());
+        dto.setLoanStatus(model.getLoanStatus());
+        dto.setScheduleStartDate(model.getScheduleStartDate());
+        return dto;
+    }
+
+    private DocumentUploadResponse uploadRepaymentSchedulePdf(LoanModel loan, byte[] pdfBytes) {
+        String filename = buildRepaymentScheduleFilename(loan);
+        MultipartFile file = new InMemoryMultipartFile("file", filename, "application/pdf", pdfBytes);
+        DocumentUploadResponse response = documentUploadClient.uploadDocument(
+                file,
+                "AWS_S3",
+                "Others",
+                "LOAN_MANAGEMENT",
+                ""
+        );
+
+        if (response != null && response.isSuccess()) {
+            return response;
+        }
+
+        String errorMessage = response != null ? response.getMessage() : "Unknown error";
+        throw new IllegalStateException("Failed to upload repayment schedule PDF: " + errorMessage);
+    }
+
+    private byte[] generateLoanRepaymentSchedulePdf(LoanModel loan, List<LoanRepaymentScheduleDto> repaymentSchedule)
+            throws DocumentException, IOException {
+        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+            Document document = new Document(PageSize.A4.rotate(), 24, 24, 24, 24);
+            PdfWriter.getInstance(document, outputStream);
+            document.open();
+
+            Font titleFont = new Font(Font.HELVETICA, 14, Font.BOLD);
+            Font bodyFont = new Font(Font.HELVETICA, 9, Font.NORMAL);
+            Font headerFont = new Font(Font.HELVETICA, 9, Font.BOLD);
+
+            Paragraph title = new Paragraph("Loan Repayment Schedule", titleFont);
+            title.setAlignment(Element.ALIGN_CENTER);
+            document.add(title);
+            document.add(new Paragraph(" "));
+            document.add(new Paragraph(String.format("Customer Name: %s", defaultString(loan.getCustomerName())), bodyFont));
+            document.add(new Paragraph(String.format("Loan Account: %s", defaultString(loan.getLoanAccount())), bodyFont));
+            document.add(new Paragraph(String.format("Product Name: %s", defaultString(loan.getProductName())), bodyFont));
+            document.add(new Paragraph(String.format("Currency: %s", defaultString(loan.getCurrency())), bodyFont));
+            document.add(new Paragraph(String.format("Generated On: %s", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm"))), bodyFont));
+            document.add(new Paragraph(" "));
+
+            PdfPTable table = new PdfPTable(new float[]{1.0f, 2.0f, 2.0f, 2.0f, 2.2f, 2.2f});
+            table.setWidthPercentage(100);
+            addTableHeader(table, headerFont, "No.", "Due Date", "Principal Repayment", "Interest Repayment", "Total Amount", "Outstanding Balance");
+
+            for (int index = 0; index < repaymentSchedule.size(); index++) {
+                LoanRepaymentScheduleDto schedule = repaymentSchedule.get(index);
+                addTableCell(table, bodyFont, String.valueOf(index + 1));
+                addTableCell(table, bodyFont, schedule.getDueDate() != null ? schedule.getDueDate().format(DateTimeFormatter.ISO_DATE) : "");
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getPrincipal())));
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getInterest())));
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getTotalAmount())));
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getOutstandingPrincialBalance())));
+            }
+
+            document.add(table);
+            document.close();
+            return outputStream.toByteArray();
+        }
+    }
+
+    private void addTableHeader(PdfPTable table, Font font, String... headers) {
+        for (String header : headers) {
+            PdfPCell cell = new PdfPCell(new Phrase(header, font));
+            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+            cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            cell.setPadding(6);
+            table.addCell(cell);
+        }
+    }
+
+    private void addTableCell(PdfPTable table, Font font, String value) {
+        PdfPCell cell = new PdfPCell(new Phrase(defaultString(value), font));
+        cell.setPadding(5);
+        table.addCell(cell);
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal amount) {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    private String buildRepaymentScheduleFilename(LoanModel loan) {
+        String reference = StringUtils.isNotBlank(loan.getLoanAccount()) ? loan.getLoanAccount() : String.valueOf(loan.getLoanId());
+        String safeReference = reference.replaceAll("[^a-zA-Z0-9._-]", "_");
+        return String.format("loan_repayment_schedule_%s_%s.pdf", safeReference, LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE));
+    }
+
+    private String defaultString(String value) {
+        return value == null ? "" : value;
     }
 
     @Async("asyncTaskExecutor")

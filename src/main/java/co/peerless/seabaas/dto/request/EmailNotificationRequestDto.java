@@ -26,6 +26,16 @@ public class EmailNotificationRequestDto {
     public static class Meta {
 
         private List<Personalization> personalizations;
+        private List<Attachment> attachments;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Attachment {
+
+        private String url;
+        private String fileName;
+        private String fileType;
     }
 
     @Override
