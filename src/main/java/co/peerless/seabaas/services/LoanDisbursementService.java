@@ -378,6 +378,10 @@ public class LoanDisbursementService {
                                     .build();
 
                             journalStatusResponse = postJournalEntry(transactionJournalDto);
+                            if(journalStatusResponse.is_posting_success() && !journalStatusResponse.getTransactionId().isBlank()) {
+                                // send fee notice notification
+                                emailNotificationService.sendAnnualFeeChargeNotification(loanRequest, chargeAndTaxModels, businessDate);
+                            }
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }
                         if (!taxCreditEntries.isEmpty() && !taxDebitEntries.isEmpty() &&  journalStatusResponse != null && journalStatusResponse.is_posting_success()) {
@@ -469,7 +473,7 @@ public class LoanDisbursementService {
                                    Collection<LoanTranchModel> updatedLoanDisbursementModels, JournalResponseStatus journalStatusResponse, String customerJournalRequestString,
                                    Collection<EquityContributionModel> equityContributionModels, Collection<ChargeAndTaxModel> chargeAndTaxModels,
                                    LocalDate businessDate) {
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
         LoanModel updatedLoanModel = new LoanModel();
         BeanUtils.copyProperties(loanRequest, updatedLoanModel);
@@ -533,7 +537,7 @@ public class LoanDisbursementService {
                         });
             }
 
-            Double totalDisbursedAmount;
+            Double totalDisbursedAmount = 0.0;
             if (loanId != null) {
                 // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
                 updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
@@ -569,13 +573,15 @@ public class LoanDisbursementService {
                     if (!loanRequest.isCreditLine()) {
                         inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
                                 true, loanId);
-                        emailNotificationService.sendLoanDisbursementEmailNotification(updatedLoanModel, totalDisbursedAmount);
                     }
                 }
             }
             //upon successful disbursement generate repayment schedule
             if (updatedLoanDisbursementModels != null && !updatedLoanDisbursementModels.isEmpty()) {
                 generateRepaymentSchedule(loanId, loanMap);
+            }
+            if (!loanRequest.isCreditLine()) {
+                emailNotificationService.sendLoanDisbursementEmailNotification(updatedLoanModel, totalDisbursedAmount);
             }
         } catch (Exception exception) {
             log.error("LoanDisbursementService | persistLoanDisbursementUpdatesOnSuccessfulJournalPosting | Exception occurred while updating loan request [requestId={}] | Exception {}", loanRequest.getRequestId(),
@@ -588,7 +594,7 @@ public class LoanDisbursementService {
     @Transactional
     public UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
                                                      Map<String, String> loanMap) {
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        UserProfileDto userProfile = getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
 
         if (loanRequest.getLoanId() == null && (loanDisbursementTranches == null ||
@@ -801,7 +807,7 @@ public class LoanDisbursementService {
                                         charge.getChargeApplicableTaxArray().stream()
                                                 .forEach((applicableTax) -> {
 
-                                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getTaxId().toString(), prependBearerToAccessToken(accessToken));
                                                     if (taxResponseBodyDto != null) {
                                                         BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), totalPayableCharge);
 
@@ -928,7 +934,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes)
                                 && entry.getEvent().equalsIgnoreCase(eventName.name()))
                         .forEach((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
                             if (taxResponseBodyDto != null) {
                                 BigDecimal totalPayableTax = calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), approvedPrincipleAmount);
 
@@ -1042,7 +1048,7 @@ public class LoanDisbursementService {
                 totalPayableTax = chargeAndTaxResponseDto.getChargesTaxesPenalties().stream()
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Taxes) && entry.getEvent().equalsIgnoreCase(eventName))
                         .map((tax) -> {
-                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
+                            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(tax.getEventId(), prependBearerToAccessToken(accessToken));
                             return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                         }).reduce(BigDecimal.ZERO, BigDecimal::add);
             }
@@ -1061,7 +1067,7 @@ public class LoanDisbursementService {
                         .filter((entry) -> entry.getApplicableType().equals(ChargeAndTaxApplicableType.Charges)
                                 && entry.getEvent().equalsIgnoreCase(eventName))
                         .map((charge) -> {
-                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
+                            ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
                             return calculateTotalPayableChargesOnLoan(chargeResponseBodyDto.getData().getChargeValue(), amount);
                         })
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -1081,11 +1087,11 @@ public class LoanDisbursementService {
 
                 for (ChargesTaxesPenaltyDto charge : chargeAndTaxResponseDto.getChargesTaxesPenalties()) {
                     if (charge.getApplicableType().equals(ChargeAndTaxApplicableType.Charges) && charge.getEvent().equalsIgnoreCase(eventName)) {
-                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), CommonUtil.prependBearerToAccessToken(accessToken));
+                        ChargeResponseBodyDto chargeResponseBodyDto = chargeDetailsRetriever.retrieveChargeDetails(charge.getEventId(), prependBearerToAccessToken(accessToken));
 
                         totalPayableTaxOnCharges = chargeResponseBodyDto.getData().getChargeApplicableTax().stream()
                                 .map((applicableTax) -> {
-                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getChargeApplicableTaxes().get(0).getTaxId(), CommonUtil.prependBearerToAccessToken(accessToken));
+                                    TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(applicableTax.getChargeApplicableTaxes().get(0).getTaxId(), prependBearerToAccessToken(accessToken));
                                     return calculateTotalPayableTaxChargeOnLoan(taxResponseBodyDto.getData().getTax_values(), amount);
                                 }).reduce(BigDecimal.ZERO, BigDecimal::add);
                     }
@@ -1268,7 +1274,7 @@ public class LoanDisbursementService {
                 }
             }
         }
-        return CommonUtil.roundBigDecimalAmount(totalTax);
+        return roundBigDecimalAmount(totalTax);
     }
 
     @SneakyThrows
@@ -1391,7 +1397,7 @@ public class LoanDisbursementService {
             //String disbursementAccount = loanRequest.getDisbursementAccountSource().equals(DisbursementAccountSourceEnum.CUSTOMER_REPAYMENT_ACCOUNT) ? loanRequest.getDisburseAcct() : loanRequest.getAcctNo();
             String disbursementAccount = loanRequest.getAcctNo();
 
-            accountdetails = accountRetrieverClient.fetchAccountDetails(disbursementAccount, CommonUtil.prependBearerToAccessToken(accessToken));
+            accountdetails = accountRetrieverClient.fetchAccountDetails(disbursementAccount, prependBearerToAccessToken(accessToken));
 
             BigDecimal equityAmount = BigDecimal.valueOf(loanRequest.getEquityContribution().doubleValue()).setScale(DECIMAL_RESOLUTION, RoundingMode.HALF_UP);//loanRequest.getPrincipal().multiply(new BigDecimal(loanRequest.getEquityContribution()).divide(new BigDecimal("100"), DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
 
