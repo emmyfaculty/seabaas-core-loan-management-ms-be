@@ -275,6 +275,7 @@ notifications:
             notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-interest-rate-review}
             debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:debit-attestation}
             annual-fee-charge-template: ${ANNUAL_FEE_CHARGE_TEMPLATE:annual-fee-charge}
+            notice-of-interest-rate-review-reason: ${NOTICE_OF_INTEREST_RATE_REASON:market conditions and operational cost adjustments}
     email-subject:
         loan-repayment-reminder-penal-charges-on-past-due-obligations-subject: ${PAST_DUE_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder Update - Important!}
         loan-repayment-reminder-imminent-obligation-template-subject: ${IMMINENT_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder - Important!}
