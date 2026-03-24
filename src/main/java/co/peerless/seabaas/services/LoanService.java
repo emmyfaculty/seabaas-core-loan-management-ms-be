@@ -675,8 +675,8 @@ public class LoanService {
         String changedFields = "";
         ObjectNode changedFieldsNode = null;
         LoanModel loan = null;
-        try {
 
+        try {
             try {
                 product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
             } catch (NotFoundException ex) {
@@ -690,11 +690,11 @@ public class LoanService {
             }
 
             mapper.registerModule(new JavaTimeModule());
-
             tokenMap.put("ACCESS_TOKEN", token);
+
             loan = getDisbursedLoan(loanId, "modified");
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan, true);
-            LocalDate startDate = LocalDate.parse(businessData.getDate());
+            LocalDate businessDate = LocalDate.parse(businessData.getDate());
 
             LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
             loanRequestModel.setCustomerId(loan.getCustomerId());
@@ -703,19 +703,25 @@ public class LoanService {
             loanRequestModel.setProductId(loan.getProductId());
             loanRequestModel.setProductName(loan.getProductName());
             loanRequestModel.setBvn(loan.getBvn());
-            loanRequestModel.setBookingDate(loan.getBookingDate());
-            loanRequestModel.setLoanMaturityDate(loan.getLoanMaturityDate());
+
+            Timestamp restructureTimestamp = Timestamp.valueOf(businessDate.atStartOfDay());
+            loanRequestModel.setBookingDate(request.getLoan().getGenerateAccount() ? restructureTimestamp : loan.getBookingDate() );
             loanRequestModel.setDisburseDate(loan.getDisburseDate());
-            loanRequestModel.setInterestValueScheduledDate(loan.getInterestValueScheduledDate());
-            if (request.getLoan().getGenerateAccount()) {
-                loanRequestModel.setBookingDate(Timestamp.valueOf(startDate.atStartOfDay()));
-            }
-            BigDecimal difference = request.getLoan().getPrincipal().subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+            loanRequestModel.setInterestValueScheduledDate(
+                    request.getLoan().getInterestValueScheduledDate() != null
+                            ? request.getLoan().getInterestValueScheduledDate()
+                            : restructureTimestamp
+            );
+
+            BigDecimal difference = request.getLoan().getPrincipal()
+                    .subtract(loanOutstandingBalanceDto.getTotalOutstandingAmountOwed());
+
             if (difference.compareTo(BigDecimal.ZERO) <= 0) {
                 loanRequestModel.setInitiateDisbursement(false);
-            } else if (difference.compareTo(BigDecimal.ZERO) > 0) {
+            } else {
                 loanRequestModel.setDisburseAmount(roundBigDecimalAmount(difference));
             }
+
             LoanTermsDto loanTermRequest = new LoanTermsDto();
             loanTermRequest.setPrincipal(request.getLoan().getPrincipal());
             loanTermRequest.setTenorValue(request.getLoan().getTenorValue());
@@ -723,16 +729,46 @@ public class LoanService {
             loanTermRequest.setInterestRate(request.getLoan().getInterestRate());
             loanTermRequest.setRepaymentStartDate(request.getLoan().getRepaymentStartDate());
             loanTermRequest.setRepaymentPattern(request.getLoan().getRepaymentPattern());
-            LoanTermsDto determinedLoanTerms = commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
-            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
 
+            LoanTermsDto determinedLoanTerms =
+                    commonUtil.determineLoanTerms(loanTermRequest, loan, loanOutstandingBalanceDto);
+
+            boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), true);
             if (!isValidationSuccess) {
-                throw new BadRequestException("The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts.");
+                throw new BadRequestException(
+                        "The Principal top-up amount has exceeded the portfolio limit. Please try with smaller principal amounts."
+                );
             }
 
             if (loanRequestModel.getDisburseAmount() != null) {
                 validateDisbursementDate(request.getLoan());
             }
+
+            loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
+            loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
+            loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
+
+            LocalDate effectiveStartDate = loanRequestModel.getInterestValueScheduledDate() != null
+                    ? loanRequestModel.getInterestValueScheduledDate().toLocalDateTime().toLocalDate()
+                    : businessDate;
+
+            LoanDto maturityComputationDto = new LoanDto();
+            maturityComputationDto.setTenorValue(determinedLoanTerms.getTenorValue());
+            maturityComputationDto.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
+            maturityComputationDto.setRepaymentFrequency(request.getLoan().getRepaymentFrequency());
+            maturityComputationDto.setRepaymentPattern(request.getLoan().getRepaymentPattern());
+            maturityComputationDto.setIsSlab(request.getLoan().getIsSlab());
+            maturityComputationDto.setRepaymentDateRange(request.getLoan().getRepaymentDateRange());
+
+            loanRequestModel.setLoanMaturityDate(
+                    loanRepaymentScheduleService.computeProvisionalMaturityDate(
+                            maturityComputationDto,
+                            effectiveStartDate,
+                            product
+                    )
+            );
+
             LoanDto updatedLoanDetailsCopy = new LoanDto();
             modelMapper.map(loanRequestModel, updatedLoanDetailsCopy);
             updatedLoanDetailsCopy.setInterestRate(loan.getInterestRate());
@@ -741,12 +777,9 @@ public class LoanService {
             updatedLoanDetailsCopy.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
             updatedLoanDetailsCopy.setTenorValue(determinedLoanTerms.getTenorValue());
 
-
-            // Capture the current state of the existing loan before updates
             LoanDto originalLoanDto = convertToLoanDto(loan);
             changedFieldsNode = commonUtil.getChangedFieldsV2(originalLoanDto, updatedLoanDetailsCopy);
             changedFields = mapper.writeValueAsString(changedFieldsNode);
-
 
             loanRequestModel.setTenorPeriod(LoanTenorPeriod.valueOf(String.valueOf(request.getLoan().getTenorPeriod())));
             loanRequestModel.setSuperUser(userProfile.getIs_superuser());
@@ -760,59 +793,87 @@ public class LoanService {
             loanRequestModel.setLoanTypeName(product.getResponseData().getProductTypeName().toUpperCase());
             loanRequestModel.setLoanId(loanId);
             loanRequestModel.setEmails(mapper.writeValueAsString(request.getLoan().getEmails()));
-            //loanRequestModel.setEmail(request.getLoan().getEmail());
-            loanRequestModel.setTenorPeriod(determinedLoanTerms.getTenorPeriod());
-            loanRequestModel.setTenorValue(determinedLoanTerms.getTenorValue());
-            loanRequestModel.setPrincipal(determinedLoanTerms.getPrincipal());
-            loanRequestModel.setInterestRate(determinedLoanTerms.getInterestRate());
             loanRequestModel.setChangedColumns(changedFields);
 
             loanRequestModel.setApplicationStage(LoanActivityState.IN_REVIEW);
             loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
             commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
             loanRequestModel.setLoanRequestType(LoanRequestType.RESTRUCTURING);
-            //validate disbursement details
+
             validateDisbursementDetail(request.getLoan());
             validateCurrency(request.getLoan(), product);
-
 
             if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0) {
                 loanRequestModel.setMoratoriumValue(1);
             }
 
             loanRequestModel.setRequestStatus(RequestStatusEnum.ACTIVE);
-            LoanRequestModel createdLoanRequest;
 
-            createdLoanRequest = loanRequestRepository.save(loanRequestModel);
-
+            LoanRequestModel createdLoanRequest = loanRequestRepository.save(loanRequestModel);
 
             LoanResponseBodyDto loanRequestResponse = commonUtil.getLoanResponseBodyDto(createdLoanRequest, false);
-            systemsAuditUtil.populateSuccessCall(auditLogPublisherService, mapper.writeValueAsString(changedFieldsNode.get("newData")), mapper.writeValueAsString(changedFieldsNode.get("oldData")), startTime, "Loan Modification Request", "",
-                    "", "", loan.getLoanAccount(), loanRequestModel.getPrincipal().toString(),
-                    loanRequestModel.getProductName(), loanRequestModel.getCustomerNumber(), loanRequestModel.getAcctNo(), httpServletRequest);
 
-            commonUtil.logLoanActivities(loanId, "RESTRUCTURING-REQUEST", "Individual loan restructuring request initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-            // Generate & persist in-app notification event and send email notifications to reviewers/approvers
-            inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.NEW_LOAN_REQUEST_EVENT,
-                    false, createdLoanRequest.getRequestId());
+            systemsAuditUtil.populateSuccessCall(
+                    auditLogPublisherService,
+                    mapper.writeValueAsString(changedFieldsNode.get("newData")),
+                    mapper.writeValueAsString(changedFieldsNode.get("oldData")),
+                    startTime,
+                    "Loan Modification Request",
+                    "",
+                    "",
+                    "",
+                    loan.getLoanAccount(),
+                    loanRequestModel.getPrincipal().toString(),
+                    loanRequestModel.getProductName(),
+                    loanRequestModel.getCustomerNumber(),
+                    loanRequestModel.getAcctNo(),
+                    httpServletRequest
+            );
+
+            commonUtil.logLoanActivities(
+                    loanId,
+                    "RESTRUCTURING-REQUEST",
+                    "Individual loan restructuring request initiated by " + userProfile.getFirstname(),
+                    userProfile,
+                    "REVIEW",
+                    loanActivityRepository
+            );
+
+            inAppNotificationService.generateInAppNotificationEvent(
+                    NotificationEventType.NEW_LOAN_REQUEST_EVENT,
+                    false,
+                    createdLoanRequest.getRequestId()
+            );
             emailNotificationService.sendNewLoanRequestsEmailNotification(createdLoanRequest);
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), loanRequestResponse);
 
         } catch (Exception e) {
             try {
                 startTime = LocalDateTime.now();
-                systemsAuditUtil.populateUnsuccessfulCall(auditLogPublisherService, changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("newData")),
-                        changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("oldData")), startTime, "Loan Modification Request", "",
-                        "", "", loan == null ? "" : loan.getLoanAccount(), request.getLoan().getPrincipal().toString(),
-                        loan == null ? "" : loan.getProductName(), loan == null ? "" : loan.getCustomerNumber(), loan == null ? "" : loan.getAcctNo(), httpServletRequest);
+                systemsAuditUtil.populateUnsuccessfulCall(
+                        auditLogPublisherService,
+                        changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("newData")),
+                        changedFieldsNode == null ? "" : mapper.writeValueAsString(changedFieldsNode.get("oldData")),
+                        startTime,
+                        "Loan Modification Request",
+                        "",
+                        "",
+                        "",
+                        loan == null ? "" : loan.getLoanAccount(),
+                        request.getLoan().getPrincipal().toString(),
+                        loan == null ? "" : loan.getProductName(),
+                        loan == null ? "" : loan.getCustomerNumber(),
+                        loan == null ? "" : loan.getAcctNo(),
+                        httpServletRequest
+                );
             } catch (Exception ex) {
                 log.info("LoanService | requestRestructuringModification | Exception: {}", ex.getLocalizedMessage());
             }
+
             log.info("LoanService | requestRestructuringModification | Exception: ", e);
             throw e;
         }
-
     }
 
     @Transactional(rollbackFor = Exception.class)
