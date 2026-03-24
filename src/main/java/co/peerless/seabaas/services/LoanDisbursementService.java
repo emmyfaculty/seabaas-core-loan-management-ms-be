@@ -380,6 +380,7 @@ public class LoanDisbursementService {
                             journalStatusResponse = postJournalEntry(transactionJournalDto);
                             if(journalStatusResponse.is_posting_success() && !journalStatusResponse.getTransactionId().isBlank()) {
                                 // send fee notice notification
+                                emailNotificationService.sendAnnualFeeChargeNotification(loanRequest, chargeAndTaxModels, businessDate);
                             }
                             successfulJournalTransactionIds.add(journalStatusResponse.getTransactionId());
                         }

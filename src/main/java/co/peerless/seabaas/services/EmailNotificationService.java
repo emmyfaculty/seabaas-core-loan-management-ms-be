@@ -16,6 +16,7 @@ import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.NotificationEventType;
+import co.peerless.seabaas.model.lms.ChargeAndTaxModel;
 import co.peerless.seabaas.model.lms.LoanModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanRequestModel;
@@ -65,6 +66,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
@@ -148,6 +150,12 @@ public class EmailNotificationService {
 
     @Value("${notifications.email-subject.debit-attestation-template-subject:Attestation of Debit - [Loan Account]}")
     private String debitAttestationSubject;
+
+    @Value("${notifications.email.templateCodes.annual-fee-charge-template:annual-fee-charge}")
+    private String annualFeeChargeTemplate;
+
+    @Value("${notifications.email-subject.annual-fee-charge-template-subject:Notice of Annual Fee Charge - [Facility/Account Number]}")
+    private String annualFeeChargeSubject;
 
     @Value("${custom-email-notification}")
     private boolean customEmailNotification;
@@ -1397,6 +1405,104 @@ public class EmailNotificationService {
             } catch (Exception e) {
                 log.error("{} | Error sending debit attestation email for loanId={}: {}", CLASS_NAME, loan.getLoanId(), e.getMessage(), e);
             }
+        }
+    }
+
+    @Async("asyncTaskExecutor")
+    public void sendAnnualFeeChargeNotification(LoanRequestModel loanRequest,
+                                                Collection<ChargeAndTaxModel> chargeAndTaxModels,
+                                                LocalDate effectiveDate) {
+
+        if(customEmailNotification) {
+            final String className = "EmailNotificationService.sendAnnualFeeChargeNotification";
+
+            if (!Boolean.TRUE.equals(loanRequest.getIsDisburseNotificationReq())) {
+                log.info("{} | Email notification not enabled for requestId={}", className, loanRequest.getRequestId());
+                return;
+            }
+
+            try {
+                CompletableFuture.runAsync(() -> {
+                    SecurityContext context = SecurityContextHolder.getContext();
+                    SecurityContextHolder.setContext(context);
+
+                    List<ChargeAndTaxModel> feeCharges = chargeAndTaxModels == null ? Collections.emptyList()
+                            : chargeAndTaxModels.stream()
+                            .filter(Objects::nonNull)
+                            .filter(charge -> charge.getCharge() != null && charge.getCharge().compareTo(BigDecimal.ZERO) > 0)
+                            .filter(charge -> !StringUtils.containsIgnoreCase(defaultString(charge.getDescription()), "tax"))
+                            .toList();
+
+                    if (feeCharges.isEmpty()) {
+                        log.info("{} | No fee charges found for requestId={}", className, loanRequest.getRequestId());
+                        return;
+                    }
+
+                    List<Personalization> recipients = buildRecipients(
+                            loanRequest.getCustomerName(),
+                            null,
+                            null,
+                            loanRequest.getEmails(),
+                            null
+                    );
+
+                    if (recipients.isEmpty()) {
+                        log.info("{} | No recipients found for requestId={}", className, loanRequest.getRequestId());
+                        return;
+                    }
+
+                    BigDecimal totalFeeAmount = feeCharges.stream()
+                            .map(ChargeAndTaxModel::getCharge)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    JSONObject requestData = new JSONObject();
+                    requestData.put("customerName", defaultString(loanRequest.getCustomerName()));
+                    requestData.put("chargedAmount", CommonUtil.totalAmountFormat(totalFeeAmount));
+                    requestData.put("facilityType", defaultString(loanRequest.getProductName()));
+                    requestData.put("facilityAccountNumber", defaultString(loanRequest.getLoanAccount()));
+                    requestData.put("initialFee", CommonUtil.totalAmountFormat(totalFeeAmount));
+                    requestData.put("annualFee", CommonUtil.totalAmountFormat(totalFeeAmount));
+                    requestData.put("effectiveDate", effectiveDate != null
+                            ? effectiveDate.format(DateTimeFormatter.ofPattern("dd MMMM yyyy"))
+                            : LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMMM yyyy")));
+                    requestData.put("contactDetails", defaultString(internalNotificationEmailAddress));
+
+                    EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
+                    emailDto.setMedium(EMAIL_MEDIUM);
+                    emailDto.setService(Constants.SYSTEM_NAME);
+                    emailDto.setSubject(annualFeeChargeSubject.replace("[Facility/Account Number]", defaultString(loanRequest.getLoanAccount())));
+                    emailDto.setTemplateCode(annualFeeChargeTemplate);
+                    emailDto.setData(requestData.toMap());
+                    emailDto.setRecipient(recipients.stream().map(Personalization::getAddress).reduce((a, b) -> a + "," + b).orElse(""));
+
+                    EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
+                    meta.setPersonalizations(recipients);
+                    emailDto.setMeta(meta);
+
+                    ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailDto);
+                    String errors = null;
+                    if (response != null && !response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().has(MESSAGE)) {
+                        errors = response.getBody().get(MESSAGE).asText();
+                    } else if (response == null) {
+                        errors = "Notification service returned no response";
+                    }
+
+                    commonUtil.persistEmailNotifications(
+                            loanRequest.getLoanId(),
+                            loanRequest.getRequestId(),
+                            loanRequest.getStatus(),
+                            recipients,
+                            NotificationEventType.ANNUAL_FEE_CHARGE_EVENT,
+                            requestData,
+                            response,
+                            errors
+                    );
+                }, notificationTaskExecutor);
+            } catch (Exception e) {
+                log.error("{} | Error sending annual fee charge notification for requestId={}: {}", className, loanRequest.getRequestId(), e.getMessage(), e);
+            }
+        }else {
+            log.info("No default fee notice template");
         }
     }
 
