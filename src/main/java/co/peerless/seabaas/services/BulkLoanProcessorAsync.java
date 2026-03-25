@@ -213,22 +213,15 @@ public class BulkLoanProcessorAsync {
                 throw new BadRequestException("Error retrieving business date");
             }
 
-            // Process bulk loan requests directly
             processBulkLoanRequests(new ArrayList<>(pendingRequests), decodeDto, userProfile, businessData.getDate());
-
-            // Update bulk upload summary status to VALIDATED on success
-            if (batchId != null) {
-                updateBulkUploadSummaryStatus(batchId, "VALIDATED");
-            }
 
             log.info("Completed async processing of {} pending bulk loan requests", pendingRequests.size());
         } catch (Exception e) {
             log.error("Error processing bulk loan requests asynchronously: {}", e.getMessage(), e);
-            // Update bulk upload summary status to FAILED on error
-            if (batchId != null) {
-                updateBulkUploadSummaryStatus(batchId, "FAILED");
-            }
         } finally {
+            if (batchId != null) {
+                updateBulkLoanSummaryWithCounts(batchId);
+            }
             // CRITICAL: Clear token context to prevent memory leaks in thread pool
             TokenContextHolder.clear();
             log.debug("Token context cleared after bulk loan processing");
@@ -1372,6 +1365,25 @@ public class BulkLoanProcessorAsync {
             summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
             bulkLoanSummaryRepository.save(summary);
             log.info("Updated bulk upload summary status to {} for batch ID: {}", status, batchId);
+        });
+    }
+
+    private void updateBulkLoanSummaryWithCounts(String batchId) {
+        if (batchId == null) {
+            return;
+        }
+
+        bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+            List<BulkLoanRequestModel> allRequests = bulkLoanRequestRepository.findByBatchId(batchId);
+            int successfulCount = (int) allRequests.stream().filter(r -> LoanStatus.SUCCESSFUL.equals(r.getStatus())).count();
+            int failedCount = (int) allRequests.stream().filter(r -> LoanStatus.FAILED.equals(r.getStatus())).count();
+
+            summary.setSuccessfulCount(successfulCount);
+            summary.setFailedCount(failedCount);
+            summary.setStatus(successfulCount == 0 ? BulkUploadStatus.FAILED.name() : BulkUploadStatus.VALIDATED.name());
+            summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+            bulkLoanSummaryRepository.save(summary);
+            log.info("Updated bulk loan summary for batchId {}: successfulCount={}, failedCount={}", batchId, successfulCount, failedCount);
         });
     }
 
