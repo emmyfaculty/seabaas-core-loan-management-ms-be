@@ -268,7 +268,7 @@ notifications:
             loan-full-liquidation-template: ${LOAN_FULL_LIQUIDATION_TEMPLATE:loan-full-liquidation}
             loan-part-liquidation-template: ${LOAN_PART_LIQUIDATION_TEMPLATE:loan-part-liquidation}
             notice-of-downward-review-template: ${NOTICE_OF_DOWNWARD_REVIEW_TEMPLATE:notice-of-downward-review}
-            notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-interest-rate-review}
+            notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-rate-review-non-npr}
             debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:debit-attestation}
             annual-fee-charge-template: ${ANNUAL_FEE_CHARGE_TEMPLATE:notice-of-annual-fee-charge}
             notice-of-interest-rate-review-reason: ${NOTICE_OF_INTEREST_RATE_REASON:market conditions and operational cost adjustments}
