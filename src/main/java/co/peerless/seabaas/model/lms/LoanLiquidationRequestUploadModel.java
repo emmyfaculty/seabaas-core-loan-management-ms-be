@@ -13,6 +13,8 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.Data;
 import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -36,6 +38,7 @@ public class LoanLiquidationRequestUploadModel implements Serializable {
     @Column(name = "lm_batch_id", nullable = false)
     private String batchId;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "lm_loan_id")
     private UUID loanId;
 
@@ -92,7 +95,7 @@ public class LoanLiquidationRequestUploadModel implements Serializable {
     @Column(name = "lm_created_by")
     private String createdBy;
 
-    @Lob
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "lm_created_by_id")
     private UUID createdById;
 
