@@ -1374,9 +1374,8 @@ public class BulkLoanProcessorAsync {
         }
 
         bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
-            List<BulkLoanRequestModel> allRequests = bulkLoanRequestRepository.findByBatchId(batchId);
-            int successfulCount = (int) allRequests.stream().filter(r -> LoanStatus.SUCCESSFUL.equals(r.getStatus())).count();
-            int failedCount = (int) allRequests.stream().filter(r -> LoanStatus.FAILED.equals(r.getStatus())).count();
+            int successfulCount = (int) bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
+            int failedCount = (int) bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.FAILED);
 
             summary.setSuccessfulCount(successfulCount);
             summary.setFailedCount(failedCount);

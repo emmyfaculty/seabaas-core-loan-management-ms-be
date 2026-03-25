@@ -353,9 +353,8 @@ public class BulkLoanLiquidationAsyncProcessor {
     }
 
     private void updateUploadSummary(String batchId, BulkLoanSummaryModel summary) {
-        List<LoanLiquidationRequestUploadModel> allRequests = loanLiquidationRequestUploadRepository.findByBatchId(batchId);
-        int successfulCount = (int) allRequests.stream().filter(request -> LoanStatus.VALIDATED.equals(request.getStatus())).count();
-        int failedCount = (int) allRequests.stream().filter(request -> LoanStatus.FAILED.equals(request.getStatus())).count();
+        int successfulCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+        int failedCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.FAILED);
 
         summary.setSuccessfulCount(successfulCount);
         summary.setFailedCount(failedCount);

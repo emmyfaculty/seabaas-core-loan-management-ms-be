@@ -15,4 +15,5 @@ public interface LoanLiquidationRequestUploadRepository extends JpaRepository<Lo
     List<LoanLiquidationRequestUploadModel> findByBatchId(String batchId);
     List<LoanLiquidationRequestUploadModel> findByBatchIdAndIsDeleted(String batchId, Boolean isDeleted);
     List<LoanLiquidationRequestUploadModel> findByBatchIdAndStatus(String batchId, LoanStatus status);
+    long countByBatchIdAndStatus(String batchId, LoanStatus status);
 }
