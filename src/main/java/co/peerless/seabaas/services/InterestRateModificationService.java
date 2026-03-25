@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.DateTimeUtil.getCurrentTimestamp;
 
@@ -888,33 +889,37 @@ public class InterestRateModificationService {
 
     @Transactional
     public ResponseBodyWrapperDto<String> deleteLoanInterestUpdateRequest(DeleteBulkLoanRequest request) {
+
         if (request.getRequestIds() == null || request.getRequestIds().isEmpty()) {
             throw new BadRequestException("No request IDs provided for deletion");
         }
 
         log.info("Soft deleting {} bulk loan request(s)", request.getRequestIds().size());
-        try {
-            UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-            String actorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
-            List<LoanInterestUploadModel> loanInterestUploadModel =
-                    loanInterestUploadRepository
-                            .findByRequestIdInAndIsDeletedFalse(request.getRequestIds());
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        String actorFullName = String.format("%s %s",
+                userProfile.getFirstname(), userProfile.getLastname());
 
-            if (loanInterestUploadModel.isEmpty()) {
-                throw new BadRequestException("No bulk interest rate change requests found with the provided IDs");
-            }
+        List<LoanInterestUploadModel> records =
+                loanInterestUploadRepository
+                        .findByRequestIdInAndIsDeletedFalse(request.getRequestIds());
 
-            buildLoanInterestModelsForDelete(loanInterestUploadModel, userProfile, actorFullName);
-
-            loanInterestUploadRepository.saveAllAndFlush(loanInterestUploadModel);
-
-            String message = String.format("%d interest rate change request(s) deleted successfully", request.getRequestIds().size());
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), message);
-        } catch (Exception e) {
-            log.error("Exception in deleteLoanInterestUpdateRequest: ", e);
-            throw new BadRequestException("Could not delete record. Please try again.");
+        if (records.isEmpty()) {
+            throw new BadRequestException("No records found with provided IDs");
         }
+
+        // Validate + mark for deletion
+        validateAndMarkForDeletion(records, userProfile, actorFullName);
+
+        // Save records
+        loanInterestUploadRepository.saveAll(records);
+
+        // Update summary ONCE per batch
+        updateBatchSummaryAfterDeletion(records, userProfile, actorFullName);
+
+        String message = String.format("%d request(s) deleted successfully", records.size());
+
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), message);
     }
 
     @Transactional
@@ -1065,6 +1070,30 @@ public class InterestRateModificationService {
         }
     }
 
+    private void validateAndMarkForDeletion(List<LoanInterestUploadModel> records,
+                                            UserProfileDto userProfile,
+                                            String actorFullName) {
+
+        for (LoanInterestUploadModel record : records) {
+
+            if (!Objects.equals(record.getCreatedById(), userProfile.getId())) {
+                throw new BadRequestException("You cannot delete a request you did not initiate");
+            }
+
+            if (record.isProcessed()) {
+                throw new BadRequestException("Cannot delete a processed record");
+            }
+
+            record.setDeleted(true);
+            record.setDeleteBy(actorFullName);
+            record.setDeletedById(userProfile.getId());
+            record.setDeletedDate(getCurrentTimestamp());
+            record.setLastModifiedBy(actorFullName);
+            record.setLastModifiedById(userProfile.getId());
+            record.setLastModifiedDate(getCurrentTimestamp());
+        }
+    }
+
     private void buildLoanInterestModelsForDelete(List<LoanInterestUploadModel> loanInterestUploadModels,
                                                          UserProfileDto userProfile, String actorFullName) {
         for (LoanInterestUploadModel loanInterestUploadModel : loanInterestUploadModels) {
@@ -1101,6 +1130,40 @@ public class InterestRateModificationService {
             }
         }
 
+    }
+
+    private void updateBatchSummaryAfterDeletion(List<LoanInterestUploadModel> records,
+                                                 UserProfileDto userProfile,
+                                                 String actorFullName) {
+
+        // Group by batchId
+        Map<String, List<LoanInterestUploadModel>> grouped =
+                records.stream().collect(Collectors.groupingBy(LoanInterestUploadModel::getBatchId));
+
+        for (Map.Entry<String, List<LoanInterestUploadModel>> entry : grouped.entrySet()) {
+
+            String batchId = entry.getKey();
+            List<LoanInterestUploadModel> batchRecords = entry.getValue();
+
+            LoanInterestBatchSummaryModel summary =
+                    loanInterestBatchSummaryRepository.findByBatchId(batchId)
+                            .orElseThrow(() -> new BadRequestException("Batch not found: " + batchId));
+
+            long totalToRemove = batchRecords.size();
+            long validToRemove = batchRecords.stream().filter(LoanInterestUploadModel::isValid).count();
+            long invalidToRemove = totalToRemove - validToRemove;
+
+            // Safe decrement
+            summary.setTotalCount(Math.max(0, summary.getTotalCount() - (int) totalToRemove));
+            summary.setValidCount(Math.max(0, summary.getValidCount() - (int) validToRemove));
+            summary.setInvalidCount(Math.max(0, summary.getInvalidCount() - (int) invalidToRemove));
+
+            summary.setLastModifiedBy(actorFullName);
+            summary.setLastModifiedById(userProfile.getId());
+            summary.setLastModifiedDate(getCurrentTimestamp());
+
+            loanInterestBatchSummaryRepository.save(summary);
+        }
     }
 
     private void buildLoanInterestModelForDelete(LoanInterestUploadModel loanInterestUploadModel,

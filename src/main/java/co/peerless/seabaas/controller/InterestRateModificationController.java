@@ -263,7 +263,7 @@ public class InterestRateModificationController {
     })
     @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
     @DeleteMapping("/batch/record")
-    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteInterestChangeInterestRequest(
+    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteInterestChangeRequest(
            @RequestBody DeleteBulkLoanRequest request) {
         return ResponseEntity.ok(loanUpdateService.deleteLoanInterestUpdateRequest(request));
     }
@@ -305,24 +305,6 @@ public class InterestRateModificationController {
             @RequestBody @Valid BulkInterestUpdateReviewRequest request) {
         return ResponseEntity.ok(loanUpdateService.submitForApproval(request));
     }
-
-    /**
-     * Maker withdraws batch.
-     *
-     * This endpoint withdraws batch from requesting approval.
-     * .
-     *
-     * @param batchId is of type String .
-     *
-     * @return A {@link ResponseEntity} containing a {@link String} as the response body.
-     **/
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
-//    @PostMapping("/batch/{batchId}/withdraw")
-//    public ResponseEntity<ResponseBodyWrapperDto<String>> withdraw(
-//            @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId) {
-//        return ResponseEntity.ok(loanUpdateService.withdrawBatch(batchId));
-//    }
-
 
     @Operation(
             summary = "Delete batch",
@@ -445,66 +427,4 @@ public class InterestRateModificationController {
             @RequestBody @Valid BulkInterestUpdateApprovalRequest request) {
         return ResponseEntity.ok(loanUpdateService.approveBatch(request));
     }
-
-
-    /**
-     * Defines an endpoint to reject pending batch.
-     *
-     * This endpoint reject batch.
-     * .
-     *  @param batchId is of type String .
-     *
-     * @return A {@link ResponseEntity} containing a {@link String} as the response body.
-     **/
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
-//    @PostMapping("/batch/{batchId}/reject")
-//    public ResponseEntity<ResponseBodyWrapperDto<String>> reject(
-//            @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId) {
-//        return ResponseEntity.ok(loanUpdateService.rejectBatch(batchId));
-//    }
-
-
-
-//    @Operation(
-//            summary = "Bulk Interest Update Report",
-//            description = "Returns the bulk records given the batchId, status and searchCriteria passed.",
-//            security = @SecurityRequirement(name = "bearer-key")
-//    )
-//    @ApiResponses(value = {
-//            @ApiResponse(
-//                    responseCode = "200",
-//                    description = "File uploaded and processing initiated successfully",
-//                    content = @Content(
-//                            mediaType = "application/json",
-//                            schema = @Schema(implementation = ResponseBodyWrapperDto.class)
-//                    )
-//            ),
-//            @ApiResponse(
-//                    responseCode = "400",
-//                    description = "batch does not exist!",
-//                    content = @Content(mediaType = "application/json")
-//            ),
-//            @ApiResponse(
-//                    responseCode = "401",
-//                    description = "Unauthorized - Invalid or missing access token",
-//                    content = @Content(mediaType = "application/json")
-//            ),
-//            @ApiResponse(
-//                    responseCode = "500",
-//                    description = "Could not get batch record. Please try again.",
-//                    content = @Content(mediaType = "application/json")
-//            )
-//    })
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
-//    @GetMapping("/failure-report/{batchId}")
-//    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanInterestUploadModel>>> getFailureReport(
-//            @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId,
-//            @NotNull(message = "page is mandatory")@RequestParam("page") @Parameter(name = "page", description = "page number", example = "1", required = true) final int page,
-//            @NotNull(message = "size is mandatory") @RequestParam("size") @Parameter(name = "size", description = "number of records to be displayed on a page", example = "10", required = true) final int size,
-//            @NotBlank(message = "sortBy is mandatory") @RequestParam("sortBy") @Parameter(name = "sortBy", description = "sort page by which field", example = "lm_status", required = true) final String sortBy,
-//            @NotBlank(message = "sortOrder is mandatory") @RequestParam("sortOrder") @Parameter(name = "sortOrder", description = "order of sort", example = "ASC", required = true) final String sortOrder) {
-//
-//        return ResponseEntity.ok(loanUpdateService.getFailureReport(batchId, page, size, sortBy, sortOrder));
-//    }
-
 }

@@ -97,9 +97,9 @@ public class ExcelProcessingUtil {
 
             for (CSVRecord record : csvParser) {
 
-                String loanAccount = trimQuotes(record.get("loanAccount"));
-                String rateStr = trimQuotes(record.get("interestRate"));
-                String newInterestRateStr = trimQuotes(record.get("newInterestRate"));
+                String loanAccount = trimQuotes(record.get("Loan Account"));
+                String rateStr = trimQuotes(record.get("Interest Rate"));
+                String newInterestRateStr = trimQuotes(record.get("New Interest Rate"));
 
                 BigDecimal interestRate = null;
                 BigDecimal newInterestRate = null;
@@ -108,7 +108,7 @@ public class ExcelProcessingUtil {
                 try {
 
                     if (loanAccount == null || loanAccount.isEmpty()) {
-                        reason = "Loan account is empty";
+                        reason = "Loan Account is empty";
                     }
 
                     if (loanAccountsSeen.contains(loanAccount)) {
@@ -116,26 +116,26 @@ public class ExcelProcessingUtil {
                     }
 
                     if (rateStr == null || rateStr.isEmpty()) {
-                        reason = "Interest rate is empty";
+                        reason = "Interest Rate is empty";
                     }
 
                     if (newInterestRateStr == null || newInterestRateStr.isEmpty()) {
-                        reason = "newInterestRate rate is empty";
+                        reason = "New Interest Rate rate is empty";
                     }
 
                     if (reason == null) {
 
                         interestRate = new BigDecimal(rateStr);
-                        newInterestRate = new BigDecimal(rateStr);
+                        newInterestRate = new BigDecimal(newInterestRateStr);
 
                         if (interestRate.compareTo(BigDecimal.ZERO) <= 0
                                 || interestRate.compareTo(new BigDecimal("100")) > 0) {
-                            reason = "Interest rate must be between 0 and 100";
+                            reason = "Interest Rate must be between 0 and 100";
                         }
 
                         if (newInterestRate.compareTo(BigDecimal.ZERO) <= 0
                                 || newInterestRate.compareTo(new BigDecimal("100")) > 0) {
-                            reason = "New Interest rate must be between 0 and 100";
+                            reason = "New Interest Rate must be between 0 and 100";
                         }
                     }
 

@@ -43,8 +43,8 @@ public class CsvFileValidator implements ConstraintValidator<ValidCsvFile, Multi
 
                 Map<String, Integer> headers = parser.getHeaderMap();
 
-                if (!headers.containsKey("loanAccount") || !headers.containsKey("interestRate") || !headers.containsKey("newInterestRate")) {
-                    buildMessage(context, "Missing required columns: loanAccount, interestRate, newInterestRate");
+                if (!headers.containsKey("Loan Account") || !headers.containsKey("Interest Rate") || !headers.containsKey("New Interest Rate")) {
+                    buildMessage(context, "Missing required columns: Loan Account, Interest Rate, New Interest Rate");
                     return false;
                 }
             }
