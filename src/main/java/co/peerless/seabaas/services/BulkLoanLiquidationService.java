@@ -6,6 +6,7 @@ import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.response.BulkLiquidationBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -256,7 +257,7 @@ public class BulkLoanLiquidationService {
                 .build();
     }
 
-    public List<LoanLiquidationRequestUploadModel> fetchBulkLiquidationRequestsByBatchId(
+    public BulkLiquidationBatchResponse fetchBulkLiquidationRequestsByBatchId(
             String batchId,
             BulkLiquidationSearchCriteria criteria) {
         BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
@@ -274,8 +275,13 @@ public class BulkLoanLiquidationService {
             effectiveCriteria.setIsDeleted(false);
         }
 
-        return loanLiquidationRequestUploadRepository.findAll(
+        List<LoanLiquidationRequestUploadModel> items = loanLiquidationRequestUploadRepository.findAll(
                 BulkLiquidationRequestSpecification.withSearchCriteria(effectiveCriteria));
+
+        return BulkLiquidationBatchResponse.builder()
+                .summary(BulkLiquidationBatchResponse.BatchSummary.fromEntity(summary))
+                .items(items)
+                .build();
     }
 
     private List<LoanLiquidationRequestUploadModel> parseBulkLiquidationCsv(File tempFile,

@@ -6,6 +6,7 @@ import co.peerless.seabaas.configs.BulkUploadProperties;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.dto.response.BulkLiquidationBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.enums.BulkUploadStatus;
@@ -43,6 +44,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -394,11 +396,13 @@ class BulkLoanLiquidationServiceTest {
                 .loanAccount("LM0001")
                 .build();
 
-        List<LoanLiquidationRequestUploadModel> response =
+        BulkLiquidationBatchResponse response =
                 bulkLoanLiquidationService.fetchBulkLiquidationRequestsByBatchId("liq-batch-001", criteria);
 
-        assertEquals(1, response.size());
-        assertEquals("LM0001", response.get(0).getLoanAccount());
+        assertNotNull(response.getSummary());
+        assertEquals("liq-batch-001", response.getSummary().getBatchId());
+        assertEquals(1, response.getItems().size());
+        assertEquals("LM0001", response.getItems().get(0).getLoanAccount());
         assertEquals("liq-batch-001", criteria.getBatchId());
         assertEquals(false, criteria.getIsDeleted());
     }
