@@ -628,10 +628,13 @@ public class EmailNotificationService {
 
                     LoanOutstandingBalanceDto newLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(newLoanOptional.get(), true);
                     LoanOutstandingBalanceDto oldLoanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
+                    LocalDate currentDate = oldLoan.getDateCreated()
+                            .toLocalDateTime()
+                            .toLocalDate();
                     JSONObject requestData = new JSONObject();
                     requestData.put("accountNumber", oldLoan.getAcctNo());
                     requestData.put("customerName", oldLoan.getCustomerName());
-                    requestData.put("currentDate", String.valueOf(oldLoan.getDateCreated().toLocalDateTime()));
+                    requestData.put("currentDate", currentDate.toString());
                     requestData.put("facilityType", oldLoan.getProductName());
                     requestData.put("interestRate", String.valueOf(loanRestructuring.getNewInterestRate()));
                     requestData.put("repaymentFrequency", String.valueOf(loanRestructuring.getRepaymentFrequency()));
