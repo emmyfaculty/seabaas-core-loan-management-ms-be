@@ -146,8 +146,9 @@ public class AsyncInterestRateModificationService {
                 updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.PARTIALLY_COMPLETED.name());
             }
             updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.APPROVED.name());
+        }else {
+            updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.FAILED.name());
         }
-        updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.FAILED.name());
     }
 
     private void logRateHistory(LoanModel loan, BigDecimal newInterestRate,

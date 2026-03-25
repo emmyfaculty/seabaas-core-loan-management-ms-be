@@ -52,4 +52,6 @@ public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummary
     Optional<BulkLoanSummaryModel> findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(String batchId, String status, LoanBookingType loanBookingType);
 
     List<BulkLoanSummaryModel> findAllByStatusAndLoanBookingTypeAndIsDeletedFalse(String status, LoanBookingType loanBookingType);
+
+    Optional<BulkLoanSummaryModel> findByFileIdAndLoanBookingTypeAndIsDeletedFalse(String fileId, LoanBookingType loanBookingType);
 }

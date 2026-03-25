@@ -4,8 +4,7 @@ import co.peerless.seabaas.client.audit.AuditLogPublisherService;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.AuditMetaInfoDto;
 import co.peerless.seabaas.dto.LoanInterestRateDto;
-import co.peerless.seabaas.dto.request.LoanInterestRequestUpdateDto;
-import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.request.*;
 import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.*;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -13,6 +12,7 @@ import co.peerless.seabaas.exceptions.LoanLiquidationException;
 import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.model.lms.*;
 import co.peerless.seabaas.repository.lms.*;
+import co.peerless.seabaas.repository.lms.specification.BulkInterestUpdateRequestSpecification;
 import co.peerless.seabaas.util.CommonUtil;
 import co.peerless.seabaas.util.SystemsAuditUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -271,13 +273,14 @@ public class InterestRateModificationService {
 
 
     private void updateLoanInterestUpdateRequest(LoanInterestUploadModel loanInterestUploadModel,
-                                                 LoanStatus status, LoanActivityState loanActivityState,
+                                                 String comment,
                                                  UserProfileDto userProfileDto) {
 
         String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
-        loanInterestUploadModel.setRequestStatus(status);
-        loanInterestUploadModel.setApplicationStage(loanActivityState);
+        loanInterestUploadModel.setRequestStatus(LoanStatus.PROCESSING);
+        loanInterestUploadModel.setApplicationStage(LoanActivityState.PROCESSING);
         loanInterestUploadModel.setReviewer(reviewerFullName);
+        loanInterestUploadModel.setReviewerComment(comment);
         loanInterestUploadModel.setReviewedById(userProfileDto.getId());
 //        loanInterestUploadModel.setRequestStatus(RequestStatusEnum.ACTIVE);
         loanInterestUploadModel.setLastModifiedById(userProfileDto.getId());
@@ -312,8 +315,18 @@ public class InterestRateModificationService {
 
 
     public BulkLoanSummaryModel persistBulkLoanSummary(List<LoanInterestRateDtoV2> rows,
-                                                        String loanType, String batchId,
-                                                        String fileName, String fileId) {
+                                                       String loanType, String batchId
+            , String fileName
+//            , String fileId
+    ) {
+//        bulkLoanSummaryRepository
+//                .findByFileIdAndLoanBookingTypeAndIsDeletedFalse(fileId,
+//                        LoanBookingType.INTEREST_RATE_MODIFICATION)
+//                .ifPresent(item -> {
+//                    throw new BadRequestException("fileId already exist!");
+//                });
+
+
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
@@ -327,7 +340,7 @@ public class InterestRateModificationService {
         summary.setStatus(BulkUploadStatus.VALIDATING.name());
         summary.setLoanType(loanType);
         summary.setFileName(fileName);
-        summary.setFileId(fileId);
+//        summary.setFileId(fileId);
 //            summary.setFileUrl(fileUrl);
 //            summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(creatorFullName);
@@ -337,11 +350,35 @@ public class InterestRateModificationService {
         return bulkLoanSummaryRepository.save(summary);
     }
 
+    public ResponseBodyWrapperDto<LoanUploadResponse> getInitialValidationResponse(List<LoanInterestRateDtoV2> rows, String batchId) {
+        List<LoanUploadResponse.FailedLoanUpload> failedRecords = new ArrayList<>();
+        for (LoanInterestRateDtoV2 row : rows) {
+            if (!row.isValid()) {
+                failedRecords.add(LoanUploadResponse.FailedLoanUpload.builder()
+                        .accountNumber(row.getLoanAccount())
+                        .customerId(null)
+                        .failureReason(row.getReason())
+                        .build());
+            }
+
+        }
+        String message = String.format("Processed %d bulk interest update requests: %d successful, %d failed. Processing pending requests asynchronously in the background.",
+                rows.size(), rows.size() - failedRecords.size(), failedRecords.size());
+        return new ResponseBodyWrapperDto<>(createResponseStatusDto(), LoanUploadResponse.builder()
+                .batchId(batchId)
+                .totalCount(rows.size())
+                .successCount(rows.size() - failedRecords.size())
+                .failedCount(failedRecords.size())
+                .message(message)
+                .failedRecords(failedRecords)
+                .build());
+    }
+
     @Transactional
     @Async
     public void processBulkLoanInterestRates(List<LoanInterestRateDtoV2> rows,
                                              BulkLoanSummaryModel summary
-                                             ) throws IOException {
+    ) throws IOException {
         log.info("Starting bulk interest rate update for batchId: {} - inside validateBulkLoanInterestRates method", summary.getBatchId());
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -431,9 +468,9 @@ public class InterestRateModificationService {
     }
 
     private void updateBulkLoanSummary(BulkLoanSummaryModel summary,
-                                        int validCount, int invalidCount,
+                                       int validCount, int invalidCount,
                                        UserProfileDto userProfile,
-                                        String creatorFullName) {
+                                       String creatorFullName) {
 
 
         summary.setSuccessfulCount(validCount);
@@ -696,18 +733,31 @@ public class InterestRateModificationService {
     }
 
 
-    public ResponseBodyWrapperDto<Page<LoanInterestUploadModel>> getBatchRecords(String batchId,
-                                                                                 int page, int size,
-                                                                                 String sortBy, String sortOrder) {
+    public ResponseBodyWrapperDto<Page<LoanInterestUploadModel>> getBatchRecords(
+                                                                                 BulkLoanSearchCriteria searchCriteria,
+                                                                                 boolean includeDeleted,
+                                                                                 Pageable pageable) {
         try {
+            String batchId = searchCriteria.getBatchId();
+            log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, filters: statuses={}, customerId={}, accountNumber={}, productName={}",
+                    batchId, includeDeleted, searchCriteria.getStatuses(), searchCriteria.getCustomerId(),
+                    searchCriteria.getAccountNumber(), searchCriteria.getProductName());
 
-            PageRequest pageRequest = PageRequest
-                    .of(page, size, Sort.Direction.fromString(sortOrder), sortBy);
+            // Get all items in the batch using Specification for filtering
+            Page<LoanInterestUploadModel> items;
 
-            Page<LoanInterestUploadModel> validRows =
-                    loanInterestUploadRepository.findByBatchIdAndIsDeletedFalse(batchId, pageRequest);
+            // Build specification with filters
+            Specification<LoanInterestUploadModel> spec = BulkInterestUpdateRequestSpecification.withSearchCriteria(searchCriteria);
 
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), validRows);
+            // Add isDeleted filter
+            if (!includeDeleted) {
+                spec = spec.and((root, query, criteriaBuilder) ->
+                        criteriaBuilder.equal(root.get("isDeleted"), false));
+            }
+
+            items = loanInterestUploadRepository.findAll(spec, pageable);
+
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), items);
         } catch (Exception e) {
             log.error("Exception in getBatchRecords: ", e);
             throw new BadRequestException("Could not get batch records. Please try again.");
@@ -722,7 +772,7 @@ public class InterestRateModificationService {
                                     new RuntimeException("Batch not found"));
 
             long countOfProcessedRecords = loanInterestUploadRepository
-                                            .countByBatchIdAndProcessedTrueAndIsDeletedFalse(batchId);
+                    .countByBatchIdAndProcessedTrueAndIsDeletedFalse(batchId);
 
             BatchStatusResponse response = getStatusResponse(batch, countOfProcessedRecords);
 
@@ -837,42 +887,30 @@ public class InterestRateModificationService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<String> deleteLoanInterestUpdateRequest(UUID id) {
+    public ResponseBodyWrapperDto<String> deleteLoanInterestUpdateRequest(DeleteBulkLoanRequest request) {
+        if (request.getRequestIds() == null || request.getRequestIds().isEmpty()) {
+            throw new BadRequestException("No request IDs provided for deletion");
+        }
+
+        log.info("Soft deleting {} bulk loan request(s)", request.getRequestIds().size());
         try {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
             String actorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
-            LoanInterestUploadModel loanInterestUploadModel =
+            List<LoanInterestUploadModel> loanInterestUploadModel =
                     loanInterestUploadRepository
-                            .findByRequestIdAndIsDeletedFalse(id).orElseThrow(() ->
-                                    new NotFoundException("Record not found"));
+                            .findByRequestIdInAndIsDeletedFalse(request.getRequestIds());
 
-            if (loanInterestUploadModel.isProcessed()) {
-                throw new BadRequestException("Cannot delete a processed record");
+            if (loanInterestUploadModel.isEmpty()) {
+                throw new BadRequestException("No bulk interest rate change requests found with the provided IDs");
             }
 
-            buildLoanInterestModelForDelete(loanInterestUploadModel, userProfile, actorFullName);
+            buildLoanInterestModelsForDelete(loanInterestUploadModel, userProfile, actorFullName);
 
-            loanInterestUploadRepository.saveAndFlush(loanInterestUploadModel);
+            loanInterestUploadRepository.saveAllAndFlush(loanInterestUploadModel);
 
-            Optional<BulkLoanSummaryModel> optBulkLoanSummary =
-                    bulkLoanSummaryRepository.findByBatchId(loanInterestUploadModel.getBatchId());
-
-            if (optBulkLoanSummary.isPresent()) {
-                BulkLoanSummaryModel bulkLoanSummaryModel = optBulkLoanSummary.get();
-                bulkLoanSummaryModel.setTotalCount(bulkLoanSummaryModel.getTotalCount() - 1);
-                bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
-                bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
-                bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
-                if (loanInterestUploadModel.isValid()) {
-                    bulkLoanSummaryModel.setSuccessfulCount(bulkLoanSummaryModel.getSuccessfulCount() - 1);
-                } else {
-                    bulkLoanSummaryModel.setFailedCount(bulkLoanSummaryModel.getFailedCount() - 1);
-                }
-                bulkLoanSummaryRepository.saveAndFlush(bulkLoanSummaryModel);
-            }
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Record Deleted");
+            String message = String.format("%d interest rate change request(s) deleted successfully", request.getRequestIds().size());
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), message);
         } catch (Exception e) {
             log.error("Exception in deleteLoanInterestUpdateRequest: ", e);
             throw new BadRequestException("Could not delete record. Please try again.");
@@ -880,14 +918,14 @@ public class InterestRateModificationService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<String> submitForApproval(String id) {
+    public ResponseBodyWrapperDto<String> submitForApproval(BulkInterestUpdateReviewRequest request) {
         try {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
             String actorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
 
             BulkLoanSummaryModel bulkLoanSummaryModel =
                     bulkLoanSummaryRepository
-                            .findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(id,
+                            .findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(request.getBatchId(),
                                     BulkUploadStatus.VALIDATED.name(),
                                     LoanBookingType.INTEREST_RATE_MODIFICATION)
                             .orElseThrow(() ->
@@ -895,7 +933,7 @@ public class InterestRateModificationService {
 
             List<LoanInterestUploadModel> loanInterestUploadModels =
                     loanInterestUploadRepository
-                            .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(id);
+                            .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(request.getBatchId());
 
             if (loanInterestUploadModels.isEmpty()) {
                 throw new NotFoundException("Batch records does not exist");
@@ -1027,6 +1065,44 @@ public class InterestRateModificationService {
         }
     }
 
+    private void buildLoanInterestModelsForDelete(List<LoanInterestUploadModel> loanInterestUploadModels,
+                                                         UserProfileDto userProfile, String actorFullName) {
+        for (LoanInterestUploadModel loanInterestUploadModel : loanInterestUploadModels) {
+            if (!Objects.equals(loanInterestUploadModel.getCreatedById(), userProfile.getId())) {
+                throw new BadRequestException("Deletion denied! You cannot delete a request that you did not initiate.");
+            }
+
+            if (loanInterestUploadModel.isProcessed()) {
+                throw new BadRequestException("Cannot delete a processed record");
+            }
+
+            loanInterestUploadModel.setDeleted(true);
+            loanInterestUploadModel.setDeleteBy(actorFullName);
+            loanInterestUploadModel.setDeletedById(userProfile.getId());
+            loanInterestUploadModel.setDeletedDate(getCurrentTimestamp());
+            loanInterestUploadModel.setLastModifiedBy(actorFullName);
+            loanInterestUploadModel.setLastModifiedById(userProfile.getId());
+            loanInterestUploadModel.setLastModifiedDate(getCurrentTimestamp());
+
+            Optional<BulkLoanSummaryModel> opt = bulkLoanSummaryRepository.findByBatchId(loanInterestUploadModel.getBatchId());
+
+            if (opt.isPresent()) {
+                BulkLoanSummaryModel bulkLoanSummaryModel = opt.get();
+                bulkLoanSummaryModel.setTotalCount(bulkLoanSummaryModel.getTotalCount() - 1);
+                bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
+                bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
+                bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
+                if (loanInterestUploadModel.isValid()) {
+                    bulkLoanSummaryModel.setSuccessfulCount(bulkLoanSummaryModel.getSuccessfulCount() - 1);
+                } else {
+                    bulkLoanSummaryModel.setFailedCount(bulkLoanSummaryModel.getFailedCount() - 1);
+                }
+                bulkLoanSummaryRepository.saveAndFlush(bulkLoanSummaryModel);
+            }
+        }
+
+    }
+
     private void buildLoanInterestModelForDelete(LoanInterestUploadModel loanInterestUploadModel,
                                                  UserProfileDto userProfile, String actorFullName) {
         loanInterestUploadModel.setDeleted(true);
@@ -1068,9 +1144,9 @@ public class InterestRateModificationService {
 
 
     @Transactional
-    public ResponseBodyWrapperDto<String> approveBatch(String batchId) {
+    public ResponseBodyWrapperDto<String> approveBatch(BulkInterestUpdateApprovalRequest request) {
         log.info("Starting Bulk interest rate update approval for batch id: {} - inside approveBatch method",
-                batchId);
+                request.getBatchId());
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
         UserProfileDto userProfileDto = CommonUtil.getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
@@ -1078,7 +1154,7 @@ public class InterestRateModificationService {
         try {
             BulkLoanSummaryModel bulkLoanSummaryModel =
                     bulkLoanSummaryRepository
-                            .findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(batchId,
+                            .findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(request.getBatchId(),
                                     BulkUploadStatus.PENDING_APPROVAL.name(),
                                     LoanBookingType.INTEREST_RATE_MODIFICATION)
                             .orElseThrow(() ->
@@ -1086,24 +1162,36 @@ public class InterestRateModificationService {
 
             List<LoanInterestUploadModel> loanInterestUploadModels =
                     loanInterestUploadRepository
-                            .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(batchId);
+                            .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(request.getBatchId());
 
             if (loanInterestUploadModels.isEmpty()) {
                 throw new NotFoundException("Batch records does not exist");
             }
 
-            updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.APPROVING.name());
+            String batchStatus = request.getStatus().equalsIgnoreCase("APPROVE")
+                    ? BulkUploadStatus.APPROVING.name()
+                    : BulkUploadStatus.REJECTING.name();
+
+            updateBatchStatus(bulkLoanSummaryModel, userProfileDto, batchStatus);
 
             loanInterestUploadModels.forEach(item
                     -> updateLoanInterestUpdateRequest(item,
-                    LoanStatus.PROCESSING,
-                    LoanActivityState.PROCESSING, userProfileDto));
+                    request.getComment(), userProfileDto));
 
             loanInterestUploadRepository.saveAll(loanInterestUploadModels);
 
-            asyncLoanUpdateService.processBatchApproval(bulkLoanSummaryModel, loanInterestUploadModels, userProfileDto, auditMetaInfoDto, httpServletRequest);
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Approval in progress!");
+            switch (request.getStatus().toUpperCase()) {
+                case "APPROVE":
+                    asyncLoanUpdateService.processBatchApproval(bulkLoanSummaryModel, loanInterestUploadModels, userProfileDto, auditMetaInfoDto, httpServletRequest);
+                    break;
+                case "REJECT":
+                    asyncLoanUpdateService.processBatchRejection(bulkLoanSummaryModel, loanInterestUploadModels, userProfileDto, auditMetaInfoDto, httpServletRequest);
+                    break;
+                default:
+                    throw new BadRequestException("Invalid approval status");
+            }
+            return new ResponseBodyWrapperDto<>(createResponseStatusDto(),
+                    request.getStatus() + " in progress!");
 
         } catch (Exception ex) {
 
@@ -1157,8 +1245,7 @@ public class InterestRateModificationService {
 
             loanInterestUploadModels.forEach(item
                     -> updateLoanInterestUpdateRequest(item,
-                    LoanStatus.PROCESSING,
-                    LoanActivityState.PROCESSING, userProfileDto));
+                    "", userProfileDto));
 
             loanInterestUploadRepository.saveAllAndFlush(loanInterestUploadModels);
 
