@@ -6,3 +6,4 @@ public enum LoanBookingType {
     INTEREST_RATE_MODIFICATION
 }
 
+
