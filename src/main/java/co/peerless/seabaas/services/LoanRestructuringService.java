@@ -223,6 +223,9 @@ public class LoanRestructuringService {
         loanDto.setCustomTenor(request.getCustomTenor());
         loanDto.setCustomTenorDuration(request.getCustomTenorDuration());
         loanDto.setDisburseDate(oldLoan.getDisburseDate());
+
+        loanDto.setEmails(Collections.singletonList(oldLoan.getEmails()));
+
         if(request.getGenerateAccount()) {
             loanDto.setDisburseDate(new Timestamp(System.currentTimeMillis()));
         }
@@ -384,6 +387,7 @@ public class LoanRestructuringService {
                             request, auditMetaInfoDto, successfulJournalTransactionIds);
                     loan.setApplicationStage(LoanActivityState.INITIATED);
                     loan.setStatus(LoanStatus.DISBURSED);
+                    loan.setIsLoanRecord(true);
                     loanRepository.save(loan);
                 } else {
                     processRestructuringFeePayments(loanRestructuring, oldLoan, loanRequestModel, successfulJournalTransactionIds);
@@ -400,8 +404,10 @@ public class LoanRestructuringService {
                     }
                     loan.setDisburseDate(new Timestamp(System.currentTimeMillis()));
                     loanModel.setInterestValueScheduledDate(new Timestamp(System.currentTimeMillis()));
+                    loan.setIsLoanRecord(true);
                     loanRepository.save(loanModel);
                 }
+
                 loanRestructuring.setStatus(RestructuringStatus.APPROVED);
                 loanRestructuring.setLoanId(loanResponse.getLoanId());
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto, loanRestructuring);
@@ -534,7 +540,7 @@ public class LoanRestructuringService {
 
                     model.setPrincipalPaid(currentPrincipalPaid.add(obppstPrincipalPaid));
                     model.setLoanStatus(LoanRepaymentStatus.RESCHEDULED);
-                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+                    if(model.getPaymentStatus() != null && model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
                         model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     }
                     BigDecimal currentPenaltyPaid = model.getPenaltyPaid() != null ? model.getPenaltyPaid() : BigDecimal.ZERO;
@@ -548,7 +554,7 @@ public class LoanRestructuringService {
                     BigDecimal obppsInterestPaid2 = obpps.getInterestPaid() != null ? obpps.getInterestPaid() : BigDecimal.ZERO;
                     model.setInterestPaid(currentInterestPaid2.add(obppsInterestPaid2));
                     model.setLoanStatus(LoanRepaymentStatus.RESCHEDULED);
-                    if(model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
+                    if(model.getPaymentStatus() != null && model.getPaymentStatus().equals(LoanRepaymentStatus.PAID)) {
                         model.setPaymentStatus(LoanRepaymentStatus.PAID);
                     }
                     model.setInterestAccrued(BigDecimal.ZERO);
@@ -755,6 +761,7 @@ public class LoanRestructuringService {
         loanRestructuring.setTotalOutstandingBalance(request.getOutstandingBalance());
         loanRestructuring.setOldLoanId(initialLoanId);
         loanRestructuring.setDateCreated(getCurrentTimestamp());
+        loanRestructuring.setRepaymentFrequency(request.getRepaymentFrequency());
 
         loanRestructuring
                 .setCreatedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));

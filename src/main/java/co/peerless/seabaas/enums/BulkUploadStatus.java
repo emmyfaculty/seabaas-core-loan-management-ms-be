@@ -5,6 +5,7 @@ public enum BulkUploadStatus {
     VALIDATING,
     VALIDATED,
     PENDING_APPROVAL,
+    APPROVING,
     FAILED,
     APPROVED,
     REJECTED,

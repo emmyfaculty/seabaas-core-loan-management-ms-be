@@ -1876,10 +1876,14 @@ public class CorporateLoanService {
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
 
-        return isBetween(
-                convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()), loan.getTenorPeriod(), isActual360),
-                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()), product.getResponseData().getMinLoanTenurePeriod(), isActual360),
-                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()), product.getResponseData().getMaxLoanTenurePeriod(), isActual360));
+        return CommonUtil.isLoanTenorWithinRange(
+                BigDecimal.valueOf(loan.getTenorValue()),
+                loan.getTenorPeriod(),
+                BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()),
+                product.getResponseData().getMinLoanTenurePeriod(),
+                BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()),
+                product.getResponseData().getMaxLoanTenurePeriod(),
+                isActual360);
     }
 
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {

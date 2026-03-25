@@ -29,6 +29,8 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate asc")
     List<LoanRepaymentScheduleModel> findByLoanIdOrderByDueDateAsc(UUID loanId);
 
+    Optional<LoanRepaymentScheduleModel> findFirstByLoanIdAndIsDeletedFalseOrderByDueDateAsc(UUID loanId);
+
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and scheduleStartDate <= ?2 AND paymentStatus = ?3 and isDeleted = false ORDER BY dueDate ASC")
     List<LoanRepaymentScheduleModel> findByLoanIdAndScheduleStartDateAndPaymentStatus(UUID loanId, LocalDate scheduleStartDate, LoanRepaymentStatus paymentStatus);
 
@@ -112,6 +114,13 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             @Param("loanId") UUID loanId,
             @Param("recalculationStartDate") LocalDate recalculationStartDate);
 
-
+    @Query(value = """
+            SELECT lrs.* FROM lm_loan_repayment_schedule lrs
+            INNER JOIN lm_loan l ON lrs.lm_loan_id = l.lm_id
+            WHERE l.lm_status = 'DISBURSED'
+            AND lrs.lm_due_date = :businessDate
+            AND lrs.lm_is_deleted = false
+            """, nativeQuery = true)
+    List<LoanRepaymentScheduleModel> findSchedulesDueOnBusinessDateForDisbursedLoans(@Param("businessDate") LocalDate businessDate);
 
 }

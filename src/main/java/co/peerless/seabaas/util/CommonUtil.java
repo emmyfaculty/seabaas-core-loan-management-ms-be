@@ -2527,6 +2527,102 @@ public class CommonUtil {
         return totalDays.divide(BigDecimal.valueOf(DAYS_IN_WEEK), 2, RoundingMode.HALF_UP);
     }
 
+    public static boolean isLoanTenorWithinRange(BigDecimal loanValue, LoanTenorPeriod loanPeriod,
+                                                  BigDecimal minValue, LoanTenorPeriod minPeriod,
+                                                  BigDecimal maxValue, LoanTenorPeriod maxPeriod,
+                                                  boolean isActual360) {
+        if (usesMixedCalendarAndFixedUnits(loanPeriod, minPeriod, maxPeriod)) {
+            LoanTenorPeriod comparisonUnit = getCoarsestTenorPeriod(loanPeriod, minPeriod, maxPeriod);
+            BigDecimal comparableLoan = convertTenorValue(loanValue, loanPeriod, comparisonUnit, isActual360, RoundingMode.HALF_UP);
+            BigDecimal comparableMin = convertTenorValue(minValue, minPeriod, comparisonUnit, isActual360, RoundingMode.CEILING);
+            BigDecimal comparableMax = convertTenorValue(maxValue, maxPeriod, comparisonUnit, isActual360, RoundingMode.CEILING);
+
+            return comparableLoan.compareTo(comparableMin) >= 0 && comparableLoan.compareTo(comparableMax) <= 0;
+        }
+
+        return convertToWeeks(loanValue, loanPeriod, isActual360).compareTo(convertToWeeks(minValue, minPeriod, isActual360)) >= 0
+                && convertToWeeks(loanValue, loanPeriod, isActual360).compareTo(convertToWeeks(maxValue, maxPeriod, isActual360)) <= 0;
+    }
+
+    private static boolean usesMixedCalendarAndFixedUnits(LoanTenorPeriod... periods) {
+        boolean hasCalendarUnit = Arrays.stream(periods).anyMatch(CommonUtil::isCalendarBasedTenorPeriod);
+        boolean hasFixedUnit = Arrays.stream(periods).anyMatch(period -> !isCalendarBasedTenorPeriod(period));
+        return hasCalendarUnit && hasFixedUnit;
+    }
+
+    private static boolean isCalendarBasedTenorPeriod(LoanTenorPeriod period) {
+        return period == LoanTenorPeriod.MONTHS || period == LoanTenorPeriod.YEARS;
+    }
+
+    private static LoanTenorPeriod getCoarsestTenorPeriod(LoanTenorPeriod... periods) {
+        return Arrays.stream(periods)
+                .max(Comparator.comparingInt(CommonUtil::getTenorGranularity))
+                .orElse(LoanTenorPeriod.DAYS);
+    }
+
+    private static int getTenorGranularity(LoanTenorPeriod period) {
+        switch (period) {
+            case HOURS:
+                return 0;
+            case DAYS:
+                return 1;
+            case WEEKS:
+                return 2;
+            case MONTHS:
+                return 3;
+            case YEARS:
+                return 4;
+            default:
+                throw new BadRequestException("Invalid duration: " + period);
+        }
+    }
+
+    private static BigDecimal convertTenorValue(BigDecimal value, LoanTenorPeriod sourcePeriod,
+                                                LoanTenorPeriod targetPeriod, boolean isActual360,
+                                                RoundingMode roundingMode) {
+        if (sourcePeriod == targetPeriod) {
+            return value;
+        }
+
+        BigDecimal totalDays = convertToDays(value, sourcePeriod, isActual360);
+        return convertDaysToTenor(totalDays, targetPeriod, isActual360, roundingMode);
+    }
+
+    private static BigDecimal convertToDays(BigDecimal value, LoanTenorPeriod duration, boolean isActual360) {
+        switch (duration) {
+            case HOURS:
+                return value.divide(BigDecimal.valueOf(HOURS_IN_DAY), DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            case DAYS:
+                return value;
+            case WEEKS:
+                return value.multiply(BigDecimal.valueOf(DAYS_IN_WEEK));
+            case MONTHS:
+                return value.multiply(isActual360 ? BigDecimal.valueOf(DAYS_IN_MONTH) : getActualMonthAverageDays());
+            case YEARS:
+                return value.multiply(isActual360 ? BigDecimal.valueOf(360) : BigDecimal.valueOf(DAYS_IN_YEAR));
+            default:
+                throw new BadRequestException("Invalid duration: " + duration);
+        }
+    }
+
+    private static BigDecimal convertDaysToTenor(BigDecimal totalDays, LoanTenorPeriod targetPeriod,
+                                                 boolean isActual360, RoundingMode roundingMode) {
+        switch (targetPeriod) {
+            case HOURS:
+                return totalDays.multiply(BigDecimal.valueOf(HOURS_IN_DAY)).setScale(0, roundingMode);
+            case DAYS:
+                return totalDays.setScale(0, roundingMode);
+            case WEEKS:
+                return totalDays.divide(BigDecimal.valueOf(DAYS_IN_WEEK), 0, roundingMode);
+            case MONTHS:
+                return totalDays.divide(isActual360 ? BigDecimal.valueOf(DAYS_IN_MONTH) : getActualMonthAverageDays(), 0, roundingMode);
+            case YEARS:
+                return totalDays.divide(isActual360 ? BigDecimal.valueOf(360) : BigDecimal.valueOf(DAYS_IN_YEAR), 0, roundingMode);
+            default:
+                throw new BadRequestException("Invalid duration: " + targetPeriod);
+        }
+    }
+
     public static BigDecimal getActualMonthAverageDays() {
         return BigDecimal.valueOf(DAYS_IN_YEAR).divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP); // ≈ 30.4167
     }

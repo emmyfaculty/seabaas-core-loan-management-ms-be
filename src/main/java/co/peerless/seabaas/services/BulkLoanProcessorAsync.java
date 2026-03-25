@@ -172,7 +172,7 @@ public class BulkLoanProcessorAsync {
      * @param bulkLoanRequests List of BulkLoanRequestModel records to process
      */
     @Async
-    public void processBulkLoanRequestsAsync(List<BulkLoanRequestModel> bulkLoanRequests) {
+    public void processBulkLoanRequestsAsync(List<BulkLoanRequestModel> bulkLoanRequests, UserProfileDto initiatingUserProfile) {
         String batchId = null; // Declare outside try block for catch block access
 
         try {
@@ -209,7 +209,7 @@ public class BulkLoanProcessorAsync {
 
             DecodeDto decodeDto = new DecodeDto();
             decodeDto.setToken(accessToken);
-            UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+            UserProfileDto userProfile = resolveInitiatingUserProfile(initiatingUserProfile, decodeDto, accessToken);
             EocDateChangeResponse.Value businessData = camsService.eocDate();
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving business date");
@@ -235,6 +235,18 @@ public class BulkLoanProcessorAsync {
             TokenContextHolder.clear();
             log.debug("Token context cleared after bulk loan processing");
         }
+    }
+
+    private UserProfileDto resolveInitiatingUserProfile(UserProfileDto initiatingUserProfile,
+                                                        DecodeDto decodeDto,
+                                                        String accessToken) {
+        if (initiatingUserProfile != null) {
+            log.info("Using initiating user profile for bulk loan processing: userId={}", initiatingUserProfile.getId());
+            return initiatingUserProfile;
+        }
+
+        log.warn("Initiating user profile not provided for bulk loan processing. Falling back to system user profile.");
+        return retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
     }
 
     /**
@@ -468,9 +480,13 @@ public class BulkLoanProcessorAsync {
      * @param isSuperUser    Whether the user is a super user (triggers auto-approve)
      */
     @Async
-    public void processBulkLoanReviewAsync(String batchId, String comment, String reviewer, String reviewerBranch, UUID reviewedById, boolean isSuperUser) {
+    public void processBulkLoanReviewAsync(String batchId, String comment, UserProfileDto reviewerProfile, boolean isSuperUser) {
         try {
             log.info("Starting async bulk loan review for batchId: {}, isSuperUser: {}", batchId, isSuperUser);
+
+            String reviewer = formatUserFullName(reviewerProfile);
+            String reviewerBranch = reviewerProfile != null ? reviewerProfile.getBranch() : null;
+            UUID reviewedById = reviewerProfile != null ? reviewerProfile.getId() : null;
 
             List<BulkLoanRequestModel> bulkLoanRequests = bulkLoanRequestRepository.findByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
 
@@ -510,7 +526,7 @@ public class BulkLoanProcessorAsync {
 
             if (isSuperUser) {
                 log.info("Super user detected - initiating auto-approve for batchId: {}", batchId);
-                autoApproveBulkLoans(batchId, trimmedComment);
+                autoApproveBulkLoans(batchId, trimmedComment, reviewerProfile);
             }
 
             log.info("Async bulk loan review completed for batchId: {}", batchId);
@@ -522,18 +538,21 @@ public class BulkLoanProcessorAsync {
     /**
      * Auto-approve bulk loans for super users after review.
      */
-    private void autoApproveBulkLoans(String batchId, String comment) {
+    private void autoApproveBulkLoans(String batchId, String comment, UserProfileDto approverProfile) {
         try {
             // Get system user token for approval
             String accessToken = systemUserAuthenticationService.getSystemUserToken();
             TokenContextHolder.setSystemToken(accessToken);
 
-            DecodeDto decodeDto = new DecodeDto();
-            decodeDto.setToken(accessToken);
-            UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+            UserProfileDto userProfile = approverProfile;
+            if (userProfile == null) {
+                DecodeDto decodeDto = new DecodeDto();
+                decodeDto.setToken(accessToken);
+                userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+                log.warn("Approver profile not provided for auto-approve. Falling back to system user profile.");
+            }
 
-            // Get reviewer information from system user profile
-            final String reviewerName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+            final String reviewerName = formatUserFullName(userProfile);
             final UUID reviewerId = userProfile.getId();
 
             EocDateChangeResponse.Value businessData = camsService.eocDate();
@@ -637,6 +656,18 @@ public class BulkLoanProcessorAsync {
 //            bulkLoanRequestRepository.save(bulkLoanRequest);
             throw new RuntimeException("Failed to process loan approval: " + e.getMessage(), e);
         }
+    }
+
+    private String formatUserFullName(UserProfileDto userProfile) {
+        if (userProfile == null) {
+            return null;
+        }
+
+        String firstName = userProfile.getFirstname() != null ? userProfile.getFirstname().trim() : "";
+        String lastName = userProfile.getLastname() != null ? userProfile.getLastname().trim() : "";
+        String fullName = (firstName + " " + lastName).trim();
+
+        return fullName.isEmpty() ? null : fullName;
     }
 
     /**
@@ -1107,10 +1138,14 @@ public class BulkLoanProcessorAsync {
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
 
-        return isBetween(
-                convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()), loan.getTenorPeriod(), isActual360),
-                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()), product.getResponseData().getMinLoanTenurePeriod(), isActual360),
-                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()), product.getResponseData().getMaxLoanTenurePeriod(), isActual360));
+        return CommonUtil.isLoanTenorWithinRange(
+                BigDecimal.valueOf(loan.getTenorValue()),
+                loan.getTenorPeriod(),
+                BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()),
+                product.getResponseData().getMinLoanTenurePeriod(),
+                BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()),
+                product.getResponseData().getMaxLoanTenurePeriod(),
+                isActual360);
     }
 
     public static BigDecimal convertToWeeks(BigDecimal value, LoanTenorPeriod duration, boolean isActual360) {

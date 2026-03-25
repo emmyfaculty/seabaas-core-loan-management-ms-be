@@ -9,6 +9,7 @@ import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
@@ -16,6 +17,7 @@ import co.peerless.seabaas.exceptions.ExcelProcessingException;
 import co.peerless.seabaas.model.lms.BulkLoanRequestModel;
 import co.peerless.seabaas.services.BulkLoanProcessorAsync;
 import co.peerless.seabaas.services.BulkLoanService;
+import co.peerless.seabaas.util.CommonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -75,26 +77,31 @@ class BulkLoanControllerTest {
         @DisplayName("Should successfully bulk upload with all records passing validation")
         void bulkUploadFile_AllSuccess() {
             List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequestModels(3);
+            UserProfileDto currentUserProfile = createMockUserProfile();
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
-            ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
-                    bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
+            try (var commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(currentUserProfile);
 
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertNotNull(response.getBody());
-            assertNotNull(response.getBody().getData());
+                ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
+                        bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
 
-            LoanUploadResponse data = response.getBody().getData();
-            assertNotNull(data.getBatchId());
-            assertEquals(3, data.getTotalCount());
-            assertEquals(3, data.getSuccessCount());
-            assertEquals(0, data.getFailedCount());
-            assertTrue(data.getFailedRecords().isEmpty());
+                assertEquals(HttpStatus.OK, response.getStatusCode());
+                assertNotNull(response.getBody());
+                assertNotNull(response.getBody().getData());
+
+                LoanUploadResponse data = response.getBody().getData();
+                assertNotNull(data.getBatchId());
+                assertEquals(3, data.getTotalCount());
+                assertEquals(3, data.getSuccessCount());
+                assertEquals(0, data.getFailedCount());
+                assertTrue(data.getFailedRecords().isEmpty());
+            }
 
             verify(bulkLoanService).processBulkUploadFileToBulkRequest(mockFile, LoanTypesEnum.INDIVIDUAL);
-            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(bulkLoanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(bulkLoanRequests, currentUserProfile);
         }
 
         @Test
@@ -119,27 +126,31 @@ class BulkLoanControllerTest {
 
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
-            ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
-                    bulkLoanController.bulkUploadFile(mockFile, null);
+            try (var commonUtilMock = mockStatic(CommonUtil.class)) {
+                commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(createMockUserProfile());
 
-            assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertNotNull(response.getBody());
+                ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
+                        bulkLoanController.bulkUploadFile(mockFile, null);
 
-            LoanUploadResponse data = response.getBody().getData();
-            assertEquals("test-batch-001", data.getBatchId());
-            assertEquals(3, data.getTotalCount());
-            assertEquals(2, data.getSuccessCount());
-            assertEquals(1, data.getFailedCount());
-            assertEquals(1, data.getFailedRecords().size());
+                assertEquals(HttpStatus.OK, response.getStatusCode());
+                assertNotNull(response.getBody());
 
-            LoanUploadResponse.FailedLoanUpload failedRecord = data.getFailedRecords().get(0);
-            assertEquals("ACC001", failedRecord.getAccountNumber());
-            assertEquals("Invalid account number", failedRecord.getFailureReason());
+                LoanUploadResponse data = response.getBody().getData();
+                assertEquals("test-batch-001", data.getBatchId());
+                assertEquals(3, data.getTotalCount());
+                assertEquals(2, data.getSuccessCount());
+                assertEquals(1, data.getFailedCount());
+                assertEquals(1, data.getFailedRecords().size());
+
+                LoanUploadResponse.FailedLoanUpload failedRecord = data.getFailedRecords().get(0);
+                assertEquals("ACC001", failedRecord.getAccountNumber());
+                assertEquals("Invalid account number", failedRecord.getFailureReason());
+            }
 
             verify(bulkLoanService).processBulkUploadFileToBulkRequest(mockFile, null);
-            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(bulkLoanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(eq(bulkLoanRequests), any(UserProfileDto.class));
         }
 
         @Test
@@ -156,7 +167,7 @@ class BulkLoanControllerTest {
 
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -176,7 +187,7 @@ class BulkLoanControllerTest {
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
             doThrow(new RuntimeException("Async processing failed"))
-                    .when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+                    .when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -185,7 +196,7 @@ class BulkLoanControllerTest {
             assertNotNull(response.getBody());
             assertEquals(2, response.getBody().getData().getTotalCount());
 
-            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(bulkLoanRequests);
+            verify(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(eq(bulkLoanRequests), isNull());
         }
 
         @Test
@@ -199,7 +210,7 @@ class BulkLoanControllerTest {
                     () -> bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL));
 
             verify(bulkLoanService).processBulkUploadFileToBulkRequest(mockFile, LoanTypesEnum.INDIVIDUAL);
-            verify(bulkLoanProcessorAsync, never()).processBulkLoanRequestsAsync(any());
+            verify(bulkLoanProcessorAsync, never()).processBulkLoanRequestsAsync(any(), any());
         }
 
         @Test
@@ -226,7 +237,7 @@ class BulkLoanControllerTest {
 
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     bulkLoanController.bulkUploadFile(mockFile, null);
@@ -243,7 +254,7 @@ class BulkLoanControllerTest {
             List<BulkLoanRequestModel> emptyList = new ArrayList<>();
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(emptyList);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -514,7 +525,7 @@ class BulkLoanControllerTest {
             List<BulkLoanRequestModel> bulkLoanRequests = createMockBulkLoanRequestModels(1);
             when(bulkLoanService.processBulkUploadFileToBulkRequest(any(MultipartFile.class), any()))
                     .thenReturn(bulkLoanRequests);
-            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any());
+            doNothing().when(bulkLoanProcessorAsync).processBulkLoanRequestsAsync(any(), any());
 
             ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> response =
                     bulkLoanController.bulkUploadFile(mockFile, LoanTypesEnum.INDIVIDUAL);
@@ -1102,5 +1113,14 @@ class BulkLoanControllerTest {
         model.setCustomerId("customer-" + UUID.randomUUID().toString().substring(0, 8));
         model.setBatchId("batch-" + UUID.randomUUID().toString().substring(0, 8));
         return model;
+    }
+
+    private UserProfileDto createMockUserProfile() {
+        UserProfileDto userProfile = new UserProfileDto();
+        userProfile.setId(UUID.randomUUID());
+        userProfile.setFirstname("Test");
+        userProfile.setLastname("User");
+        userProfile.setBranch("Main Branch");
+        return userProfile;
     }
 }

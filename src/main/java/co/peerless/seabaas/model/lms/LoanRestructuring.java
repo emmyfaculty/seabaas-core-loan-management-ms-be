@@ -1,5 +1,6 @@
 package co.peerless.seabaas.model.lms;
 
+import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.RestructuringStatus;
 import jakarta.persistence.Column;
@@ -86,6 +87,10 @@ public class LoanRestructuring implements Serializable {
 
     @Column(name = "lm_new_interest_rate")
     private BigDecimal newInterestRate;
+
+    @Column(name = "lm_loan_repayment_frequency")
+    @Enumerated(EnumType.STRING)
+    private LoanRepaymentFrequency repaymentFrequency;
 
     @Column(name = "lm_old_tenor_value")
     private Integer oldTenorValue;

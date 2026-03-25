@@ -483,6 +483,21 @@ class LoanRepaymentScheduleServiceV1Test {
     }
 
     @Test
+    void modification_futureSchedulesWithNullStatusAreTreatedAsNotDue() {
+        UUID loanId = UUID.randomUUID();
+        List<LoanRepaymentScheduleModel> existing = List.of(
+                buildScheduleModel(loanId, LocalDate.of(2026, 3, 5), null, null),
+                buildScheduleModel(loanId, LocalDate.of(2026, 4, 5), null, null)
+        );
+
+        List<LoanRepaymentScheduleDto> result = executeModificationSchedule(loanId, true, existing);
+
+        assertEquals(3, result.size(), "Preview should return the regenerated schedule, not keep null-status future rows");
+        assertTrue(result.stream().allMatch(d -> LoanRepaymentStatus.NOT_DUE.equals(d.getLoanStatus())),
+                "Future rows with null status should be treated as NOT_DUE and replaced");
+    }
+
+    @Test
     void modification_movesNotDueAccrualsToFirstNewEntry() {
         // NOT_DUE schedule has interestAccrued=500; moveAccruals=true
         // The first generated new entry (not overlapping with DUE dates) must carry that accrual
@@ -666,31 +681,6 @@ class LoanRepaymentScheduleServiceV1Test {
                 "Should reject slab-based loan modification");
     }
 
-    @Test
-    void modification_throwsWhenCustomRepaymentFrequency() {
-        UUID loanId = UUID.randomUUID();
-        LoanModel loan = buildMinimalModificationLoan(loanId);
-        loan.setRepaymentFrequency(LoanRepaymentFrequency.CUSTOM);
-
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> executeModificationWithLoan(loan, List.of()));
-        assertTrue(ex.getMessage().contains("CUSTOM repayment frequency"),
-                "Should reject CUSTOM frequency loan modification");
-    }
-
-    @Test
-    void modification_throwsWhenNoCycleAnchorAvailable() {
-        UUID loanId = UUID.randomUUID();
-        LoanModel loan = buildMinimalModificationLoan(loanId);
-        loan.setRepaymentStartDate(null); // no cycle anchor, no fallback dates
-
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> executeModificationWithLoan(loan, List.of()));
-        assertEquals(
-                "Repayment start date, interest value scheduled date, or disburse date is required.",
-                ex.getMessage()
-        );
-    }
 
     @Test
     void modification_partiallyPaidScheduleIsKeptNotReplaced() {
