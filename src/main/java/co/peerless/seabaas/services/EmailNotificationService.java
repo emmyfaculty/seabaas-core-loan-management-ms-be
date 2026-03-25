@@ -608,7 +608,7 @@ public class EmailNotificationService {
                     JSONObject requestData = new JSONObject();
                     requestData.put("accountNumber", oldLoan.getAcctNo());
                     requestData.put("customerName", oldLoan.getCustomerName());
-                    requestData.put("currentDate", oldLoan.getDateCreated());
+                    requestData.put("currentDate", String.valueOf(oldLoan.getDateCreated().toLocalDateTime()));
                     requestData.put("facilityType", oldLoan.getProductName());
                     requestData.put("interestRate", String.valueOf(loanRestructuring.getNewInterestRate()));
                     requestData.put("repaymentFrequency", String.valueOf(loanRestructuring.getRepaymentFrequency()));
@@ -618,6 +618,8 @@ public class EmailNotificationService {
                             !loanRestructuring.getOldTenorPeriod().equals(loanRestructuring.getNewTenorPeriod())) {
                         requestData.put("tenor", loanRestructuring.getNewTenorValue() + " " + loanRestructuring.getNewTenorPeriod());
                         loanTenorChanged = Boolean.TRUE;
+                    } else{
+                        requestData.put("tenor", "N/A");
                     }
 
 
