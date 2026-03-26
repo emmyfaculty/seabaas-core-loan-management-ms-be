@@ -263,12 +263,13 @@ public class BulkLoanProcessorAsync {
                         } else {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
-
                         if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty() && bulkLoan.getLoanTypeName().equalsIgnoreCase("CORPORATE")) {
                             bulkLoan.setCustomerName(accountValue.getAccountName());
                             log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
                         }
-
+                        if (accountValue.getCurrencyCode() == null) {
+                            errors.add("Currency on " + bulkLoan.getAcctNo() + " is empty");
+                        }
                         if (!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
                             errors.add(String.format("Account number Group (%s) does not match the specified loan type (%s) ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
                         }
@@ -307,7 +308,13 @@ public class BulkLoanProcessorAsync {
 
                     setPenaltyOnLoan(product.getResponseData(), loanDto);
 
-                    validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                    try {
+                        validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                    }catch (Exception exception) {
+                        errors.add(exception.getMessage());
+                        log.info("");
+
+                    }
 
                     boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
 
@@ -354,7 +361,7 @@ public class BulkLoanProcessorAsync {
                     } catch (Exception e) {
                         log.error("Error fetching relationship officer details for DAO code {}: {}", bulkLoan.getRelationshipOfficerCode(), e.getMessage());
                         // Set DAO code anyway but leave other fields empty - validation will catch it
-                        bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
+                        errors.add("Invalid relationship officer daoCode " + bulkLoan.getRelationshipOfficerCode());
                     }
                 }
 
@@ -1298,7 +1305,12 @@ public class BulkLoanProcessorAsync {
                 errors.add("Product is inactive");
             }
 
-            if (!productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
+            if (productDataDto.getCurrency() == null) {
+                errors.add("Currency on Product " + productCode + " is empty");
+            }
+
+            if (productDataDto.getCurrency() != null &&  accountValue.getCurrencyCode() != null &&
+                    !productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
                 errors.add("Product currency mismatch");
             }
 
