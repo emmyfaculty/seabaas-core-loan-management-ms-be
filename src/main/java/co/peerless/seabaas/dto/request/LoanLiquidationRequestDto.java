@@ -29,6 +29,7 @@ public class LoanLiquidationRequestDto {
     private Boolean isPrincipalRepayment = false;
     private boolean shouldNotifyCustomer;
     private Boolean isOverdraw = false;
+    @NotBlank(message = "Partial Liquidation allocation cannot be null or empty")
     private PartialLiquidationAllocationType allocationType = PartialLiquidationAllocationType.DEFAULT_ORDERED;
     
 }
