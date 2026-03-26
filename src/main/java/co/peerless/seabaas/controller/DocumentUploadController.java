@@ -219,7 +219,7 @@ public class DocumentUploadController {
     })
     @GetMapping("/bulk-loan-template/latest")
     public ResponseEntity<ResponseBodyWrapperDto<DocumentUploadResponseDto>> getLatestBulkLoanTemplate(
-            @RequestParam("uploadType") String uploadTypeParam,
+            @RequestParam(value = "uploadType", required = false) String uploadTypeParam,
             HttpServletRequest request) {
         try {
             // When multiple uploadType params are passed, use the last one (explicit override wins)
@@ -228,6 +228,8 @@ public class DocumentUploadController {
             if (uploadTypeValues != null && uploadTypeValues.length > 1) {
                 uploadTypeValue = uploadTypeValues[uploadTypeValues.length - 1];
                 log.debug("Multiple uploadType params received, using last value: {}", uploadTypeValue);
+            } else if (uploadTypeValue == null || uploadTypeValue.isBlank()) {
+                uploadTypeValue = DocumentUploadType.BULK_LOAN_TEMPLATE.name();
             }
 
             DocumentUploadType uploadType;
