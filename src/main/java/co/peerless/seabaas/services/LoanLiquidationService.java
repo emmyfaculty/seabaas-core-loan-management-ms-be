@@ -1002,6 +1002,7 @@ public class LoanLiquidationService {
 
         BigDecimal totalPenalty = loanOutstandingBalanceDto.getTotalOutstandingPenalty();
         BigDecimal totalInterestAccrued = loanOutstandingBalanceDto.getTotalInterestAccrued();
+        BigDecimal totalInterestOwed = loanOutstandingBalanceDto.getTotalInterestOwed();
         BigDecimal totalPrincipalOwed = loanOutstandingBalanceDto.getTotalPrincipalOwed();
 
         BigDecimal remainingPrepaymentAmount = loanLiquidationModel.getPrepaymentAmount();
@@ -1022,7 +1023,8 @@ public class LoanLiquidationService {
 
                 case INTEREST_OUTSTANDING_ONLY -> {
                     totalPenalty = BigDecimal.ZERO;
-                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
+//                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
+                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestOwed);
                     totalPrincipalOwed = BigDecimal.ZERO;
                 }
 
@@ -1144,7 +1146,8 @@ public class LoanLiquidationService {
                     productResponseDto.getResponseData().getAccountingEntries(),
                     AccountEventEnum.InterestRepayment);
 
-            AccountingEntryDto accountingEntry = accountingEntryOptional.get();
+            AccountingEntryDto accountingEntry = accountingEntryOptional
+                    .orElseThrow(() -> new IllegalStateException("Missing accounting entry for InterestRepayment"));
 
             // CustomerJournalDto.DebitEntries debitEntry =
             // CustomerJournalDto.DebitEntries.builder()
@@ -1204,6 +1207,10 @@ public class LoanLiquidationService {
                 .collect(Collectors.joining(","));
 
         auditMetaInfoDto.setCreditAccountLedgers(commaSeparatedCreditAccounts);
+
+        if (totalDebitAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException("No valid amounts to post for liquidation");
+        }
 
         TransactionJournalDto.DebitEntries debitEntry = TransactionJournalDto.DebitEntries.builder()
                 .debitAccountNumber(debitAccountNumber)
