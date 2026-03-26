@@ -290,7 +290,7 @@ public class BulkLoanService {
             } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Reducing Balance)")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL);
             } else {
-                errors.add("Incorrect repayment pattern");
+                errors.add("Incorrect repayment pattern " + repaymentPattern);
 
             }
         }

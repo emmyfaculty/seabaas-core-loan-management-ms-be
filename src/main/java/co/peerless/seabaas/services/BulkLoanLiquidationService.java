@@ -129,11 +129,7 @@ public class BulkLoanLiquidationService {
                 .orElseThrow(() -> new BadRequestException("Batch not found. Batch ID: " + batchId));
 
         if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
-            throw new BadRequestException("Batch is not a bulk liquidation batch. Batch ID: " + batchId);
-        }
-
-        if (!BulkUploadStatus.VALIDATED.name().equals(summary.getStatus())) {
-            throw new BadRequestException("Batch not found or not in VALIDATED status. Batch ID: " + batchId);
+            throw new BadRequestException("Incorrect batch batch id for loan booking type");
         }
 
         List<LoanLiquidationRequestUploadModel> validatedRequests =
@@ -264,7 +260,7 @@ public class BulkLoanLiquidationService {
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
         if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
-            throw new BadRequestException("Batch is not a bulk liquidation batch");
+            throw new BadRequestException("Incorrect batch batch id for loan booking type");
         }
 
         BulkLiquidationSearchCriteria effectiveCriteria = criteria == null
@@ -476,7 +472,7 @@ public class BulkLoanLiquidationService {
                 .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
 
         if (!LoanBookingType.LIQUIDATION.equals(summary.getLoanBookingType())) {
-            throw new BadRequestException("Batch is not a bulk liquidation batch");
+            throw new BadRequestException("Incorrect batch batch id for loan booking type");
         }
 
         if (BulkUploadStatus.APPROVED.name().equals(summary.getStatus()) ||
