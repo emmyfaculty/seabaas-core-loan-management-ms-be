@@ -290,39 +290,34 @@ public class BulkLoanProcessorAsync {
                 // Step 2: Get and validate product info
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
                 ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
-                if (product == null || product.getResponseData() == null) {
-                    log.error("Errors found for Customer ID {}: {}", bulkLoan.getCustomerId(), String.join("; ", errors));
-                    bulkLoan.setFailureReason(String.join("; ", errors));
-                    bulkLoan.setStatus(LoanStatus.FAILED);
-                    bulkLoanRequestRepository.save(bulkLoan);
-                    continue;
-                }
-                if (!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
-                }
-                // Step 3: Validate using LoanDto for validation checks
-                LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
-                validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
-                validatePrincipalAmount(loanDto, product, errors);
+                LoanDto loanDto = null;
+                if (product != null && product.getResponseData() != null) {
+                    if (!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                        errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
+                    }
+                    // Step 3: Validate using LoanDto for validation checks
+                    loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
+                    validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
+                    validatePrincipalAmount(loanDto, product, errors);
 
-                bulkLoan.setProductId(product.getResponseData().getId());
-                bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
-                bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
-                bulkLoan.setProductName(product.getResponseData().getName());
+                    bulkLoan.setProductId(product.getResponseData().getId());
+                    bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                    bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                    bulkLoan.setProductName(product.getResponseData().getName());
 
+                    setPenaltyOnLoan(product.getResponseData(), loanDto);
 
-                setPenaltyOnLoan(product.getResponseData(), loanDto);
+                    validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
 
-                validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                    boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
 
-                boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
+                    if (!isValidationSuccess) {
+                        throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+                    }
 
-                if (!isValidationSuccess) {
-                    throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
-                }
-
-                if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
-                    errors.add("Loan tenor is outside the allowed product tenure range");
+                    if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
+                        errors.add("Loan tenor is outside the allowed product tenure range");
+                    }
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
@@ -343,7 +338,7 @@ public class BulkLoanProcessorAsync {
                         UserProfileDto doaDetail = retrieveUserByDaoCodeService.getUserByDaoCode(bulkLoan.getRelationshipOfficerCode(), accessToken);
 
                         // Set relationship officer details
-                        if (userProfile != null) {
+                        if (doaDetail != null) {
                             bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficer(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch()));

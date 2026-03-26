@@ -83,7 +83,7 @@ public class BulkLoanRequestSpecification {
             }
 
             // Order by dateCreated desc
-            query.orderBy(criteriaBuilder.desc(root.get("dateCreated")));
+            query.orderBy(criteriaBuilder.asc(root.get("dateCreated")));
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
