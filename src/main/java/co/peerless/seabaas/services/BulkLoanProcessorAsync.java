@@ -343,7 +343,7 @@ public class BulkLoanProcessorAsync {
                         UserProfileDto doaDetail = retrieveUserByDaoCodeService.getUserByDaoCode(bulkLoan.getRelationshipOfficerCode(), accessToken);
 
                         // Set relationship officer details
-                        if (userProfile != null) {
+                        if (doaDetail != null) {
                             bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficer(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch()));
