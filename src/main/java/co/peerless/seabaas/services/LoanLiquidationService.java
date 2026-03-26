@@ -212,12 +212,18 @@ public class LoanLiquidationService {
             validateThatPrepaymentAmountIsValid(loanLiquidationRequestDto.getPrepaymentAmount(),
                     loanOutstandingBalanceDto.getTotalOutstandingAmountOwed(), LiquidationEvent.PARTIAL_LIQUIDATION);
 
+
             // Validate that customer can pay off total Outstanding Amount
             validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto,
                     loanLiquidationRequestDto.getPrepaymentAmount());
 
-            if(loanLiquidationRequestDto.getIsPrincipalRepayment() && loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
-                throw new LoanLiquidationException("For Principal repayments, the customer must NOT have any past due obligation", HttpStatus.BAD_REQUEST);
+
+            if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationRequestDto.getAllocationType())
+                    && loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
+                throw new LoanLiquidationException(
+                        "For principal outstanding only liquidation, the customer must NOT have any past due obligation",
+                        HttpStatus.BAD_REQUEST
+                );
             }
 
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto,
@@ -264,6 +270,7 @@ public class LoanLiquidationService {
             throw ex;
         }
     }
+
 
     @Transactional(rollbackFor = Exception.class)
     @SneakyThrows
@@ -517,7 +524,7 @@ public class LoanLiquidationService {
 
         //If it is principal repayment
         if (isPrincipalOutstandingOnly(loanLiquidationModel)) {
-            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
+            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new LoanLiquidationException(
                         "For principal outstanding only liquidation, the customer must have NO past due obligation. Kindly review the customer's schedules",
                         HttpStatus.BAD_REQUEST
