@@ -5,15 +5,13 @@ import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.auth.SystemUserAuthenticationService;
-import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileResponseDto;
-import co.peerless.seabaas.client.customer.enquiries.CustomerEnquiriesProfileRetrieverService;
 import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
+import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.product.RetrieveProductCreditFactoryDetails;
 import co.peerless.seabaas.client.user.DecodeDto;
 import co.peerless.seabaas.client.user.RetrieveUserByDaoCodeService;
 import co.peerless.seabaas.client.user.RetrieveUserDetailsService;
-import co.peerless.seabaas.client.customer.management.ProfileDto;
 import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.dto.AuditMetaInfoDto;
@@ -215,22 +213,15 @@ public class BulkLoanProcessorAsync {
                 throw new BadRequestException("Error retrieving business date");
             }
 
-            // Process bulk loan requests directly
             processBulkLoanRequests(new ArrayList<>(pendingRequests), decodeDto, userProfile, businessData.getDate());
-
-            // Update bulk upload summary status to VALIDATED on success
-            if (batchId != null) {
-                updateBulkUploadSummaryStatus(batchId, "VALIDATED");
-            }
 
             log.info("Completed async processing of {} pending bulk loan requests", pendingRequests.size());
         } catch (Exception e) {
             log.error("Error processing bulk loan requests asynchronously: {}", e.getMessage(), e);
-            // Update bulk upload summary status to FAILED on error
-            if (batchId != null) {
-                updateBulkUploadSummaryStatus(batchId, "FAILED");
-            }
         } finally {
+            if (batchId != null) {
+                updateBulkLoanSummaryWithCounts(batchId);
+            }
             // CRITICAL: Clear token context to prevent memory leaks in thread pool
             TokenContextHolder.clear();
             log.debug("Token context cleared after bulk loan processing");
@@ -257,8 +248,8 @@ public class BulkLoanProcessorAsync {
                                          UserProfileDto userProfile,
                                          String businessDate) {
         for (BulkLoanRequestModel bulkLoan : bulkLoanRequests) {
+            List<String> errors = new ArrayList<>();
             try {
-                List<String> errors = new ArrayList<>();
                 AccountRetrieverResponseDto.AccountValue accountValue = null;
                 // Step 1: Fetch account details first to populate customer ID
                 if (bulkLoan.getAcctNo() != null) {
@@ -272,13 +263,14 @@ public class BulkLoanProcessorAsync {
                         } else {
                             errors.add("Customer ID not found in account details for Account No: " + bulkLoan.getAcctNo());
                         }
-
                         if (accountValue.getAccountName() != null && !accountValue.getAccountName().trim().isEmpty() && bulkLoan.getLoanTypeName().equalsIgnoreCase("CORPORATE")) {
                             bulkLoan.setCustomerName(accountValue.getAccountName());
                             log.info("Customer ID populated from account: Customer ID = {}, Account No = {}", bulkLoan.getCustomerId(), bulkLoan.getAcctNo());
                         }
-
-                        if(!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                        if (accountValue.getCurrencyCode() == null) {
+                            errors.add("Currency on " + bulkLoan.getAcctNo() + " is empty");
+                        }
+                        if (!accountValue.getAccountGroup().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
                             errors.add(String.format("Account number Group (%s) does not match the specified loan type (%s) ", accountValue.getAccountGroup(), bulkLoan.getLoanTypeName()));
                         }
                         bulkLoan.setCustomerBranch(CommonUtil.resolveBranchCodeFromAccount(
@@ -288,7 +280,7 @@ public class BulkLoanProcessorAsync {
                         bulkLoan.setAccountId(accountValue.getAccountUUID());
                     } catch (Exception e) {
                         log.error("Error retrieving account details for Account No {}: {}", bulkLoan.getAcctNo(), e.getMessage());
-                        errors.add("Failed to retrieve account details: " + e.getMessage());
+                        errors.add("Invalid account number");
                     }
                 } else {
                     errors.add("Account number is required");
@@ -299,38 +291,47 @@ public class BulkLoanProcessorAsync {
                 // Step 2: Get and validate product info
 //                to do check id the product is active or or loan product, validate that is a coporate customer and the product is for corporate only before fetching the product details
                 ProductResponseDto product = validateRequestAndFetchProductDetails(accountValue, bulkLoan.getProductCode(), errors);
-                if(!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
-                    errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
-                }
-                // Step 3: Validate using LoanDto for validation checks
-                LoanDto loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
-                validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
-                validatePrincipalAmount(loanDto, product, errors);
+                LoanDto loanDto = null;
+                if (product != null && product.getResponseData() != null) {
+                    if (!product.getResponseData().getProductTypeName().equalsIgnoreCase(bulkLoan.getLoanTypeName())) {
+                        errors.add(String.format("Product type (%s) does not match the specified loan type (%s) ", product.getResponseData().getProductTypeName(), bulkLoan.getLoanTypeName()));
+                    }
+                    // Step 3: Validate using LoanDto for validation checks
+                    loanDto = mapBulkLoanRequestToLoanDto(bulkLoan, product);
+                    validateInterestRate(loanDto.getInterestRate(), product, product.getResponseData().getId(), errors);
+                    validatePrincipalAmount(loanDto, product, errors);
 
-                bulkLoan.setProductId(product.getResponseData().getId());
-                bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
-                bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
-                bulkLoan.setProductName(product.getResponseData().getName());
+                    bulkLoan.setProductId(product.getResponseData().getId());
+                    bulkLoan.setProductTypeName(product.getResponseData().getProductTypeName());
+                    bulkLoan.setProductCategoryName(product.getResponseData().getProductCategoryName());
+                    bulkLoan.setProductName(product.getResponseData().getName());
 
+                    setPenaltyOnLoan(product.getResponseData(), loanDto);
 
+                    try {
+                        validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                    }catch (Exception exception) {
+                        errors.add(exception.getMessage());
+                        log.info("");
 
-                setPenaltyOnLoan(product.getResponseData(), loanDto);
+                    }
 
-                validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                    boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
 
-                boolean isValidationSuccess = commonUtil.validatePortfolio(product, loanDto, false);
+                    if (!isValidationSuccess) {
+                        throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
+                    }
 
-                if (!isValidationSuccess) {
-                    throw new BadRequestException("The booked loans exceed the portfolio limit. Please try with smaller principal amounts.");
-                }
-
-                if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
-                    errors.add("Loan tenor is outside the allowed product tenure range");
+                    if (!isLoanTenorWithinProductMinAndMax(loanDto, product)) {
+                        errors.add("Loan tenor is outside the allowed product tenure range");
+                    }
                 }
 
                 // Step 4: Validate customer KYC profile (now that we have customer ID)
-                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = validateAndEnrichCustomerProfile(bulkLoan, errors, decodeDto.getToken());
-
+                CustomerProfileResponseDto.CustomerProfileDto customerProfileResponseDto = null;
+                if(bulkLoan.getCustomerId() != null && !bulkLoan.getCustomerId().isEmpty()) {
+                    customerProfileResponseDto   = validateAndEnrichCustomerProfile(bulkLoan, errors, decodeDto.getToken());
+                }
 
                 // validate that accountNumber, disburse account and repayment account all belong to the same customer
                 validateAccountsBelongToSameCustomer(bulkLoan, accountValue, errors);
@@ -344,7 +345,7 @@ public class BulkLoanProcessorAsync {
                         UserProfileDto doaDetail = retrieveUserByDaoCodeService.getUserByDaoCode(bulkLoan.getRelationshipOfficerCode(), accessToken);
 
                         // Set relationship officer details
-                        if (userProfile != null) {
+                        if (doaDetail != null) {
                             bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficer(bulkLoan.getRelationshipOfficerCode().trim());
                             bulkLoan.setRelationshipOfficerBranch(String.valueOf(doaDetail.getBranch()));
@@ -360,7 +361,7 @@ public class BulkLoanProcessorAsync {
                     } catch (Exception e) {
                         log.error("Error fetching relationship officer details for DAO code {}: {}", bulkLoan.getRelationshipOfficerCode(), e.getMessage());
                         // Set DAO code anyway but leave other fields empty - validation will catch it
-                        bulkLoan.setRelationshipOfficerCode(bulkLoan.getRelationshipOfficerCode().trim());
+                        errors.add("Invalid relationship officer daoCode " + bulkLoan.getRelationshipOfficerCode());
                     }
                 }
 
@@ -415,7 +416,8 @@ public class BulkLoanProcessorAsync {
                 }
             } catch (Exception exception) {
                 log.error("Unexpected error processing bulk loan request for Customer ID {}: {}", bulkLoan.getCustomerId(), exception.getMessage(), exception);
-                bulkLoan.setFailureReason("Unexpected error: " + exception.getMessage());
+                errors.add(exception.getMessage());
+                bulkLoan.setFailureReason(String.join("; ", errors));
                 bulkLoan.setStatus(LoanStatus.FAILED);
                 bulkLoanRequestRepository.save(bulkLoan);
             }
@@ -1114,16 +1116,16 @@ public class BulkLoanProcessorAsync {
     public void validateObligorLimitNew(LoanDto loanDto, String token, boolean isALoanBookingRequest) {
 
         try {
-            String customerCategory = "Individual";
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token, customerCategory);
+            if (loanDto.getCustomerId() != null && !loanDto.getCustomerId().isEmpty()) {
+                String customerCategory = "Individual";
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(loanDto.getCustomerId(), token, customerCategory);
 
-            if (obligorLimit == null) {
-                log.warn("No obligor limit found for customer: {} - using individual and global limit", loanDto.getCustomerId());
-                return;
+                if (obligorLimit == null) {
+                    log.warn("No obligor limit found for customer: {} - using individual and global limit", loanDto.getCustomerId());
+                    return;
+                }
+                commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
             }
-
-            commonUtil.customerWithinAllowedObligorLimit(loanDto, obligorLimit, isALoanBookingRequest);
-
         } catch (ObligorLimitException e) {
             log.error("Failed to validate obligor limit for customer: {}", loanDto.getCustomerId(), e);
             throw new InsufficientFundsException("Unable to validate obligor limit. Please try again later.");
@@ -1206,8 +1208,8 @@ public class BulkLoanProcessorAsync {
         if (customerProfileResponseDto != null && customerProfileResponseDto.getCustomerType() != null
                 && !customerProfileResponseDto.getCustomerType().trim().isEmpty()) {
             return customerProfileResponseDto.getCustomerType().trim();
-        }else {
-            return  "";
+        } else {
+            return "";
         }
     }
 
@@ -1280,17 +1282,17 @@ public class BulkLoanProcessorAsync {
         try {
             String accessToken = TokenContextHolder.getSystemToken();
             if (accessToken == null) {
-                throw new BadRequestException("Authentication Error");
+                errors.add("Authentication error: system token not available");
+                return null;
             }
             product = retrieveProductDetails.retrieveProductDetailsByCode(productCode, "Bearer " + accessToken);
-            if(product.getResponseData() == null) {
+            if (product == null || product.getResponseData() == null) {
                 errors.add("Product details not found for product code " + productCode);
-                throw new BadRequestException("Product details not found for product code " + productCode);
+                return null;
             }
 
             ProductResponseDto.ProductDataDto productDataDto = product.getResponseData();
             String productTypeName = productDataDto.getProductTypeName();
-
 
             if (productTypeName == null
                     || (!"Corporate".equalsIgnoreCase(productTypeName.trim())
@@ -1303,16 +1305,18 @@ public class BulkLoanProcessorAsync {
                 errors.add("Product is inactive");
             }
 
+            if (productDataDto.getCurrency() == null) {
+                errors.add("Currency on Product " + productCode + " is empty");
+            }
 
-            if (!productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
+            if (productDataDto.getCurrency() != null &&  accountValue.getCurrencyCode() != null &&
+                    !productDataDto.getCurrency().equalsIgnoreCase(accountValue.getCurrencyCode())) {
                 errors.add("Product currency mismatch");
             }
 
         } catch (Exception ex) {
             errors.add("Unable to retrieve product details for product code " + productCode);
             log.error("Unable to retrieve product details for product code {}: {}", productCode, ex.getMessage(), ex);
-            throw new BadRequestException("Product details not found for product code " + productCode);
-
         }
         return product;
     }
@@ -1368,6 +1372,24 @@ public class BulkLoanProcessorAsync {
             summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
             bulkLoanSummaryRepository.save(summary);
             log.info("Updated bulk upload summary status to {} for batch ID: {}", status, batchId);
+        });
+    }
+
+    private void updateBulkLoanSummaryWithCounts(String batchId) {
+        if (batchId == null) {
+            return;
+        }
+
+        bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
+            int successfulCount = (int) bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
+            int failedCount = (int) bulkLoanRequestRepository.countByBatchIdAndStatus(batchId, LoanStatus.FAILED);
+
+            summary.setSuccessfulCount(successfulCount);
+            summary.setFailedCount(failedCount);
+            summary.setStatus(successfulCount == 0 ? BulkUploadStatus.FAILED.name() : BulkUploadStatus.VALIDATED.name());
+            summary.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
+            bulkLoanSummaryRepository.save(summary);
+            log.info("Updated bulk loan summary for batchId {}: successfulCount={}, failedCount={}", batchId, successfulCount, failedCount);
         });
     }
 

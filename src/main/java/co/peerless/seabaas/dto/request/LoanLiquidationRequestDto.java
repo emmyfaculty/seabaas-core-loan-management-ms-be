@@ -1,8 +1,13 @@
 package co.peerless.seabaas.dto.request;
 
 
+import co.peerless.seabaas.enums.PartialLiquidationAllocationType;
 import co.peerless.seabaas.util.BigDecimalDeserializer;
+import co.peerless.seabaas.util.ValidationGroup;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +19,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoanLiquidationRequestDto {
     @NotNull(message = "prepayment amount cannot be null")
     @DecimalMin(value = "1.00", message = "The amount must be at least 1.00")
@@ -26,5 +32,9 @@ public class LoanLiquidationRequestDto {
     private Boolean isPrincipalRepayment = false;
     private boolean shouldNotifyCustomer;
     private Boolean isOverdraw = false;
+
+    @NotNull(message = "Partial Liquidation allocation cannot be null or empty", groups = ValidationGroup.partialLiquidation.class)
+    @Enumerated(EnumType.STRING)
+    private PartialLiquidationAllocationType allocationType = PartialLiquidationAllocationType.DEFAULT_ORDERED;
     
 }

@@ -72,21 +72,18 @@ public class BulkLoanLiquidationAsyncProcessor {
 
     @Async("asyncTaskExecutor")
     public void processBulkLiquidationUploadAsync(String batchId, UserProfileDto uploaderProfile) {
+        BulkLoanSummaryModel summary = null;
+        List<LoanLiquidationRequestUploadModel> pendingRequests = new ArrayList<>();
         try {
             String accessToken = systemUserAuthenticationService.getSystemUserToken();
             TokenContextHolder.setSystemToken(accessToken);
             setApprovalSecurityContext(uploaderProfile, accessToken);
 
-            BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
+            summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                     .orElseThrow(() -> new IllegalStateException("Batch not found with ID: " + batchId));
 
-            List<LoanLiquidationRequestUploadModel> pendingRequests =
+            pendingRequests =
                     loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING);
-
-            if (pendingRequests.isEmpty()) {
-                updateUploadSummary(batchId, summary);
-                return;
-            }
 
             Map<String, LoanModel> loansByAccount = loanRepository.findByLoanAccountIn(
                             pendingRequests.stream()
@@ -100,65 +97,85 @@ public class BulkLoanLiquidationAsyncProcessor {
             Timestamp now = Timestamp.valueOf(LocalDateTime.now());
             for (LoanLiquidationRequestUploadModel request : pendingRequests) {
                 List<String> errors = new ArrayList<>();
-                LoanModel loan = loansByAccount.get(request.getLoanAccount());
+                try {
+                    LoanModel loan = loansByAccount.get(request.getLoanAccount());
 
-                if (loan == null) {
-                    errors.add("Loan account not found");
-                } else {
-                    populateLoanDetails(request, loan);
+                    if (loan == null) {
+                        errors.add("Loan account not found");
+                    } else {
+                        populateLoanDetails(request, loan);
 
-                    if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(request.getLoanType())) {
-                        errors.add(String.format(
-                                "Loan type %s does not match the selected bulk liquidation type %s",
-                                loan.getLoanTypeName(),
-                                request.getLoanType()
-                        ));
-                    }
+                        if (loan.getLoanTypeName() != null && !loan.getLoanTypeName().equalsIgnoreCase(request.getLoanType())) {
+                            errors.add(String.format(
+                                    "Loan type %s does not match the selected bulk liquidation type %s",
+                                    loan.getLoanTypeName(),
+                                    request.getLoanType()
+                            ));
+                        }
 
-                    if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
-                        errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
-                    }
+                        if (!Arrays.asList(LoanStatus.DISBURSED, LoanStatus.EXPIRED).contains(loan.getStatus())) {
+                            errors.add("Loan is neither disbursed nor expired and cannot be liquidated");
+                        }
 
-                    LoanOutstandingBalanceDto outstandingBalance = loanOutstandingBalanceCalculator.calculate(loan, true);
-                    request.setTotalOutstandingPrincipalAmount(zeroIfNull(outstandingBalance.getTotalPrincipalOwed()));
-                    request.setTotalOutstandingInterestAmount(zeroIfNull(outstandingBalance.getTotalInterestAccrued()));
-                    request.setTotalOutstandingAmount(zeroIfNull(outstandingBalance.getTotalOutstandingAmountOwed()));
+                        LoanOutstandingBalanceDto outstandingBalance = loanOutstandingBalanceCalculator.calculate(loan, true);
+                        request.setTotalOutstandingPrincipalAmount(zeroIfNull(outstandingBalance.getTotalPrincipalOwed()));
+                        request.setTotalOutstandingInterestAmount(zeroIfNull(outstandingBalance.getTotalInterestAccrued()));
+                        request.setTotalOutstandingAmount(zeroIfNull(outstandingBalance.getTotalOutstandingAmountOwed()));
 
-                    if (request.getTotalOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
-                        errors.add("Customer has no outstanding loan amount");
-                    }
+                        if (request.getTotalOutstandingAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                            errors.add("Customer has no outstanding loan amount");
+                        }
 
-                    if (request.getLiquidationType() != null) {
-                        Optional<LoanLiquidationModel> pendingLiquidation = loanLiquidationRepository
-                                .findByLoanIdAndStatusAndLiquidationEvent(loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, request.getLiquidationType());
-                        if (pendingLiquidation.isPresent()) {
-                            errors.add(String.format("A %s loan request for this loan is still pending approval",
-                                    request.getLiquidationType().name().replace("_", " ").toLowerCase()));
+                        if (request.getLiquidationType() != null) {
+                            Optional<LoanLiquidationModel> pendingLiquidation = loanLiquidationRepository
+                                    .findByLoanIdAndStatusAndLiquidationEvent(loan.getLoanId(), LiquidationStatus.PENDING_APPROVAL, request.getLiquidationType());
+                            if (pendingLiquidation.isPresent()) {
+                                errors.add(String.format("A %s loan request for this loan is still pending approval",
+                                        request.getLiquidationType().name().replace("_", " ").toLowerCase()));
+                            }
+                        }
+
+                        if (request.getLiquidationAmount() != null
+                                && request.getLiquidationType() != null
+                                && request.getTotalOutstandingAmount() != null) {
+                            validateLiquidationAmount(request.getLiquidationType(), request.getLiquidationAmount(),
+                                    request.getTotalOutstandingAmount(), errors);
                         }
                     }
 
-                    if (request.getLiquidationAmount() != null
-                            && request.getLiquidationType() != null
-                            && request.getTotalOutstandingAmount() != null) {
-                        validateLiquidationAmount(request.getLiquidationType(), request.getLiquidationAmount(),
-                                request.getTotalOutstandingAmount(), errors);
-                    }
+                    request.setStatus(errors.isEmpty() ? LoanStatus.VALIDATED : LoanStatus.FAILED);
+                    request.setStatusDescription(errors.isEmpty()
+                            ? "Validation successful"
+                            : String.join("; ", errors));
+                } catch (Exception ex) {
+                    log.error("Unexpected error validating liquidation request for loan account {}: {}",
+                            request.getLoanAccount(), ex.getMessage(), ex);
+                    request.setStatus(LoanStatus.FAILED);
+                    request.setStatusDescription("Unexpected error during validation: " + ex.getMessage());
                 }
-
-                request.setStatus(errors.isEmpty() ? LoanStatus.VALIDATED : LoanStatus.FAILED);
-                request.setStatusDescription(errors.isEmpty()
-                        ? "Validation successful"
-                        : String.join("; ", errors));
                 request.setDateUpdated(now);
             }
 
             loanLiquidationRequestUploadRepository.saveAll(pendingRequests);
-            updateUploadSummary(batchId, summary);
             log.info("Completed async bulk liquidation upload processing for batchId: {}", batchId);
         } catch (Exception ex) {
             log.error("Async bulk liquidation upload processing failed for batchId {}: {}", batchId, ex.getMessage(), ex);
-            markUploadBatchAsFailed(batchId, ex.getMessage());
+            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+            List<LoanLiquidationRequestUploadModel> unprocessed = pendingRequests.stream()
+                    .filter(r -> r.getStatus() == null || LoanStatus.PENDING.equals(r.getStatus()))
+                    .peek(r -> {
+                        r.setStatus(LoanStatus.FAILED);
+                        r.setStatusDescription("Async processing aborted: " + ex.getMessage());
+                        r.setDateUpdated(now);
+                    })
+                    .toList();
+            if (!unprocessed.isEmpty()) {
+                loanLiquidationRequestUploadRepository.saveAll(unprocessed);
+            }
         } finally {
+            if (summary != null) {
+                updateUploadSummary(batchId, summary);
+            }
             TokenContextHolder.clear();
             SecurityContextHolder.clearContext();
         }
@@ -336,9 +353,8 @@ public class BulkLoanLiquidationAsyncProcessor {
     }
 
     private void updateUploadSummary(String batchId, BulkLoanSummaryModel summary) {
-        List<LoanLiquidationRequestUploadModel> allRequests = loanLiquidationRequestUploadRepository.findByBatchId(batchId);
-        int successfulCount = (int) allRequests.stream().filter(request -> LoanStatus.VALIDATED.equals(request.getStatus())).count();
-        int failedCount = (int) allRequests.stream().filter(request -> LoanStatus.FAILED.equals(request.getStatus())).count();
+        int successfulCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+        int failedCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.FAILED);
 
         summary.setSuccessfulCount(successfulCount);
         summary.setFailedCount(failedCount);

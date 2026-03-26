@@ -177,8 +177,10 @@ class BulkLoanLiquidationAsyncProcessorTest {
         when(bulkLoanSummaryRepository.findByBatchId("liq-upload-001")).thenReturn(Optional.of(summary));
         when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-upload-001", LoanStatus.PENDING))
                 .thenReturn(List.of(request));
-        when(loanLiquidationRequestUploadRepository.findByBatchId("liq-upload-001"))
-                .thenReturn(List.of(request));
+        when(loanLiquidationRequestUploadRepository.countByBatchIdAndStatus("liq-upload-001", LoanStatus.VALIDATED))
+                .thenReturn(1L);
+        when(loanLiquidationRequestUploadRepository.countByBatchIdAndStatus("liq-upload-001", LoanStatus.FAILED))
+                .thenReturn(0L);
         when(loanRepository.findByLoanAccountIn(List.of("LM0001"))).thenReturn(List.of(loan));
         when(loanOutstandingBalanceCalculator.calculate(loan, true)).thenAnswer(invocation -> {
             capturedPrincipal.set(SecurityContextHolder.getContext().getAuthentication().getPrincipal());

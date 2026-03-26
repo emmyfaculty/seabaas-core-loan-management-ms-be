@@ -7,6 +7,7 @@ import co.peerless.seabaas.dto.request.BulkLoanReviewRequest;
 import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
+import co.peerless.seabaas.dto.response.BulkLiquidationBatchResponse;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -425,7 +426,7 @@ public class LoanLiquidationController {
             )
     })
     @GetMapping(value = "/bulk-upload/{batchId}/requests", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<List<LoanLiquidationRequestUploadModel>>> fetchBulkLiquidationRequestsByBatchId(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLiquidationBatchResponse>> fetchBulkLiquidationRequestsByBatchId(
             @PathVariable String batchId,
             @ModelAttribute BulkLiquidationSearchCriteria criteria) {
         return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),

@@ -430,23 +430,20 @@ class BulkLoanProcessorAsyncTest {
         @Test
         @DisplayName("Should filter only PENDING status loans for processing")
         void processBulkLoanRequestsAsync_FiltersPendingOnly() {
-            List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
-            
-            BulkLoanRequestModel pendingRequest = createMockBulkLoanRequest(testBatchId, LoanStatus.PENDING);
-            BulkLoanRequestModel successfulRequest = createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL);
-            BulkLoanRequestModel failedRequest = createMockBulkLoanRequest(testBatchId, LoanStatus.FAILED);
-            
-            bulkLoanRequests.add(pendingRequest);
-            bulkLoanRequests.add(successfulRequest);
-            bulkLoanRequests.add(failedRequest);
+            List<BulkLoanRequestModel> bulkLoanRequests = List.of(
+                    createMockBulkLoanRequest(testBatchId, LoanStatus.PENDING),
+                    createMockBulkLoanRequest(testBatchId, LoanStatus.SUCCESSFUL),
+                    createMockBulkLoanRequest(testBatchId, LoanStatus.FAILED)
+            );
 
-            // Processing should only process PENDING loans
-            // The method will filter internally and only process PENDING status
             assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests, mockUserProfile));
+
+            // Only the PENDING request drives processing; non-PENDING requests are ignored
+            verify(bulkLoanSummaryRepository, never()).save(any());
         }
 
         @Test
-        @DisplayName("Should update summary status to FAILED on error")
+        @DisplayName("Should update summary counts and status to FAILED on error")
         void processBulkLoanRequestsAsync_UpdatesSummaryToFailedOnError() {
             List<BulkLoanRequestModel> bulkLoanRequests = new ArrayList<>();
             BulkLoanRequestModel pendingRequest = createMockBulkLoanRequest(testBatchId, LoanStatus.PENDING);
@@ -457,11 +454,17 @@ class BulkLoanProcessorAsyncTest {
             BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.PENDING.name());
             when(bulkLoanSummaryRepository.findByBatchId(testBatchId))
                     .thenReturn(Optional.of(summary));
+            when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.SUCCESSFUL))
+                    .thenReturn(0L);
+            when(bulkLoanRequestRepository.countByBatchIdAndStatus(testBatchId, LoanStatus.FAILED))
+                    .thenReturn(1L);
 
             assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanRequestsAsync(bulkLoanRequests, mockUserProfile));
 
             verify(bulkLoanSummaryRepository).save(argThat(savedSummary ->
-                    "FAILED".equals(savedSummary.getStatus())
+                    "FAILED".equals(savedSummary.getStatus()) &&
+                    savedSummary.getSuccessfulCount() == 0 &&
+                    savedSummary.getFailedCount() == 1
             ));
         }
     }
