@@ -40,4 +40,4 @@ bulk-upload:
 # Base URL of this loan management service, used to build absolute download links stored in DB.
 # Example: https://loan-mgmt.example.com
 loan-management-base-url: ${LOAN_MANAGEMENT_BASE_URL:https://api-develop.core.bepeerless.co/loan-management}
-custom-email-notification: ${CUSTOM_EMAIL_NOTIFICATION:true}
+custom-email-notification: ${CUSTOM_EMAIL_NOTIFICATION:'true'}
