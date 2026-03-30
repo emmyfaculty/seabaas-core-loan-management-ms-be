@@ -370,6 +370,7 @@ public class BulkLoanLiquidationAsyncProcessor {
         request.setCustomerNumber(loan.getCustomerNumber());
         request.setProductName(loan.getProductName());
         request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : request.getLoanType());
+        request.setCurrency(loan.getCurrency());
     }
 
     private void validateLiquidationAmount(LiquidationEvent liquidationType,

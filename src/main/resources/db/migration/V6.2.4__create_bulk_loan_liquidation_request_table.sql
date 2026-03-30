@@ -26,3 +26,8 @@ CREATE TABLE lm_bulk_loan_liquidation_request (
 CREATE INDEX idx_lm_bulk_loan_liquidation_request_batch_id ON lm_bulk_loan_liquidation_request (lm_batch_id);
 CREATE INDEX idx_lm_bulk_loan_liquidation_request_loan_id ON lm_bulk_loan_liquidation_request (lm_loan_id);
 CREATE INDEX idx_lm_bulk_loan_liquidation_request_status ON lm_bulk_loan_liquidation_request (lm_status);
+
+
+
+ALTER TABLE lm_bulk_loan_liquidation_request
+    ADD COLUMN IF NOT EXISTS lm_currency VARCHAR(10);
