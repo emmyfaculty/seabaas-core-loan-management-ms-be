@@ -143,7 +143,7 @@ public class BulkLoanLiquidationAsyncProcessor {
                         }
                     }
 
-                    request.setStatus(errors.isEmpty() ? LoanStatus.VALIDATED : LoanStatus.FAILED);
+                    request.setStatus(errors.isEmpty() ? LoanStatus.SUCCESSFUL : LoanStatus.FAILED);
                     request.setStatusDescription(errors.isEmpty()
                             ? "Validation successful"
                             : String.join("; ", errors));
