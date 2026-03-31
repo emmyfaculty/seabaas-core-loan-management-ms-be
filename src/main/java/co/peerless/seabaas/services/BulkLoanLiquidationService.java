@@ -133,7 +133,7 @@ public class BulkLoanLiquidationService {
         }
 
         List<LoanLiquidationRequestUploadModel> validatedRequests =
-                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
 
         if (validatedRequests.isEmpty()) {
             throw new BadRequestException("No validated bulk liquidation requests found for this batch. Batch ID: " + batchId);

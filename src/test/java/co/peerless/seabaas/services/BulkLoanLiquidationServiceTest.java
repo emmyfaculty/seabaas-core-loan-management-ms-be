@@ -304,7 +304,7 @@ class BulkLoanLiquidationServiceTest {
         fullRequest.setLiquidationType(LiquidationEvent.FULL_LIQUIDATION);
         fullRequest.setLiquidationAmount(new BigDecimal("1000"));
         fullRequest.setLiquidationJustification("Full liquidation");
-        fullRequest.setStatus(LoanStatus.VALIDATED);
+        fullRequest.setStatus(LoanStatus.SUCCESSFUL);
 
         LoanLiquidationRequestUploadModel partialRequest = new LoanLiquidationRequestUploadModel();
         partialRequest.setBatchId("liq-batch-001");
@@ -313,7 +313,7 @@ class BulkLoanLiquidationServiceTest {
         partialRequest.setLiquidationType(LiquidationEvent.PARTIAL_LIQUIDATION);
         partialRequest.setLiquidationAmount(new BigDecimal("500"));
         partialRequest.setLiquidationJustification("Partial liquidation");
-        partialRequest.setStatus(LoanStatus.VALIDATED);
+        partialRequest.setStatus(LoanStatus.SUCCESSFUL);
 
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001"))
                 .thenReturn(Optional.of(summary));
@@ -353,15 +353,15 @@ class BulkLoanLiquidationServiceTest {
         LoanLiquidationRequestUploadModel requestOne = new LoanLiquidationRequestUploadModel();
         requestOne.setBatchId("liq-batch-001");
         requestOne.setLoanAccount("LM0001");
-        requestOne.setStatus(LoanStatus.VALIDATED);
+        requestOne.setStatus(LoanStatus.SUCCESSFUL);
 
         LoanLiquidationRequestUploadModel requestTwo = new LoanLiquidationRequestUploadModel();
         requestTwo.setBatchId("liq-batch-001");
         requestTwo.setLoanAccount("LM0002");
-        requestTwo.setStatus(LoanStatus.VALIDATED);
+        requestTwo.setStatus(LoanStatus.SUCCESSFUL);
 
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
-        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.SUCCESSFUL))
                 .thenReturn(List.of(requestOne, requestTwo));
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
