@@ -2,6 +2,7 @@ package co.peerless.seabaas.model.lms;
 
 import co.peerless.seabaas.enums.LiquidationEvent;
 import co.peerless.seabaas.enums.LiquidationStatus;
+import co.peerless.seabaas.enums.PartialLiquidationAllocationType;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -109,5 +110,9 @@ public class LoanLiquidationModel implements Serializable {
 
     @Column(name = "lm_is_principal_repayment")
     private Boolean isPrincipalRepayment;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lm_liquidation_allocation")
+    private PartialLiquidationAllocationType allocationType;
 
 }

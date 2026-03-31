@@ -123,4 +123,13 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             """, nativeQuery = true)
     List<LoanRepaymentScheduleModel> findSchedulesDueOnBusinessDateForDisbursedLoans(@Param("businessDate") LocalDate businessDate);
 
+//    @Query("""
+//            SELECT s FROM LoanRepaymentScheduleModel s
+//            "WHERE s.paymentStatus NOT IN ('PAID', 'NOT_DUE')
+//            "AND s.loanId = :loanId
+//            "AND s.isDeleted = false
+//            """
+//    )
+//    Optional<List<LoanRepaymentScheduleModel>> findAllDueAndUnpaidScheduleByLoanId( @Param("loanId") UUID loanId);
+
 }
