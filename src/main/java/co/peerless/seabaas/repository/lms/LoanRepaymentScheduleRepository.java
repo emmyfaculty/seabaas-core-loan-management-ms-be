@@ -125,8 +125,8 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("""
             SELECT s FROM LoanRepaymentScheduleModel s
-            "WHERE s.paymentStatus NOT IN ('PAID', 'RESCHEDULED')
-            AND s.loanStatus NOT IN ('NOT_DUE')
+            WHERE (s.paymentStatus NOT IN ('PAID', 'RESCHEDULED')
+                OR s.loanStatus <> 'NOT_DUE')
             AND s.interestAccrued IS NOT NULL
             AND s.interestAccrued <> 0
             AND s.loanId = :loanId
