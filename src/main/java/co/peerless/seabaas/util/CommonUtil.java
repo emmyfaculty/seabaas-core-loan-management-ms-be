@@ -2533,7 +2533,7 @@ public class CommonUtil {
                                                   boolean isActual360) {
         if (usesMixedCalendarAndFixedUnits(loanPeriod, minPeriod, maxPeriod)) {
             LoanTenorPeriod comparisonUnit = getCoarsestTenorPeriod(loanPeriod, minPeriod, maxPeriod);
-            BigDecimal comparableLoan = convertTenorValue(loanValue, loanPeriod, comparisonUnit, isActual360, RoundingMode.HALF_UP);
+            BigDecimal comparableLoan = convertTenorValue(loanValue, loanPeriod, comparisonUnit, isActual360, RoundingMode.CEILING);
             BigDecimal comparableMin = convertTenorValue(minValue, minPeriod, comparisonUnit, isActual360, RoundingMode.CEILING);
             BigDecimal comparableMax = convertTenorValue(maxValue, maxPeriod, comparisonUnit, isActual360, RoundingMode.CEILING);
 
