@@ -450,7 +450,7 @@ public class BulkLoanProcessorAsync {
         loanDto.setRepaymentAcct(bulkLoan.getRepaymentAcct());
         loanDto.setRepaymentStartDate(bulkLoan.getRepaymentStartDate());
         loanDto.setRepaymentFrequency(bulkLoan.getRepaymentFrequency());
-        loanDto.setRepaymentPattern(bulkLoan.getRepaymentPattern());
+        loanDto.setRepaymentPattern(LoanRepaymentPattern.valueOf(bulkLoan.getRepaymentPattern()));
         loanDto.setDisburseMethod(bulkLoan.getDisburseMethod());
         loanDto.setDisbursementAccountSource(bulkLoan.getDisbursementAccountSource());
         loanDto.setRepaymentSource(bulkLoan.getRepaymentSource());

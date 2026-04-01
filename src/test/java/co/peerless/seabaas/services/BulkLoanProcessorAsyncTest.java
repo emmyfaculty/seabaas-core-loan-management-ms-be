@@ -153,7 +153,7 @@ class BulkLoanProcessorAsyncTest {
         model.setTenorValue(12);
         model.setTenorPeriod(LoanTenorPeriod.MONTHS);
         model.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
-        model.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE);
+        model.setRepaymentPattern(String.valueOf(LoanRepaymentPattern.REDUCING_BALANCE));
         model.setProductId(UUID.randomUUID());
         model.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         return model;

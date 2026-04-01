@@ -7,10 +7,14 @@ import co.peerless.seabaas.client.tax.TaxDetailRetriever;
 import co.peerless.seabaas.configs.PropConfigs;
 import co.peerless.seabaas.corporate.services.CorporateLoanService;
 import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
+import co.peerless.seabaas.dto.request.LoanCheckerRequestDto;
 import co.peerless.seabaas.dto.request.LoanRestructureRequestDto;
+import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
+import co.peerless.seabaas.dto.response.LoanResponseDto;
 import co.peerless.seabaas.dto.response.LoanRestructureHistoryResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
+import co.peerless.seabaas.enums.LoanActivityState;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
@@ -21,6 +25,8 @@ import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.LoanLiquidationException;
 import co.peerless.seabaas.exceptions.LoanRestructuringException;
 import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
+import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanRestructuring;
 import co.peerless.seabaas.repository.lms.AdditionalFacilityDetailsRepo;
 import co.peerless.seabaas.repository.lms.LoanActivityRepository;
@@ -403,6 +409,79 @@ class LoanRestructuringServiceTest {
     }
 
     @Test
+    void reviewLoanRestructuring_handlesEmptyBranchCodeList() {
+        UUID requestId = UUID.randomUUID();
+        UUID oldLoanId = UUID.randomUUID();
+        UUID reviewedLoanId = UUID.randomUUID();
+        LoanCheckerRequestDto request = buildReviewRequest(requestId, LoanActivityState.IN_ISSUE);
+
+        co.peerless.seabaas.client.user.UserProfileDto userProfileDto = buildReviewingUserProfile(true, Collections.emptyList());
+
+        LoanRestructuring loanRestructuring = new LoanRestructuring();
+        loanRestructuring.setOldLoanId(oldLoanId);
+        loanRestructuring.setGenerateAccount(false);
+
+        LoanRequestModel loanRequestModel = new LoanRequestModel();
+        loanRequestModel.setLoanTypeName("INDIVIDUAL");
+
+        LoanModel oldLoan = buildDisbursedLoan(oldLoanId, "OLD-LOAN-ACCOUNT");
+        LoanModel reviewedLoan = buildDisbursedLoan(reviewedLoanId, "NEW-LOAN-ACCOUNT");
+        LoanOutstandingBalanceDto outstandingBalanceDto = buildOutstandingBalanceDto(oldLoanId);
+        LoanResponseBodyDto loanResponseBodyDto = buildLoanResponseBodyDto(requestId, reviewedLoanId);
+        LoanRepaymentScheduleModel repaymentScheduleModel = buildRepaymentSchedule(reviewedLoanId, LocalDate.now().plusMonths(1));
+
+        when(loanRestructuringRepository.findByLoanRequestId(requestId)).thenReturn(Optional.of(loanRestructuring));
+        when(loanRequestRepository.findByRequestIdAndStatus(requestId, LoanStatus.PENDING_APPROVAL))
+                .thenReturn(List.of(loanRequestModel));
+        when(loanRepository.findByLoanId(oldLoanId)).thenReturn(Optional.of(oldLoan));
+        when(loanRepository.findByLoanId(reviewedLoanId)).thenReturn(Optional.of(reviewedLoan));
+        when(loanOutstandingBalanceCalculator.calculate(oldLoan, true)).thenReturn(outstandingBalanceDto);
+        when(loanRequestRepository.save(org.mockito.ArgumentMatchers.any(LoanRequestModel.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(commonUtil.getLoanResponseBodyDto(org.mockito.ArgumentMatchers.any(LoanRequestModel.class), org.mockito.ArgumentMatchers.eq(false)))
+                .thenReturn(loanResponseBodyDto);
+        when(loanRepaymentScheduleRepository.findByLoanId(reviewedLoanId)).thenReturn(List.of(repaymentScheduleModel));
+        when(loanRepository.save(org.mockito.ArgumentMatchers.any(LoanModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(loanRestructuringRepository.save(org.mockito.ArgumentMatchers.any(LoanRestructuring.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfileDto);
+            commonUtilMock.when(CommonUtil::getCurrentUserToken).thenReturn("token");
+            commonUtilMock.when(CommonUtil::getCurrentHttpServletRequest).thenReturn(org.mockito.Mockito.mock(HttpServletRequest.class));
+
+            ResponseBodyWrapperDto<LoanResponseBodyDto> response = service.reviewLoanRestructuring(request, false);
+
+            assertNotNull(response);
+            assertNotNull(response.getData());
+            assertNotNull(response.getData().getLoanMaturityDate());
+        }
+    }
+
+    @Test
+    void reviewLoanRestructuring_throwsBadRequestWhenApprovalStatusIsNull() {
+        LoanCheckerRequestDto request = new LoanCheckerRequestDto();
+        request.setRequestId(UUID.randomUUID());
+
+        co.peerless.seabaas.client.user.UserProfileDto userProfileDto = buildReviewingUserProfile(true, Collections.emptyList());
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(userProfileDto);
+            commonUtilMock.when(CommonUtil::getCurrentUserToken).thenReturn("token");
+            commonUtilMock.when(CommonUtil::getCurrentHttpServletRequest).thenReturn(org.mockito.Mockito.mock(HttpServletRequest.class));
+
+            LoanRestructuringException ex = assertThrows(
+                    LoanRestructuringException.class,
+                    () -> service.reviewLoanRestructuring(request, false)
+            );
+
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+            assertEquals("Approval status cannot be null", ex.getMessage());
+        }
+    }
+
+
+    @Test
     void retrieveLoanByLoanId_throwsWhenLoanNotFound() {
         UUID loanId = UUID.randomUUID();
         when(loanRepository.findByLoanId(loanId)).thenReturn(Optional.empty());
@@ -462,5 +541,67 @@ class LoanRestructuringServiceTest {
         request.setIsSlab(false);
         request.setGenerateAccount(false);
         return request;
+    }
+
+    private LoanCheckerRequestDto buildReviewRequest(UUID requestId, LoanActivityState approvalStatus) {
+        LoanCheckerRequestDto request = new LoanCheckerRequestDto();
+        request.setRequestId(requestId);
+        request.setApprovalStatus(approvalStatus);
+        request.setApproverComment("reviewed");
+        return request;
+    }
+
+    private co.peerless.seabaas.client.user.UserProfileDto buildReviewingUserProfile(boolean isSuperUser, List<String> branchCodes) {
+        co.peerless.seabaas.client.user.UserProfileDto userProfileDto =
+                new co.peerless.seabaas.client.user.UserProfileDto();
+        userProfileDto.setId(UUID.randomUUID());
+        userProfileDto.setFirstname("Test");
+        userProfileDto.setLastname("Reviewer");
+        userProfileDto.setIs_superuser(isSuperUser);
+        userProfileDto.setPermissions(List.of());
+        userProfileDto.setBranch_code(branchCodes);
+        return userProfileDto;
+    }
+
+    private LoanModel buildDisbursedLoan(UUID loanId, String loanAccount) {
+        LoanModel loanModel = new LoanModel();
+        loanModel.setLoanId(loanId);
+        loanModel.setLoanAccount(loanAccount);
+        loanModel.setStatus(LoanStatus.DISBURSED);
+        loanModel.setCustomerNumber("CUST-001");
+        loanModel.setAcctNo("0011223344");
+        loanModel.setProductName("Product");
+        loanModel.setPrincipal(new BigDecimal("1000"));
+        loanModel.setDisburseAmount(new BigDecimal("1000"));
+        return loanModel;
+    }
+
+    private LoanOutstandingBalanceDto buildOutstandingBalanceDto(UUID loanId) {
+        LoanOutstandingBalanceDto dto = new LoanOutstandingBalanceDto();
+        dto.setLoanRepaymentSchedule(List.of(buildRepaymentSchedule(loanId, LocalDate.now().plusWeeks(1))));
+        dto.setBalPaidPerScheduleDtoList(Collections.emptyList());
+        return dto;
+    }
+
+    private LoanRepaymentScheduleModel buildRepaymentSchedule(UUID loanId, LocalDate dueDate) {
+        LoanRepaymentScheduleModel repaymentScheduleModel = new LoanRepaymentScheduleModel();
+        repaymentScheduleModel.setId(UUID.randomUUID());
+        repaymentScheduleModel.setLoanId(loanId);
+        repaymentScheduleModel.setDueDate(dueDate);
+        return repaymentScheduleModel;
+    }
+
+    private LoanResponseBodyDto buildLoanResponseBodyDto(UUID requestId, UUID loanId) {
+        LoanResponseBodyDto loanResponseBodyDto = new LoanResponseBodyDto();
+        loanResponseBodyDto.setRequestId(requestId);
+        loanResponseBodyDto.setLoanId(loanId);
+        loanResponseBodyDto.setLoanAccount("NEW-LOAN-ACCOUNT");
+        loanResponseBodyDto.setProductName("Product");
+
+        LoanResponseDto loanResponseDto = new LoanResponseDto();
+        loanResponseDto.setLoanId(loanId);
+        loanResponseDto.setPrincipal(new BigDecimal("1000"));
+        loanResponseBodyDto.setLoan(loanResponseDto);
+        return loanResponseBodyDto;
     }
 }
