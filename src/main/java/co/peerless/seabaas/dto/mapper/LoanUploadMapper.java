@@ -434,7 +434,8 @@ public class LoanUploadMapper {
         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setTransactionSubSource(4);
-        
+        loanModel.setRepaymentPattern(LoanRepaymentPattern.valueOf(bulkLoanRequest.getRepaymentPattern()));
+
         return loanModel;
     }
 
