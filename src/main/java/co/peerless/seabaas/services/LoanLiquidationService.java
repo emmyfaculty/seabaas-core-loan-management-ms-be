@@ -1461,7 +1461,7 @@ public class LoanLiquidationService {
                         .liquidationType(type)
                         .build();
 
-        emailNotificationService.sendLoanLiquidationNotification(dto);
+        emailNotificationService.sendLoanLiquidationNotification(dto, loan);
     }
 
 
