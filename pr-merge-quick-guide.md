@@ -31,7 +31,7 @@ Most teams will follow this path:
 
 1. `feature/*` or `bugfix/*` into `dev` or `develop`
 2. `dev` into `qa`
-3. `qa` into `release`
+3. `develop` into `release`
 
 Other supported routes exist, but the source branch still has to match the repository merge policy.
 
