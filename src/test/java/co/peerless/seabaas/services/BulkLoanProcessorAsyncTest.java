@@ -654,13 +654,6 @@ class BulkLoanProcessorAsyncTest {
                         .thenReturn("LOAN-001");
                 when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
                         .thenReturn(loanModel);
-                when(loanUploadRepaymentScheduleService.calculateLoanEndDate(any(LocalDate.class), anyInt(), anyString()))
-                        .thenReturn(LocalDate.now().plusMonths(12));
-                when(loanUploadRepaymentScheduleService.generateLoanRepaymentScheduleUpload(
-                        any(UserProfileDto.class), any(LoanModel.class), any(LocalDate.class), any(BigDecimal.class), anyInt()))
-                        .thenReturn(new ArrayList<>());
-                when(loanDisbursementService.getLongestDueDateForLoanId(anyList(), any(UUID.class)))
-                        .thenReturn(LocalDate.now().plusMonths(12));
                 when(commonUtil.formulateAccountOpeningRequest(any(LoanModel.class), any(PropConfigs.class)))
                         .thenReturn(new AccountOpeningRequestDto());
                 when(accountOpeningClient.openInternalAccount(any(), anyString()))
