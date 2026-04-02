@@ -613,27 +613,30 @@ public class BulkLoanProcessorAsync {
             log.info("Generated loan account number: {} for Bulk Loan Request ID: {}", loanAccountNumber, bulkLoanRequest.getRequestId());
 
             LoanModel loanModel = loanUploadMapper.mapBulkLoanRequestToLoanModel(bulkLoanRequest, loanAccountNumber, comment);
+            if (loanModel.getLoanId() == null) {
+                loanModel.setLoanId(UUID.randomUUID());
+            }
             log.info("Preparing loan record for Bulk Loan Request ID: {}", bulkLoanRequest.getRequestId());
-            LoanModel createdLoan = loanRepository.save(loanModel);
             List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
             LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
             openInternalAccountForBulkLoan(loanModel, userProfile);
             disburseBulkLoan(loanModel, businessDate);
 
-            log.info("Successfully saved loan record with Loan ID: {} for Bulk Loan Request ID: {}",
-                    createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setApplicationStage(LoanActivityState.APPROVED);
             loanModel.setLoanBookingType("BULK_LOAN_BOOKING");
             loanModel.setLoanRequestType(LoanRequestType.BOOKING);
-            loanRepository.save(loanModel);
+            LoanModel createdLoan = loanRepository.save(loanModel);
+            log.info("Successfully saved loan record with Loan ID: {} for Bulk Loan Request ID: {}",
+                    createdLoan.getLoanId(), bulkLoanRequest.getRequestId());
             bulkLoanRequest.setLoanId(createdLoan.getLoanId());
             bulkLoanRequest.setApplicationStage(LoanActivityState.APPROVED);
             updateRepaymentSchedulesWithLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
             bulkLoanRequest.setLoanAccount(createdLoan.getLoanAccount());
             bulkLoanRequest.setLoanMaturityDate(createdLoan.getLoanMaturityDate());
             bulkLoanRequest.setStatus(LoanStatus.APPROVED);
+            bulkLoanRequest.setFailureReason(null);
             bulkLoanRequestRepository.save(bulkLoanRequest);
 
             log.info("Successfully processed bulk loan approval and disbursement for Bulk Loan Request ID: {}, Loan ID: {}",
@@ -654,8 +657,13 @@ public class BulkLoanProcessorAsync {
                     bulkLoanRequest.getRequestId(), e.getMessage(), e);
             // Update bulk loan request with error status
             bulkLoanRequest.setStatus(LoanStatus.FAILED);
-            bulkLoanRequest.setFailureReason("Failed to process loan approval: " + e.getMessage());
-//            bulkLoanRequestRepository.save(bulkLoanRequest);
+            String approvalFailureReason = "Failed to process loan approval: " + e.getMessage();
+            if (bulkLoanRequest.getFailureReason() != null && !bulkLoanRequest.getFailureReason().trim().isEmpty()) {
+                bulkLoanRequest.setFailureReason(bulkLoanRequest.getFailureReason() + "; " + approvalFailureReason);
+            } else {
+                bulkLoanRequest.setFailureReason(approvalFailureReason);
+            }
+            bulkLoanRequestRepository.save(bulkLoanRequest);
             throw new RuntimeException("Failed to process loan approval: " + e.getMessage(), e);
         }
     }
