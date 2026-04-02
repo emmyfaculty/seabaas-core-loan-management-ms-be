@@ -617,11 +617,11 @@ public class BulkLoanProcessorAsync {
                 loanModel.setLoanId(UUID.randomUUID());
             }
             log.info("Preparing loan record for Bulk Loan Request ID: {}", bulkLoanRequest.getRequestId());
-            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
-            LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
+
             openInternalAccountForBulkLoan(loanModel, userProfile);
             disburseBulkLoan(loanModel, businessDate);
-
+            List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = generateRepaymentSchedule(userProfile, loanModel);
+            LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(loanRepaymentScheduleModels, loanModel.getLoanId());
             loanModel.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
             loanModel.setStatus(LoanStatus.DISBURSED);
             loanModel.setApplicationStage(LoanActivityState.APPROVED);
