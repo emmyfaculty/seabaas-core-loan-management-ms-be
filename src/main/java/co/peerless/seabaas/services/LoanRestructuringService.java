@@ -311,6 +311,7 @@ public class LoanRestructuringService {
             HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
             validateThatUserHasTheRightAuthority(userProfileDto, false);
+            validateReviewRequest(request);
             LoanRestructuring loanRestructuring = null;
 
             if (byASuperUser) {
@@ -335,7 +336,9 @@ public class LoanRestructuringService {
 
             LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(oldLoan, true);
 
-            if (loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
+            if (loanOutstandingBalanceDto == null
+                    || loanOutstandingBalanceDto.getLoanRepaymentSchedule() == null
+                    || loanOutstandingBalanceDto.getLoanRepaymentSchedule().isEmpty()) {
                 throw new LoanRestructuringException("Loan has no repayment schedule", HttpStatus.NOT_ACCEPTABLE);
             }
 
@@ -345,23 +348,28 @@ public class LoanRestructuringService {
             loanRequestModel.setLoanRequestType(LoanRequestType.RESTRUCTURING);
             LoanResponseBodyDto loanResponse = setupRequestAndReviewRequest(loanRequestModel, request,
                     auditMetaInfoDto);
+            validateReviewedLoanResponse(loanResponse);
 
             Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository
                     .findByLoanId(loanResponse.getLoan().getLoanId());
             LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanResponse.getLoan().getLoanId());
 
+            if (dueDate == null) {
+                throw new LoanRestructuringException("Unable to determine loan maturity date for the restructured loan",
+                        HttpStatus.INTERNAL_SERVER_ERROR);
+            }
+
             log.info("Loan maturity local date: {}", dueDate);
 
-            Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanResponse.getLoan().getLoanId());
-            if (loanOptional.isPresent()) {
-                loan = loanOptional.get();
-                loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
+            loan = loanRepository.findByLoanId(loanResponse.getLoan().getLoanId())
+                    .orElseThrow(() -> new LoanRestructuringException(
+                            "Reviewed loan record could not be found",
+                            HttpStatus.INTERNAL_SERVER_ERROR));
+            loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
 
-                log.info("Loan maturity local date time: {}", Timestamp.valueOf(dueDate.atStartOfDay()));
+            log.info("Loan maturity local date time: {}", Timestamp.valueOf(dueDate.atStartOfDay()));
 
-                loan = loanRepository.save(loan);
-            }
-            assert loan != null;
+            loan = loanRepository.save(loan);
             loanResponse.setLoanMaturityDate(loan.getLoanMaturityDate());
             if (loanResponse.getRequestId() == null) {
                 throw new LoanRestructuringException("Loan cannot be restructured at this time.",
@@ -379,7 +387,7 @@ public class LoanRestructuringService {
             String loanActivityComment = "Rejected loan restructuring by ";
             String loanActivityNextAction = "PERFORMING";
 
-            if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
+            if (LoanActivityState.APPROVED.equals(request.getApprovalStatus())) {
 
                 if (loanRestructuring.getGenerateAccount() != null && !loanRestructuring.getGenerateAccount()) {
                     processRestructuringFeePayments(loanRestructuring, loan, loanRequestModel, successfulJournalTransactionIds);
@@ -396,7 +404,10 @@ public class LoanRestructuringService {
                     commonUtil.closePaidOffLoans(oldLoan.getLoanId(), oldLoan.getLoanAccount());
                     oldLoan.setStatus(LoanStatus.CLOSED_RESCHEDULED);
                     oldLoan.setApplicationStage(LoanActivityState.CLOSED);
-                    LoanModel loanModel = loanRepository.findByLoanId(loanResponse.getLoanId()).get();
+                    LoanModel loanModel = loanRepository.findByLoanId(loanResponse.getLoanId())
+                            .orElseThrow(() -> new LoanRestructuringException(
+                                    "Reviewed loan record could not be found",
+                                    HttpStatus.INTERNAL_SERVER_ERROR));
                     if (loanModel.getDisburseAmount() != null && loanModel.getDisburseAmount().compareTo(BigDecimal.ZERO) >= 0) {
                         loanModel.setDisburseAmount(oldLoan.getDisburseAmount().add(loanModel.getDisburseAmount()));
                     } else {
@@ -487,10 +498,12 @@ public class LoanRestructuringService {
         String branchCode = "HQ";
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
 
-        if (userProfile != null && userProfile.getBranch_code() != null) {
+        if (userProfile != null && userProfile.getBranch_code() != null && !userProfile.getBranch_code().isEmpty()) {
             branchCode = extractBranchCode(userProfile.getBranch_code().get(0));
         }
-        assert userProfile != null;
+        if (userProfile == null) {
+            throw new LoanRestructuringException("Current user profile is unavailable", HttpStatus.UNAUTHORIZED);
+        }
         loanRequestModel.setReviewedBy(String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname()));
         loanRequestModel.setReviewedById(userProfile.getId());
         loanRequestModel.setReviewedDate(getCurrentTimestamp());
@@ -504,7 +517,7 @@ public class LoanRestructuringService {
         loanRequestModel.setLastModifiedDate(getCurrentTimestamp());
 
 
-        if (request.getApprovalStatus().equals(LoanActivityState.IN_ISSUE)) {
+        if (LoanActivityState.IN_ISSUE.equals(request.getApprovalStatus())) {
             loanRequestModel.setApplicationStage(LoanActivityState.IN_ISSUE);
             loanRequestModel.setStatus(LoanStatus.CLOSED_REJECTED);
             loanRequestModel
@@ -526,9 +539,13 @@ public class LoanRestructuringService {
     }
 
     private void persistLoanRepaymentSchedule(LoanOutstandingBalanceDto loanOutstandingBalanceDto, LoanRestructuring loanRestructuring) {
+        List<OutstandingBalPaidPerScheduleDto> balPaidPerScheduleDtoList =
+                loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList() == null
+                        ? Collections.emptyList()
+                        : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList();
 
         for (LoanRepaymentScheduleModel model : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
-            for (OutstandingBalPaidPerScheduleDto obpps : loanOutstandingBalanceDto.getBalPaidPerScheduleDtoList()) {
+            for (OutstandingBalPaidPerScheduleDto obpps : balPaidPerScheduleDtoList) {
                 if (model.getId().equals(obpps.getScheduleId())) {
                     model.setTotalAmountPaid(obpps.getTotalAmountPaid());
                     BigDecimal currentInterestPaid = model.getInterestPaid() != null ? model.getInterestPaid() : BigDecimal.ZERO;
@@ -621,6 +638,26 @@ public class LoanRestructuringService {
             }
         }
         log.info("Successfully Reversed loan restructuring transactions ");
+    }
+
+    private void validateReviewRequest(LoanCheckerRequestDto request) {
+        if (request == null) {
+            throw new LoanRestructuringException("Loan review request cannot be null", HttpStatus.BAD_REQUEST);
+        }
+
+        if (request.getRequestId() == null) {
+            throw new LoanRestructuringException("Loan request id cannot be null", HttpStatus.BAD_REQUEST);
+        }
+
+        if (request.getApprovalStatus() == null) {
+            throw new LoanRestructuringException("Approval status cannot be null", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private void validateReviewedLoanResponse(LoanResponseBodyDto loanResponse) {
+        if (loanResponse == null || loanResponse.getLoan() == null || loanResponse.getLoan().getLoanId() == null) {
+            throw new LoanRestructuringException("Reviewed loan response is incomplete", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     private RequestBodyWrapperDto buildLoanRequest(LoanRestructureRequestDto request, LoanModel loanModel) {

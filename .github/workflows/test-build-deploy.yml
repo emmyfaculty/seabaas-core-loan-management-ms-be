@@ -1,59 +1,49 @@
-name: Test, Build, Deploy
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+name: 🧪 Test 🏗️ Build 🚀 Deploy
+
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
-    branches:
-      - develop
-      - release
-      - main
-
+    branches: [dev, develop, qa, release, 'clients/**']
   push:
-    branches:
-      - develop
-      - release
-      - main
-
-      
+    branches: [dev, develop, qa, release, 'clients/**']
+    tags: ['v*']
   workflow_dispatch:
     inputs:
-      DEPLOY_TARGET:
-        description: 'Deploy to target environment'
-        required: true
-        type: choice
-        options:
-          - production
-          - prod
+      APP_NAME:
+        description: 'Optional manifest filename override (develop/release or release tag)'
+        required: false
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+  pull-requests: write
 
 jobs:
-  code_quality:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/code_quality.yml@seabaas-gc
+  pipeline:
+    uses: sterling-retailcore-team/workflow-templates/.github/workflows/pipeline.yml@bepeerless
     secrets: inherit
     with:
-      CODE_COVERAGE: '' # specify codebase for code coverage. e.g CODE_COVERAGE: 'node' CODE_COVERAGE: 'dotnet' or CODE_COVERAGE: 'python', e.t.c
-      # UNIT_TEST_SCRIPTS: |
+      CALLER_EVENT_NAME: ${{ github.event_name }}
+      # ── App ───────────────────────────────────────────────────────────────
+      APP_NAME: 'loan-management-ms-be'
+      MODULES: '[""]'
+      HAS_CORE_SERVICE: true
+      HAS_MONOREPO: false
+      MFE: false
+      USE_BUILD_ARGS: false
+      BUILD_ARGS: ''
+      PROJECT: 'core'
+      LANGUAGE: 'auto'          # auto | java | nodejs | python | dotnet | go
+      BUILD_COMMAND: ''
+      SCAN_PATHS: '.'
+      ALLOW_VULN_PUSH: true
 
-  build:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/build.yml@seabaas-gc
-    with:
-      GITHUB_SHA: ${GITHUB_SHA::8}
-      USE_BUILD_ARGS: false # toggle to use buildtime variables
-      BUILD_ARGS: '' # specify build arguments if needed
-      HAS_CORE_SERVICE: true # specify if it's a microservice
-      HAS_MONOREPO: false # toggle if it's a monorepo
-      MFE: false # specify if it's a microfrontend
-      MODULES: '[""]' # specify the modules to build
-    secrets: inherit
-
-  deploy:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/deploy.yml@seabaas-gc
-    with:
-      GITHUB_SHA: ${GITHUB_SHA::8}
-      HAS_CORE_SERVICE: true # toggle to use buildtime variables for variants
-      HAS_MONOREPO: false # toggle to use buildtime variables for monorepo
-      MFE: false # specify if it's a microfrontend
-      MODULES: '[""]' # specify the modules to build
-    secrets: inherit
-    needs: build
-    if: always() && (contains(fromJSON('["success", "skipped"]'), needs.build.result))
+      # ── Integration tests & DAST ──────────────────────────────────────────
+      POSTMANCOLLECTIONID: ''   # your Postman Collection UID
+      POSTMANENVID: ''          # your Postman Environment UID
+      BASEURL: ''               # base URL for Postman tests (optional)

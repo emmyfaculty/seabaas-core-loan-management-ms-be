@@ -282,14 +282,15 @@ public class BulkLoanService {
         if (repaymentPattern != null && !repaymentPattern.trim().isEmpty()) {
             String normalizedPattern = repaymentPattern.trim().toUpperCase();
             if (normalizedPattern.equalsIgnoreCase("Equal Principal (Reducing Balance)")) {
-                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE);
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL.name());
             } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Fixed)")) {
-                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.FIXED);
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.FIXED.name());
             } else if (normalizedPattern.equalsIgnoreCase("BULLET")) {
-                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.BULLET);
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.BULLET.name());
             } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Reducing Balance)")) {
-                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.EQUAL_PRINCIPAL);
+                bulkLoan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE.name());
             } else {
+                bulkLoan.setRepaymentPattern(repaymentPattern);
                 errors.add("Incorrect repayment pattern " + repaymentPattern);
 
             }

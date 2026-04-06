@@ -153,7 +153,7 @@ class BulkLoanProcessorAsyncTest {
         model.setTenorValue(12);
         model.setTenorPeriod(LoanTenorPeriod.MONTHS);
         model.setRepaymentFrequency(LoanRepaymentFrequency.MONTHLY);
-        model.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE);
+        model.setRepaymentPattern(String.valueOf(LoanRepaymentPattern.REDUCING_BALANCE));
         model.setProductId(UUID.randomUUID());
         model.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         return model;
@@ -503,7 +503,7 @@ class BulkLoanProcessorAsyncTest {
                 assertDoesNotThrow(() -> bulkLoanProcessorAsync.processBulkLoanApproval(
                         bulkLoanRequest, mockUserProfile, "Approval comment", businessDate));
 
-                verify(loanRepository, atLeast(1)).save(any(LoanModel.class));
+                verify(loanRepository, times(1)).save(any(LoanModel.class));
                 verify(bulkLoanRequestRepository).save(any(BulkLoanRequestModel.class));
             }
         }
@@ -541,7 +541,7 @@ class BulkLoanProcessorAsyncTest {
                 bulkLoanProcessorAsync.processBulkLoanApproval(
                         bulkLoanRequest, mockUserProfile, "Approval comment", businessDate);
 
-                verify(loanRepository, atLeast(1)).save(argThat(loan ->
+                verify(loanRepository).save(argThat(loan ->
                         loan.getStatus() == LoanStatus.DISBURSED
                 ));
             }
@@ -595,6 +595,12 @@ class BulkLoanProcessorAsyncTest {
 
             assertThrows(RuntimeException.class, () -> bulkLoanProcessorAsync.processBulkLoanApproval(
                     bulkLoanRequest, mockUserProfile, "Approval comment", businessDate));
+
+            verify(loanRepository, never()).save(any(LoanModel.class));
+            verify(bulkLoanRequestRepository).save(argThat(request ->
+                    request.getStatus() == LoanStatus.FAILED &&
+                            "Failed to process loan approval: Failed to generate loan account number".equals(request.getFailureReason())
+            ));
         }
 
         @Test
@@ -630,6 +636,39 @@ class BulkLoanProcessorAsyncTest {
 
                 verify(commonUtil).generateUniqueLoanAccountNumber(eq(bulkLoanRequest), eq(loanRepository));
                 verify(loanUploadMapper).mapBulkLoanRequestToLoanModel(eq(bulkLoanRequest), eq(expectedLoanAccount), any());
+            }
+        }
+
+        @Test
+        @DisplayName("Should mark bulk loan request failed with reason when a critical step fails")
+        void processBulkLoanApproval_MarksBulkLoanRequestFailedWhenCriticalStepFails() {
+            try (MockedStatic<TokenContextHolder> tokenContextMock = mockStatic(TokenContextHolder.class)) {
+                tokenContextMock.when(TokenContextHolder::getSystemToken).thenReturn("test-token");
+
+                BulkLoanRequestModel bulkLoanRequest = createMockBulkLoanRequest(testBatchId, LoanStatus.PENDING_APPROVAL);
+                LoanModel loanModel = createMockLoanModel();
+                loanModel.setLoanId(UUID.randomUUID());
+                LocalDate businessDate = LocalDate.now();
+
+                when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
+                        .thenReturn("LOAN-001");
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
+                        .thenReturn(loanModel);
+                when(commonUtil.formulateAccountOpeningRequest(any(LoanModel.class), any(PropConfigs.class)))
+                        .thenReturn(new AccountOpeningRequestDto());
+                when(accountOpeningClient.openInternalAccount(any(), anyString()))
+                        .thenThrow(new RuntimeException("Account service unavailable"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> bulkLoanProcessorAsync.processBulkLoanApproval(
+                        bulkLoanRequest, mockUserProfile, "Approval comment", businessDate));
+
+                assertTrue(exception.getMessage().contains("Account service unavailable"));
+                verify(loanRepository, never()).save(any(LoanModel.class));
+                verify(bulkLoanRequestRepository).save(argThat(request ->
+                        request.getStatus() == LoanStatus.FAILED &&
+                                "Failed to process loan approval: Failed to open internal account: Account service unavailable"
+                                        .equals(request.getFailureReason())
+                ));
             }
         }
     }

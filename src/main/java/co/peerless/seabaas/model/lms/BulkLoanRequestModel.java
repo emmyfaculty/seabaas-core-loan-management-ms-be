@@ -274,9 +274,9 @@ public class BulkLoanRequestModel implements Serializable {
     @Column(name = "lm_repayment_frequency_value")
     private String repaymentFrequencyValue;
 
-    @Enumerated(EnumType.STRING)
+//    @Enumerated(EnumType.STRING)
     @Column(name = "lm_repayment_pattern")
-    private LoanRepaymentPattern repaymentPattern;
+    private String repaymentPattern;
 
     @Column(name = "lm_disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;

@@ -124,6 +124,8 @@ public class BulkLoanLiquidationService {
 
     public BulkLoanApprovalResponse processBulkLiquidationReview(String batchId, String comment) {
         log.info("Processing bulk loan liquidation review for batchId: {}", batchId);
+        UserProfileDto reviewerProfile = CommonUtil.getCurrentUserProfile();
+        boolean isSuperUser = reviewerProfile != null && Boolean.TRUE.equals(reviewerProfile.getIs_superuser());
 
         BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
                 .orElseThrow(() -> new BadRequestException("Batch not found. Batch ID: " + batchId));
@@ -133,7 +135,7 @@ public class BulkLoanLiquidationService {
         }
 
         List<LoanLiquidationRequestUploadModel> validatedRequests =
-                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+                loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
 
         if (validatedRequests.isEmpty()) {
             throw new BadRequestException("No validated bulk liquidation requests found for this batch. Batch ID: " + batchId);
@@ -152,6 +154,12 @@ public class BulkLoanLiquidationService {
         summary.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
         summary.setDateUpdated(now);
         bulkLoanSummaryRepository.save(summary);
+
+        if (isSuperUser) {
+            String trimmedComment = comment != null ? comment.trim() : null;
+            log.info("Super user detected - initiating auto-approve for liquidation batchId: {}", batchId);
+            bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync(batchId, trimmedComment, reviewerProfile);
+        }
 
         String message = String.format("Review initiated for %d bulk liquidation requests. Pending approval.",
                 validatedRequests.size());

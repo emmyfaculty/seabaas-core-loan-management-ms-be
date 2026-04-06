@@ -177,7 +177,7 @@ class BulkLoanLiquidationAsyncProcessorTest {
         when(bulkLoanSummaryRepository.findByBatchId("liq-upload-001")).thenReturn(Optional.of(summary));
         when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-upload-001", LoanStatus.PENDING))
                 .thenReturn(List.of(request));
-        when(loanLiquidationRequestUploadRepository.countByBatchIdAndStatus("liq-upload-001", LoanStatus.VALIDATED))
+        when(loanLiquidationRequestUploadRepository.countByBatchIdAndStatus("liq-upload-001", LoanStatus.SUCCESSFUL))
                 .thenReturn(1L);
         when(loanLiquidationRequestUploadRepository.countByBatchIdAndStatus("liq-upload-001", LoanStatus.FAILED))
                 .thenReturn(0L);
@@ -194,7 +194,7 @@ class BulkLoanLiquidationAsyncProcessorTest {
 
         bulkLoanLiquidationAsyncProcessor.processBulkLiquidationUploadAsync("liq-upload-001", uploader);
 
-        assertEquals(LoanStatus.VALIDATED, request.getStatus());
+        assertEquals(LoanStatus.SUCCESSFUL, request.getStatus());
         assertEquals("cust-001", request.getCustomerId());
         assertEquals(loan.getLoanId(), request.getLoanId());
         assertEquals(uploader, capturedPrincipal.get());

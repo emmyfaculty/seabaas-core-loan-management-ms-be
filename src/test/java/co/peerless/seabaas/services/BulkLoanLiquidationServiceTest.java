@@ -304,7 +304,7 @@ class BulkLoanLiquidationServiceTest {
         fullRequest.setLiquidationType(LiquidationEvent.FULL_LIQUIDATION);
         fullRequest.setLiquidationAmount(new BigDecimal("1000"));
         fullRequest.setLiquidationJustification("Full liquidation");
-        fullRequest.setStatus(LoanStatus.VALIDATED);
+        fullRequest.setStatus(LoanStatus.SUCCESSFUL);
 
         LoanLiquidationRequestUploadModel partialRequest = new LoanLiquidationRequestUploadModel();
         partialRequest.setBatchId("liq-batch-001");
@@ -313,7 +313,7 @@ class BulkLoanLiquidationServiceTest {
         partialRequest.setLiquidationType(LiquidationEvent.PARTIAL_LIQUIDATION);
         partialRequest.setLiquidationAmount(new BigDecimal("500"));
         partialRequest.setLiquidationJustification("Partial liquidation");
-        partialRequest.setStatus(LoanStatus.VALIDATED);
+        partialRequest.setStatus(LoanStatus.SUCCESSFUL);
 
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001"))
                 .thenReturn(Optional.of(summary));
@@ -353,28 +353,84 @@ class BulkLoanLiquidationServiceTest {
         LoanLiquidationRequestUploadModel requestOne = new LoanLiquidationRequestUploadModel();
         requestOne.setBatchId("liq-batch-001");
         requestOne.setLoanAccount("LM0001");
-        requestOne.setStatus(LoanStatus.VALIDATED);
+        requestOne.setStatus(LoanStatus.SUCCESSFUL);
 
         LoanLiquidationRequestUploadModel requestTwo = new LoanLiquidationRequestUploadModel();
         requestTwo.setBatchId("liq-batch-001");
         requestTwo.setLoanAccount("LM0002");
-        requestTwo.setStatus(LoanStatus.VALIDATED);
+        requestTwo.setStatus(LoanStatus.SUCCESSFUL);
 
         when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
-        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.VALIDATED))
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.SUCCESSFUL))
                 .thenReturn(List.of(requestOne, requestTwo));
         when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationReview(
-                "liq-batch-001",
-                "Reviewed and ready for approval"
-        );
+        UserProfileDto reviewer = new UserProfileDto();
+        reviewer.setId(UUID.randomUUID());
+        reviewer.setFirstname("Review");
+        reviewer.setLastname("User");
+        reviewer.setIs_superuser(false);
+
+        BulkLoanApprovalResponse response;
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(reviewer);
+
+            response = bulkLoanLiquidationService.processBulkLiquidationReview(
+                    "liq-batch-001",
+                    "Reviewed and ready for approval"
+            );
+        }
 
         assertEquals("liq-batch-001", response.getBatchId());
         assertEquals(2, response.getTotalCount());
         assertEquals(LoanStatus.PENDING_APPROVAL, requestOne.getStatus());
         assertEquals(LoanStatus.PENDING_APPROVAL, requestTwo.getStatus());
         assertEquals(BulkUploadStatus.PENDING_APPROVAL.name(), summary.getStatus());
+        verify(bulkLoanLiquidationAsyncProcessor, never()).processBulkLiquidationApprovalAsync(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Should auto-approve bulk liquidation review for super user")
+    void processBulkLiquidationReview_AutoApprovesForSuperUser() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-batch-001");
+        summary.setStatus(BulkUploadStatus.VALIDATED.name());
+        summary.setLoanBookingType(LoanBookingType.LIQUIDATION);
+
+        LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
+        request.setBatchId("liq-batch-001");
+        request.setLoanAccount("LM0001");
+        request.setStatus(LoanStatus.SUCCESSFUL);
+
+        when(bulkLoanSummaryRepository.findByBatchId("liq-batch-001")).thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-001", LoanStatus.SUCCESSFUL))
+                .thenReturn(List.of(request));
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileDto reviewer = new UserProfileDto();
+        reviewer.setId(UUID.randomUUID());
+        reviewer.setFirstname("Super");
+        reviewer.setLastname("User");
+        reviewer.setIs_superuser(true);
+
+        try (MockedStatic<CommonUtil> commonUtilMock = org.mockito.Mockito.mockStatic(CommonUtil.class)) {
+            commonUtilMock.when(CommonUtil::getCurrentUserProfile).thenReturn(reviewer);
+
+            BulkLoanApprovalResponse response = bulkLoanLiquidationService.processBulkLiquidationReview(
+                    "liq-batch-001",
+                    "Reviewed and ready for approval"
+            );
+
+            assertEquals("liq-batch-001", response.getBatchId());
+            assertEquals(1, response.getTotalCount());
+            assertEquals(LoanStatus.PENDING_APPROVAL, request.getStatus());
+            assertEquals(BulkUploadStatus.PENDING_APPROVAL.name(), summary.getStatus());
+            verify(bulkLoanLiquidationAsyncProcessor).processBulkLiquidationApprovalAsync(
+                    "liq-batch-001",
+                    "Reviewed and ready for approval",
+                    reviewer
+            );
+        }
     }
 
     @Test
