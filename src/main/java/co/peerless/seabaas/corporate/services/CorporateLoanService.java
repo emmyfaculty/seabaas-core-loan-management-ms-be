@@ -1876,15 +1876,28 @@ public class CorporateLoanService {
         String interestComputeType = (String) computeDays.get("computeType");
         boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
 
-        return CommonUtil.isLoanTenorWithinRange(
-                BigDecimal.valueOf(loan.getTenorValue()),
-                loan.getTenorPeriod(),
-                BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()),
-                product.getResponseData().getMinLoanTenurePeriod(),
-                BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()),
-                product.getResponseData().getMaxLoanTenurePeriod(),
-                isActual360);
+        return isBetween(
+                convertToWeeks(BigDecimal.valueOf(loan.getTenorValue()), loan.getTenorPeriod(), isActual360),
+                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()), product.getResponseData().getMinLoanTenurePeriod(), isActual360),
+                convertToWeeks(BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()), product.getResponseData().getMaxLoanTenurePeriod(), isActual360));
     }
+
+//    private boolean isLoanTenorWithinProductMinAndMax(LoanDto loan, ProductResponseDto product) {
+//
+//        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+//        int daysInYear = (int) computeDays.get("year");
+//        String interestComputeType = (String) computeDays.get("computeType");
+//        boolean isActual360 = interestComputeType.equals(DayCountConvention.ACTUAL_360.name());
+//
+//        return CommonUtil.isLoanTenorWithinRange(
+//                BigDecimal.valueOf(loan.getTenorValue()),
+//                loan.getTenorPeriod(),
+//                BigDecimal.valueOf(product.getResponseData().getMinLoanTenure()),
+//                product.getResponseData().getMinLoanTenurePeriod(),
+//                BigDecimal.valueOf(product.getResponseData().getMaxLoanTenure()),
+//                product.getResponseData().getMaxLoanTenurePeriod(),
+//                isActual360);
+//    }
 
     private boolean isPrincipalAmountWithinProductMinAndMax(LoanDto updatedLoan, ProductResponseDto.ProductDataDto productModel) {
         return isBetween(updatedLoan.getPrincipal(), productModel.getMinLoanPrincipal(), productModel.getMaxLoanPrincipal());

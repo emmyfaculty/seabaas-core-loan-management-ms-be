@@ -143,7 +143,7 @@ public class BulkLoanLiquidationAsyncProcessor {
                         }
                     }
 
-                    request.setStatus(errors.isEmpty() ? LoanStatus.VALIDATED : LoanStatus.FAILED);
+                    request.setStatus(errors.isEmpty() ? LoanStatus.SUCCESSFUL : LoanStatus.FAILED);
                     request.setStatusDescription(errors.isEmpty()
                             ? "Validation successful"
                             : String.join("; ", errors));
@@ -353,7 +353,7 @@ public class BulkLoanLiquidationAsyncProcessor {
     }
 
     private void updateUploadSummary(String batchId, BulkLoanSummaryModel summary) {
-        int successfulCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.VALIDATED);
+        int successfulCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.SUCCESSFUL);
         int failedCount = (int) loanLiquidationRequestUploadRepository.countByBatchIdAndStatus(batchId, LoanStatus.FAILED);
 
         summary.setSuccessfulCount(successfulCount);
@@ -369,7 +369,7 @@ public class BulkLoanLiquidationAsyncProcessor {
         request.setCustomerName(loan.getCustomerName());
         request.setCustomerNumber(loan.getCustomerNumber());
         request.setProductName(loan.getProductName());
-        request.setLoanType(loan.getLoanTypeName() != null ? loan.getLoanTypeName() : request.getLoanType());
+        request.setCurrency(loan.getCurrency());
     }
 
     private void validateLiquidationAmount(LiquidationEvent liquidationType,

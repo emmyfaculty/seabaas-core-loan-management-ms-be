@@ -79,6 +79,9 @@ public class LoanLiquidationRequestUploadModel implements Serializable {
     @Column(name = "lm_liquidation_justification", length = 2000)
     private String liquidationJustification;
 
+    @Column(name = "lm_currency")
+    private String currency;
+
     @Column(name = "lm_notify_customer")
     private Boolean notifyCustomer;
 

@@ -49,7 +49,7 @@ public class EmailRepaymentNotificationConfig {
             "             from lm_loan_repayment_schedule lr " +
             "                        inner join lm_loan loan on loan.lm_id = lr.lm_loan_id " +
             "                        where lm_payment_status = '%s' AND lr.lm_grace_period IN (%s) AND lr.lm_is_deleted = false " +
-            "             AND loan.lm_application_stage = '%s'";
+            "             AND loan.lm_application_stage = '%s' AND loan.lm_is_disburse_not_req = true";
 
     String LOAN_REPAYMENT_PENALTY_SQL_QUERY = "SELECT loan.lm_id as loan_id, loan.lm_currency as currency, loan.lm_relationship_officer as relationship_officer_id, loan.lm_relationship_officer_name as relationship_officer_name, loan.lm_relationship_officer_email as relationship_officer_email, loan.lm_status as status, lr.lm_payment_status as payment_status, lr.lm_id as id, lr.lm_grace_period as grace_period, " +
             "            loan.lm_customer_name as customer_name, lr.lm_due_date as due_date,  lr.lm_principal as principal, lr.lm_interest as interest, " +
@@ -57,7 +57,7 @@ public class EmailRepaymentNotificationConfig {
             "             from lm_loan_repayment_schedule lr " +
             "                        inner join lm_loan loan on loan.lm_id = lr.lm_loan_id " +
             "                        where lm_payment_status IN ('PARTIALLY_PAID', 'DUE', 'LATE') AND lr.lm_grace_period IN (%s) AND lr.lm_is_deleted = false " +
-            "             AND loan.lm_application_stage = '%s'";
+            "             AND loan.lm_application_stage = '%s' AND loan.lm_is_disburse_not_req = true";
 
     private final String CLASS_NAME = "EmailRepaymentNotificationConfig";
     private final JobRepository jobRepository;
