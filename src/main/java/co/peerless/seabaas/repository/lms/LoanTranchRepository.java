@@ -26,7 +26,6 @@ public interface LoanTranchRepository extends JpaRepository<LoanTranchModel, UUI
     Optional<LoanTranchModel> findByIdAndTranchStatus(UUID tranchId, TranchStatus status);
 
     List<LoanTranchModel> findAllByRequestIdOrderByTranchIdAsc(UUID requestId);
-
     @Query("""
             SELECT t
             FROM LoanTranchModel t
