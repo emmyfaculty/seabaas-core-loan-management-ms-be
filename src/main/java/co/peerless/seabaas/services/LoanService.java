@@ -662,8 +662,7 @@ public class LoanService {
             LoanCheckerRequestDto checkerRequestDto = createCheckerRequestDto();
 
             commonUtil.logLoanActivities(loanId, "INITIATED", "Individual loan request booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-
-
+            
             loanResponse = initiateDisbursementAndApproval(loanRequestModel, checkerRequestDto, auditMetaInfoDto);
 
             //Setup audit meta info
