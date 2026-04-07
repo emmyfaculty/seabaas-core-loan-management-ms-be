@@ -637,24 +637,6 @@ public class InterestRateModificationService {
         return loanInterestUploadRepository.saveAndFlush(entity);
     }
 
-
-    private List<LoanModel> fetchLoansByAccountNumbers(List<String> loanAccounts) {
-        return loanRepository.findByLoanAccountInAndStatus(loanAccounts, LoanStatus.DISBURSED);
-    }
-
-
-    private void processAndLogInterestRateUpdate(LoanModel loan, LoanInterestRateDtoV2 row) {
-        log.info("Processing interest rate update for loan account: {}", row.getLoanAccount());
-
-        BigDecimal oldInterestRate = loan.getInterestRate();
-        updateLoanInterestRate(loan, row.getInterestRate());
-        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
-
-//        processRepaymentSchedule(loan);
-//        logInterestRateHistory(loan, oldInterestRate);
-        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
-    }
-
     private LoanModel fetchLoan(String loanAccount) {
         return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED)
                 .orElse(null);
