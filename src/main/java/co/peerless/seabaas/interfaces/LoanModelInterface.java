@@ -14,6 +14,7 @@ import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.TrancheRepaymentStrategy;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -281,6 +282,9 @@ public interface LoanModelInterface {
 
         boolean isTranchedDisbursementEnabled();
         void setTranchedDisbursementEnabled(boolean isTranchedDisbursementEnabled);
+
+        TrancheRepaymentStrategy getTrancheRepaymentStrategy();
+        void setTrancheRepaymentStrategy(TrancheRepaymentStrategy trancheRepaymentStrategy);
 
         InterestValueEffectiveDateEnum getInterestValueEffectiveDate();
         void setInterestValueEffectiveDate(InterestValueEffectiveDateEnum interestValueEffectiveDate);

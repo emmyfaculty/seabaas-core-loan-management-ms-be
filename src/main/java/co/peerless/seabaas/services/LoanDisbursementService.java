@@ -64,8 +64,10 @@ import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.util.CommonUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -250,13 +252,15 @@ public class LoanDisbursementService {
 //                    isEquityContributionSufficientlyFunded = isEquityContributionFunded(loanRequest);
 //                }
 
+                List<ChargeResponseDto> persistedChargesForRequest =
+                        loanRequest.isTranchedDisbursementEnabled()
+                                ? chargeService.getAllChargesByLoanIdOrRequestId(loanRequest.getRequestId())
+                                : new ArrayList<>();
+
                 BigDecimal finalApprovedPrincipleAmount = approvedPrincipleAmount;
                 tranches.stream()
                         .filter(tranchRequest -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED) || LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())) && DisbursementStatusEnum.PENDING.equals(tranchRequest.getDisbursementStatus()))
-                        .filter(tranchRequest -> (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.ON_APPROVAL) && tranchRequest.getTranchId() == 1) ||
-                                ((tranchRequest.getScheduledDisbursementDate() != null && LocalDate.now().isAfter(tranchRequest.getScheduledDisbursementDate().toLocalDate())) ||
-                                        (tranchRequest.getScheduledDisbursementDate() != null && tranchRequest.getScheduledDisbursementDate().toLocalDate().isEqual(LocalDate.now())))
-                                || (LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())))
+                        .filter(tranchRequest -> isEligibleForDisbursement(loanRequest, tranchRequest, businessDate))
                         .forEach(tranchRequest -> {
 
                             String recipientAccountNumber = "";
@@ -312,12 +316,52 @@ public class LoanDisbursementService {
                             updatedTranchModels.add(tranchRequest);
 
                             // Ensures that fees & taxes that apply at loan disbursement stage, are only applied once - during the initial disbursement of funds into customer's account.
-                            if (tranchRequest.getTranchId() == 1) {
-                                // calculate and apply upfront charge deductions on loanRequest
-                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeCreditEntries, chargeDebitEntries, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, recipientAccountNumber);
-                                // calculate and apply upfront tax deductions on loanRequest
-                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, chargeCreditEntries);
+//                            if (tranchRequest.getTranchId() == 1) {
+//                                // calculate and apply upfront charge deductions on loanRequest
+//                                applyUpfrontChargeDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, chargeCreditEntries, chargeDebitEntries, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, recipientAccountNumber);
+//                                // calculate and apply upfront tax deductions on loanRequest
+//                                applyUpfrontTaxDeductionsOnLoanDisbursed(loanDetailDto, tranchRequest, finalApprovedPrincipleAmount, productResponseDto, eventName, taxCreditEntries, taxDebitEntries, chargeAndTaxModels, chargeCreditEntries);
+//                            }
+
+                            if(loanRequest.isTranchedDisbursementEnabled()){
+                                applyAllocatedChargeAndTaxFromSnapshot(loanRequest, tranchRequest, recipientAccountNumber,
+                                        persistedChargesForRequest,
+                                        chargeCreditEntries,
+                                        chargeDebitEntries,
+                                        taxCreditEntries,
+                                        taxDebitEntries,
+                                        chargeAndTaxModels
+                                );
+                            }else{
+                                // preserve existing behaviour for non-tranched loans
+                                applyUpfrontChargeDeductionsOnLoanDisbursed(
+                                        loanDetailDto,
+                                        tranchRequest,
+                                        finalApprovedPrincipleAmount,
+                                        productResponseDto,
+                                        eventName,
+                                        chargeCreditEntries,
+                                        chargeDebitEntries,
+                                        taxCreditEntries,
+                                        taxDebitEntries,
+                                        chargeAndTaxModels,
+                                        recipientAccountNumber
+                                );
+
+                                applyUpfrontTaxDeductionsOnLoanDisbursed(
+                                        loanDetailDto,
+                                        tranchRequest,
+                                        finalApprovedPrincipleAmount,
+                                        productResponseDto,
+                                        eventName,
+                                        taxCreditEntries,
+                                        taxDebitEntries,
+                                        chargeAndTaxModels,
+                                        chargeCreditEntries
+                                );
                             }
+
+
                         });
 
                 if (!updatedTranchModels.isEmpty()) {
@@ -1543,7 +1587,7 @@ public class LoanDisbursementService {
                 defaultTranch.setLoanId(loanModel.getLoanId());
                 defaultTranch.setRequestId(loanModel.getRequestId());
                 defaultTranch.setTranchId(1);
-                defaultTranch.setPercentage(100);
+                defaultTranch.setPercentage(BigDecimal.valueOf(100));
                 defaultTranch.setAmount(loanModel.getPrincipal());
                 defaultTranch.setDisburseMethod(loanModel.getDisburseMethod());
                 defaultTranch.setScheduledDisbursementDate(LocalDateTime.now());
@@ -1578,4 +1622,259 @@ public class LoanDisbursementService {
             return null;
         }
     }
+
+
+    private void applyAllocatedChargeAndTaxFromSnapshot(
+            LoanRequestModel loanRequest,
+            LoanTranchModel tranche,
+            String recipientAccountNumber,
+            List<ChargeResponseDto> persistedChargesForRequest,
+            List<TransactionJournalDto.CreditEntries> chargeCreditEntries,
+            List<TransactionJournalDto.DebitEntries> chargeDebitEntries,
+            List<TransactionJournalDto.CreditEntries> taxCreditEntries,
+            List<TransactionJournalDto.DebitEntries> taxDebitEntries,
+            Collection<ChargeAndTaxModel> chargeAndTaxModels
+    ) {
+        List<TrancheChargeTaxAllocationSnapshot> snapshots = readChargeTaxSnapshot(tranche);
+        if (snapshots.isEmpty()) {
+            return;
+        }
+
+        String accessToken = CommonUtil.getCurrentUserToken();
+
+        for (TrancheChargeTaxAllocationSnapshot snapshot : snapshots) {
+            ChargeResponseDto charge = persistedChargesForRequest.stream()
+                    .filter(c -> c.getChargeId() != null && c.getChargeId().equals(snapshot.getChargeId()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (charge == null) {
+                continue;
+            }
+
+            if (snapshot.getAllocatedChargeAmount() != null
+                    && snapshot.getAllocatedChargeAmount().compareTo(BigDecimal.ZERO) > 0) {
+
+                ImpactedLedgerDto ledger = extractAccountLedger(charge.getImpactedLedgers());
+                if (ledger != null && ledger.getLedgerCode() != null) {
+                    String revenueLedger = ledger.getLedgerCode();
+
+                    TransactionJournalDto.CreditEntries chargeCreditEntry =
+                            TransactionJournalDto.CreditEntries.builder()
+                                    .creditAmount(roundBigDecimalAmount(snapshot.getAllocatedChargeAmount()))
+                                    .creditNarration(String.format(
+                                            "Tranch Disbursement - %s - Loan Ref: %s - Tranche %s",
+                                            snapshot.getChargeName(),
+                                            loanRequest.getLoanAccount(),
+                                            tranche.getTranchId()
+                                    ))
+                                    .creditAccountNumber(revenueLedger)
+                                    .build();
+
+                    TransactionJournalDto.DebitEntries chargeDebitEntry =
+                            TransactionJournalDto.DebitEntries.builder()
+                                    .debitAmount(roundBigDecimalAmount(snapshot.getAllocatedChargeAmount()))
+                                    .debitNarration(String.format(
+                                            "Tranch Disbursement - %s deduction - Loan Ref: %s - Tranche %s",
+                                            snapshot.getChargeName(),
+                                            loanRequest.getLoanAccount(),
+                                            tranche.getTranchId()
+                                    ))
+                                    .debitAccountNumber(recipientAccountNumber)
+                                    .build();
+
+                    chargeCreditEntries.add(chargeCreditEntry);
+                    chargeDebitEntries.add(chargeDebitEntry);
+
+                    ChargeAndTaxModel chargeModel = createChargeObjectAppendToCollections(
+                            LoanDetailDto.builder()
+                                    .createdById(loanRequest.getCreatedById())
+                                    .loanAccount(loanRequest.getLoanAccount())
+                                    .loanProductName(loanRequest.getProductName())
+                                    .build(),
+                            tranche,
+                            charge,
+                            snapshot.getAllocatedChargeAmount()
+                    );
+                    chargeAndTaxModels.add(chargeModel);
+
+                    if (charge.getChargeApplicableTaxArray() != null) {
+                        List<AllocatedTaxEntry> allocatedTaxEntries = buildAllocatedTaxEntriesFromSnapshot(
+                                charge.getChargeApplicableTaxArray(),
+                                snapshot.getAllocatedChargeAmount(),
+                                snapshot.getAllocatedTaxAmount(),
+                                accessToken
+                        );
+
+                        for (AllocatedTaxEntry allocatedTaxEntry : allocatedTaxEntries) {
+                            Optional<TaxResponseBodyDto.TaxData.TaxImpactedLedger> taxLedger = CommonUtil
+                                    .getTaxLedgerCode(allocatedTaxEntry.taxResponseBodyDto().getData().getTax_impacted_ledgers());
+
+                            if (taxLedger.isPresent() && allocatedTaxEntry.amount().compareTo(BigDecimal.ZERO) > 0) {
+                                TransactionJournalDto.CreditEntries taxCreditEntry =
+                                        TransactionJournalDto.CreditEntries.builder()
+                                                .creditAmount(roundBigDecimalAmount(allocatedTaxEntry.amount()))
+                                                .creditNarration(String.format(
+                                                        "Tranch Disbursement - %s tax - Loan Ref: %s - Tranche %s",
+                                                        allocatedTaxEntry.taxName(),
+                                                        loanRequest.getLoanAccount(),
+                                                        tranche.getTranchId()
+                                                ))
+                                                .creditAccountNumber(taxLedger.get().getLedger_code())
+                                                .build();
+
+                                TransactionJournalDto.DebitEntries taxDebitEntry =
+                                        TransactionJournalDto.DebitEntries.builder()
+                                                .debitAmount(roundBigDecimalAmount(allocatedTaxEntry.amount()))
+                                                .debitNarration(String.format(
+                                                        "Tranch Disbursement - %s tax deduction - Loan Ref: %s - Tranche %s",
+                                                        allocatedTaxEntry.taxName(),
+                                                        loanRequest.getLoanAccount(),
+                                                        tranche.getTranchId()
+                                                ))
+                                                .debitAccountNumber(revenueLedger)
+                                                .build();
+
+                                taxCreditEntries.add(taxCreditEntry);
+                                taxDebitEntries.add(taxDebitEntry);
+
+                                ChargeAndTaxModel taxModel = createTaxObjectAppendToCollections(
+                                        LoanDetailDto.builder()
+                                                .createdById(loanRequest.getCreatedById())
+                                                .loanAccount(loanRequest.getLoanAccount())
+                                                .loanProductName(loanRequest.getProductName())
+                                                .build(),
+                                        tranche,
+                                        allocatedTaxEntry.taxResponseBodyDto(),
+                                        allocatedTaxEntry.amount()
+                                );
+                                chargeAndTaxModels.add(taxModel);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private List<TrancheChargeTaxAllocationSnapshot> readChargeTaxSnapshot(LoanTranchModel tranche) {
+        try {
+            if (tranche.getChargeTaxAllocationBody() == null || tranche.getChargeTaxAllocationBody().isBlank()) {
+                return new ArrayList<>();
+            }
+            return objectMapper.readValue(
+                    tranche.getChargeTaxAllocationBody(),
+                    new TypeReference<List<TrancheChargeTaxAllocationSnapshot>>() {}
+            );
+        } catch (Exception e) {
+            throw new InternalErrorException("Unable to read tranche charge/tax allocation snapshot: " + e.getMessage());
+        }
+    }
+
+    private boolean isEligibleForDisbursement(
+            LoanRequestModel loanRequest,
+            LoanTranchModel tranche,
+            LocalDate businessDate
+    ) {
+        if (DisbursementMethodEnum.ON_APPROVAL.equals(loanRequest.getDisburseMethod())) {
+            return tranche.getTranchId() != null && tranche.getTranchId() == 1;
+        }
+
+        if (DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(loanRequest.getDisburseMethod())) {
+            return tranche.getScheduledDisbursementDate() != null
+                    && !tranche.getScheduledDisbursementDate().toLocalDate().isAfter(businessDate);
+        }
+
+        return LoanStatus.APPROVED.equals(tranche.getTranchStatus());
+    }
+
+    private List<AllocatedTaxEntry> buildAllocatedTaxEntriesFromSnapshot(
+            List<ChargeApplicableTaxDto> applicableTaxes,
+            BigDecimal allocatedChargeAmount,
+            BigDecimal allocatedTaxAmount,
+            String accessToken
+    ) {
+        if (applicableTaxes == null || applicableTaxes.isEmpty()
+                || allocatedTaxAmount == null || allocatedTaxAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return new ArrayList<>();
+        }
+
+        List<AllocatedTaxEntrySeed> seeds = new ArrayList<>();
+        BigDecimal totalComputedTax = BigDecimal.ZERO;
+
+        for (ChargeApplicableTaxDto applicableTax : applicableTaxes) {
+            if (applicableTax == null || applicableTax.getTaxId() == null) {
+                continue;
+            }
+
+            TaxResponseBodyDto taxResponseBodyDto = taxDetailRetriever.retrieveTaxDetails(
+                    applicableTax.getTaxId().toString(),
+                    prependBearerToAccessToken(accessToken)
+            );
+
+            if (taxResponseBodyDto == null
+                    || taxResponseBodyDto.getData() == null
+                    || taxResponseBodyDto.getData().getTax_values() == null) {
+                continue;
+            }
+
+            BigDecimal computedAmount = calculateTotalPayableTaxChargeOnLoan(
+                    taxResponseBodyDto.getData().getTax_values(),
+                    allocatedChargeAmount
+            );
+
+            seeds.add(new AllocatedTaxEntrySeed(
+                    applicableTax.getTaxName(),
+                    taxResponseBodyDto,
+                    computedAmount
+            ));
+            totalComputedTax = totalComputedTax.add(computedAmount);
+        }
+
+        if (seeds.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        List<AllocatedTaxEntry> allocatedEntries = new ArrayList<>();
+        BigDecimal runningAllocatedTax = BigDecimal.ZERO;
+
+        for (int i = 0; i < seeds.size(); i++) {
+            AllocatedTaxEntrySeed seed = seeds.get(i);
+            BigDecimal allocatedAmount;
+
+            if (i == seeds.size() - 1) {
+                allocatedAmount = allocatedTaxAmount.subtract(runningAllocatedTax);
+            } else if (totalComputedTax.compareTo(BigDecimal.ZERO) > 0) {
+                allocatedAmount = allocatedTaxAmount
+                        .multiply(seed.computedAmount())
+                        .divide(totalComputedTax, 2, RoundingMode.HALF_UP);
+            } else {
+                allocatedAmount = BigDecimal.ZERO;
+            }
+
+            allocatedAmount = allocatedAmount.max(BigDecimal.ZERO);
+            runningAllocatedTax = runningAllocatedTax.add(allocatedAmount);
+            allocatedEntries.add(new AllocatedTaxEntry(seed.taxName(), seed.taxResponseBodyDto(), allocatedAmount));
+        }
+
+        return allocatedEntries;
+    }
+
+    @Data
+    private static class TrancheChargeTaxAllocationSnapshot {
+        private UUID chargeId;
+        private String chargeName;
+        private Integer tranchId;
+        private BigDecimal trancheAmount;
+        private BigDecimal allocatedChargeAmount;
+        private BigDecimal allocatedTaxAmount;
+        private BigDecimal totalAllocatedAmount;
+    }
+
+    private record AllocatedTaxEntry(String taxName, TaxResponseBodyDto taxResponseBodyDto, BigDecimal amount) {
+    }
+
+    private record AllocatedTaxEntrySeed(String taxName, TaxResponseBodyDto taxResponseBodyDto, BigDecimal computedAmount) {
+    }
+
 }

@@ -50,7 +50,7 @@ public class LoanTranchModel implements Serializable {
 
     @NotNull
     @Column(name = "lm_percentage")
-    private Integer percentage;
+    private BigDecimal percentage;
 
     @Enumerated(EnumType.STRING)
     @Basic(optional = false)
@@ -189,6 +189,21 @@ public class LoanTranchModel implements Serializable {
 
     @Column(name = "lm_loan_id")
     private UUID loanId;
+
+
+    @Column(name = "lm_allocated_charge_amount")
+    private BigDecimal allocatedChargeAmount = BigDecimal.ZERO;
+
+    @Column(name = "lm_allocated_tax_amount")
+    private BigDecimal allocatedTaxAmount = BigDecimal.ZERO;
+
+    @Column(name = "lm_total_deduction_amount")
+    private BigDecimal totalDeductionAmount = BigDecimal.ZERO;
+
+    @Lob
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "lm_charge_tax_allocation_body", columnDefinition = "jsonb")
+    private String chargeTaxAllocationBody;
 }
 
 
