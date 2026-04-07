@@ -71,7 +71,10 @@ public class InterestRateModificationService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         try {
             validateThatUserHasTheRightAuthority(userProfileDto, true);
-            loan = fetchLoan(loanInterestRateDto.getLoanAccount());
+
+            loan = loanRepository.findByLoanAccountAndStatus(loanInterestRateDto.getLoanAccount(), LoanStatus.DISBURSED)
+                    .orElseThrow(() ->
+                            new NotFoundException("Loan account not found or not in DISBURSED status: " + loanInterestRateDto.getLoanAccount()));
 
             BigDecimal oldInterestRate = loan.getInterestRate();
             BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
@@ -390,7 +393,7 @@ public class InterestRateModificationService {
             int invalidCount = 0;
             for (LoanInterestRateDtoV2 dto : rows) {
 
-                loan = fetchLoan2(dto.getLoanAccount());
+                loan = fetchLoan(dto.getLoanAccount());
 
                 if (loan == null) {
                     log.error("Loan account {} not found or not in DISBURSED status, skipping.", dto.getLoanAccount());
@@ -654,11 +657,6 @@ public class InterestRateModificationService {
 
     private LoanModel fetchLoan(String loanAccount) {
         return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED)
-                .orElseThrow(() -> new NotFoundException("Loan account not found or not in DISBURSED status: " + loanAccount));
-    }
-
-    private LoanModel fetchLoan2(String loanAccount) {
-        return loanRepository.findByLoanAccountAndStatus(loanAccount, LoanStatus.DISBURSED)
                 .orElse(null);
     }
 
@@ -818,7 +816,7 @@ public class InterestRateModificationService {
             boolean requestIsValid = true;
             String message = "pass";
             String reason = "";
-            LoanModel loan = fetchLoan2(request.getLoanAccount());
+            LoanModel loan = fetchLoan(request.getLoanAccount());
 
             if (loan == null) {
                 requestIsValid = false;
