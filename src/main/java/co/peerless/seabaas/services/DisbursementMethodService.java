@@ -49,6 +49,6 @@ public class DisbursementMethodService {
     }
 
     public boolean isDisbursementDateRequired(DisbursementMethodEnum displayName) {
-    return displayName.equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE);
+        return displayName.equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE);
     }
 }

@@ -134,18 +134,21 @@ public class LoanDto {
     private String suspenseAccount;
     private Timestamp loanMaturityDate;
 
+    private TrancheRepaymentStrategy trancheRepaymentStrategy;
+
     @Setter
     @Getter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DisbursementTranche {
         private Integer tranchId;
-        private Integer percentage;
+        private BigDecimal percentage;
         private Timestamp scheduledDisbursementDate;
         private LoanRepaymentFrequency trancheFrequency;
         private Integer trancheTenorValue;
         private LoanTenorPeriod trancheTenorPeriod;
         private Integer customTrancheIntervalValue;
         private LoanCustomTenorPeriod customTrancheIntervalPeriod;
+        private BigDecimal amount;
     }
 
     public Boolean isRepaymentStartDateValid() {
