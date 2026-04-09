@@ -1,25 +1,7 @@
 package co.peerless.seabaas.model.lms;
 
 import co.peerless.seabaas.dto.request.CustomRepaymentDateRange;
-import co.peerless.seabaas.enums.BulletType;
-import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
-import co.peerless.seabaas.enums.DisbursementMethodEnum;
-import co.peerless.seabaas.enums.InterestAccrualOptionEnum;
-import co.peerless.seabaas.enums.InterestRateTypeEnum;
-import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
-import co.peerless.seabaas.enums.LoanActivityState;
-import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
-import co.peerless.seabaas.enums.LoanRepaymentFrequency;
-import co.peerless.seabaas.enums.LoanRepaymentPattern;
-import co.peerless.seabaas.enums.LoanRequestType;
-import co.peerless.seabaas.enums.LoanStatus;
-import co.peerless.seabaas.enums.LoanTenorPeriod;
-import co.peerless.seabaas.enums.MoratoriumDuration;
-import co.peerless.seabaas.enums.MoratoriumTypeEnum;
-import co.peerless.seabaas.enums.PerfomanceConfigurationEnum;
-import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
-import co.peerless.seabaas.enums.RequestStatusEnum;
-import co.peerless.seabaas.enums.TranchMethodEnum;
+import co.peerless.seabaas.enums.*;
 import co.peerless.seabaas.interfaces.LoanModelInterface;
 import co.peerless.seabaas.util.converters.BulletTypeConverter;
 import co.peerless.seabaas.util.converters.DisbursementAccountSourceConverter;
@@ -40,6 +22,7 @@ import co.peerless.seabaas.util.converters.PerfomanceConfigurationConverter;
 import co.peerless.seabaas.util.converters.RepaymentAccountSourceConverter;
 import co.peerless.seabaas.util.converters.RequestStatusConverter;
 import co.peerless.seabaas.util.converters.TranchMethodConverter;
+import co.peerless.seabaas.util.converters.TrancheRepaymentStrategyConverter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
@@ -311,6 +294,11 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_repayment_pattern")
     private LoanRepaymentPattern repaymentPattern;
+
+    @Convert(converter = TrancheRepaymentStrategyConverter.class)
+    @Column(name = "lm_tranche_repayment_strategy")
+    @Enumerated(EnumType.STRING)
+    private TrancheRepaymentStrategy trancheRepaymentStrategy;
 
     @Column(name = "lm_repayment_start_date")
     private LocalDate repaymentStartDate;

@@ -13,12 +13,14 @@ import co.peerless.seabaas.dto.request.TransactionJournalDto.DebitEntries;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.AccountEventEnum;
+import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.enums.OverdraftContractStatus;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.model.lms.LoanCobDate;
 import co.peerless.seabaas.model.lms.LoanModel;
+import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanRepaymentScheduleModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
 import co.peerless.seabaas.model.lms.OverdraftContractModel;
@@ -47,16 +49,19 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
@@ -323,7 +328,7 @@ public class EODService {
                 }
         }
 
-        private void processScheduledDisbursement(Map<String, String> loanMap,
+        public void processScheduledDisbursement(Map<String, String> loanMap,
                                                   HttpServletRequest httpServletRequest, AuditMetaInfoDto auditMetaInfoDto, LocalDate cobDate) {
                 log.info("Processing Loan disbursement for processScheduledDisbursement " + cobDate);
 
@@ -332,31 +337,48 @@ public class EODService {
                         throw new BadRequestException("Error Running loan schedule disbursement, Error retrieving business date");
                 }
                 LocalDate localDate = LocalDate.parse(businessData.getDate());
+                List<LoanTranchModel> dueTranches = loanTranchRepository.findAllDuePendingScheduledDisbursements(
+                                Arrays.asList(LoanStatus.APPROVED),
+                                Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()),
+                                DisbursementStatusEnum.PENDING,
+                                localDate.atTime(LocalTime.MAX)
+                );
 
-                String accessToken = CommonUtil.getCurrentUserToken();
-                loanRequestRepository
-                                .findAllByStatusInAndLoanTypeNameIn(Arrays.asList(LoanStatus.APPROVED),
-                                                Arrays.asList(LoanTypesEnum.CORPORATE.name(),
-                                                                LoanTypesEnum.INDIVIDUAL.name()))
+                if (dueTranches.isEmpty()) {
+                        log.info("No due tranches found for disbursement");
+                        return;
+                }
+
+                Map<UUID, List<LoanTranchModel>> dueTranchesByRequestId = dueTranches.stream()
+                                .collect(Collectors.groupingBy(LoanTranchModel::getRequestId, LinkedHashMap::new, Collectors.toList()));
+
+                Map<UUID, LoanRequestModel> loanRequestsById = loanRequestRepository
+                                .findAllByRequestIdIn(new ArrayList<>(dueTranchesByRequestId.keySet()))
                                 .stream()
-                                .filter((loanRequestModel) ->CommonUtil.hasAnyDueDisbursement(loanRequestModel, localDate))
-                                .filter((loanRequestModel) ->loanRequestModel.getLoanAccount() != null)
-                                .forEach(loanRequest -> {
-                                        log.info("Processing Loan disbursement for Loan Request ID [" + loanRequest.getRequestId() + "]");
-                                        try {
-                                                Collection<LoanTranchModel> loanDisbursements = loanTranchRepository
-                                                                .findAllByRequestId(loanRequest.getRequestId());
-                                                loanDisbursementService.disburseLoanToCustomer(loanRequest,
-                                                                loanDisbursements, loanMap,
-                                                                auditMetaInfoDto);
-                                        } catch (Exception e) {
-                                                log.error(
-                                                                "EodActivitiesService | Error disbursing loan for Loan Request ID ["
-                                                                                + loanRequest.getLoanId() + "]",
-                                                                e);
-                                                return;
-                                        }
-                                });
+                                .collect(Collectors.toMap(LoanRequestModel::getRequestId, Function.identity()));
+
+                dueTranchesByRequestId.forEach((requestId, loanDisbursements) -> {
+                        LoanRequestModel loanRequest = loanRequestsById.get(requestId);
+                        if (loanRequest == null || loanRequest.getLoanAccount() == null) {
+                                return;
+                        }
+
+                        log.info("Processing Loan disbursement for Loan Request ID [{}]", loanRequest.getRequestId());
+                        try {
+                                loanDisbursementService.disburseLoanToCustomer(
+                                                loanRequest,
+                                                loanDisbursements,
+                                                loanMap,
+                                                auditMetaInfoDto
+                                );
+                        } catch (Exception e) {
+                                log.error(
+                                                "EodActivitiesService | Error disbursing loan for Loan Request ID [{}]",
+                                                loanRequest.getLoanId(),
+                                                e
+                                );
+                        }
+                });
         }
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////

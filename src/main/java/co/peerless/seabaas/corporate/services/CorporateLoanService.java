@@ -31,6 +31,7 @@ import co.peerless.seabaas.dto.response.DisbursementTrancheResponseDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
+import co.peerless.seabaas.dto.response.ChargeResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
@@ -68,18 +69,8 @@ import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanRestructuringRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import co.peerless.seabaas.repository.lms.OverdraftContractRepository;
-import co.peerless.seabaas.services.CamsService;
-import co.peerless.seabaas.services.ChargeService;
-import co.peerless.seabaas.services.ChargeUtilityService;
-import co.peerless.seabaas.services.EmailNotificationService;
-import co.peerless.seabaas.services.InAppNotificationService;
-import co.peerless.seabaas.services.LoanDisbursementService;
-import co.peerless.seabaas.services.LoanOutstandingBalanceCalculator;
-import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
-import co.peerless.seabaas.util.CommonUtil;
-import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
-import co.peerless.seabaas.util.ModelMapperUtil;
-import co.peerless.seabaas.util.SystemsAuditUtil;
+import co.peerless.seabaas.services.*;
+import co.peerless.seabaas.util.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -101,6 +92,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -169,6 +161,7 @@ public class CorporateLoanService {
     private final EmailNotificationService emailNotificationService;
     private final LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator;
     private final CustomerManagementClient customerManagementClient;
+    private final LoanTranchePersistenceService loanTranchePersistenceService;
     private final CommonUtil commonUtil;
     LocalDateTime startTime = LocalDateTime.now();
     ObjectMapper mapper = new ObjectMapper();
@@ -212,6 +205,9 @@ public class CorporateLoanService {
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving business date");
             }
+            LocalDate businessDate = LocalDate.parse(businessData.getDate());
+
+            LoanTrancheValidationUtil.validateAndNormalizeLoanBookingTranches(request.getLoan(), businessDate);
 
             if (request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
                 List<CustomRepaymentDateRange> sortedRanges = new ArrayList<>(request.getLoan().getRepaymentDateRange());
@@ -288,7 +284,7 @@ public class CorporateLoanService {
             }
 
             // validate dates & percentages specified for disbursement tranches
-            validateDisbursementTranchesInputs(request);
+//            validateDisbursementTranchesInputs(request);
 
 
             //TODO: Should be removed as soon as Kayode implements the email field on the frontend and begins to send email address(es) for email notifications
@@ -356,6 +352,13 @@ public class CorporateLoanService {
 
                     loanRequestModel.setApplicationStage(LoanActivityState.INITIATED);
                     loanRequestModel.setDisbursementAccountSource(request.getLoan().getDisbursementAccountSource());
+
+                    loanRequestModel.setCustomerCategory(
+                            request.getLoan().getCustomerCategory() != null && !request.getLoan().getCustomerCategory().isBlank()
+                                    ? request.getLoan().getCustomerCategory()
+                                    : CUSTOMER_CATEGORY
+                    );
+
                     commonUtil.updateGateKeeperFields(userProfile, loanRequestModel);
 
                     // if this field has a value then that means the fees have been modified on the front-end,
@@ -396,13 +399,20 @@ public class CorporateLoanService {
                     try {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
-                        formulateAndPersistTranches(request, loanRequest);
+//                        formulateAndPersistTranches(request, loanRequest);
+                        loanTranchePersistenceService.formulateAndPersistTranches(request, loanRequest);
 
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
                             CommonUtil.validateChargeTaxes(request.getCharges(), product.getResponseData().getCode());
-                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
-                                    loanRequest.getRequestId(), true,
-                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                            List<ChargeResponseDto> persistedCharges = chargeService.createChargesInBulkByLoanId(
+                                    request.getCharges(),
+                                    loanRequest.getRequestId(),
+                                    true,
+                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType())
+                                            ? AccountEventEnum.Restructuring
+                                            : AccountEventEnum.Disbursement
+                            );
+                            loanTranchePersistenceService.allocateAndPersistChargeTaxSnapshots(loanRequest, persistedCharges);
                         }
                         loanResponse = commonUtil.getLoanResponseBodyDto(loanRequest, false);
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
@@ -576,7 +586,9 @@ public class CorporateLoanService {
                     }
                 }
 
-                Double tranchPercentValue = (loanTranchRequest.getPrincipal().doubleValue() / loan.getPrincipal().doubleValue()) * 100;
+                BigDecimal tranchPercentValue = loanTranchRequest.getPrincipal()
+                        .multiply(BigDecimal.valueOf(100))
+                        .divide(loan.getPrincipal(), 2, RoundingMode.HALF_UP);
                 LoanTranchModel tranchModel = new LoanTranchModel();
                 tranchModel.setLoanId(loanId);
                 tranchModel.setApplicableTranchMethod(loanTranchRequest.getApplicableTranchMethod());
@@ -585,7 +597,7 @@ public class CorporateLoanService {
                 tranchModel.setCreatedBy(userProfile.getUsername());
                 tranchModel.setCreatedById(userProfile.getId());
                 tranchModel.setAmount(loanTranchRequest.getPrincipal());
-                tranchModel.setPercentage(tranchPercentValue.intValue());
+                tranchModel.setPercentage(tranchPercentValue);
                 tranchModel.setTranchId(tranchId);
                 tranchModel.setDisbursed(false);
                 tranchModel.setTranchTenorPeriod(loanTranchRequest.getTenorPeriod());
@@ -702,7 +714,9 @@ public class CorporateLoanService {
                 }
             }
 
-            Double tranchPercentValue = (loanTranchRequest.getPrincipal().doubleValue() / loan.getPrincipal().doubleValue()) * 100;
+            BigDecimal tranchPercentValue = loanTranchRequest.getPrincipal()
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(loan.getPrincipal(), 2, RoundingMode.HALF_UP);
             LoanTranchModel tranchModel = new LoanTranchModel();
             tranchModel.setLoanId(loanId);
             tranchModel.setApplicableTranchMethod(loanTranchRequest.getApplicableTranchMethod());
@@ -711,7 +725,7 @@ public class CorporateLoanService {
             tranchModel.setCreatedBy(userProfile.getUsername());
             tranchModel.setCreatedById(userProfile.getId());
             tranchModel.setAmount(loanTranchRequest.getPrincipal());
-            tranchModel.setPercentage(tranchPercentValue.intValue());
+            tranchModel.setPercentage(tranchPercentValue);
             tranchModel.setTranchId(tranchId);
             tranchModel.setDisbursed(false);
             tranchModel.setTranchTenorPeriod(loanTranchRequest.getTenorPeriod());
@@ -790,7 +804,7 @@ public class CorporateLoanService {
             }
             if (TranchMethodEnum.ScheduledEqualPercentage.equals(request.getLoan().getApplicableTranchMethod())) {
                 LoanDto.DisbursementTranche firstAdHocTranche = request.getLoan().getDisbursementTranches().stream().findFirst().get();
-                if (maxPercentage % firstAdHocTranche.getPercentage() != 0) {
+                if (BigDecimal.valueOf(maxPercentage).remainder(firstAdHocTranche.getPercentage()).compareTo(BigDecimal.ZERO) != 0) {
                     log.error("CorporateLoanService | createLoanRequest | Tranche Percentage specified should not be an odd number.");
                     throw new BadRequestException("Trenches Disbursement requires principal percentages and disbursement dates to be specified!");
                 }
@@ -827,7 +841,10 @@ public class CorporateLoanService {
 
             // throw exception if total percentage exceeds 100%
             if (TranchMethodEnum.ScheduledStaggeredPercentage.equals(request.getLoan().getApplicableTranchMethod())) {
-                if (request.getLoan().getDisbursementTranches().stream().mapToInt(tranch -> tranch.getPercentage()).sum() > 100) {
+                BigDecimal totalPercentage = request.getLoan().getDisbursementTranches().stream()
+                        .map(LoanDto.DisbursementTranche::getPercentage)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (totalPercentage.compareTo(BigDecimal.valueOf(100)) > 0) {
                     log.error("CorporateLoanService | createLoanRequest | Total percentage for all configured disbursement tranches must not exceed 100%");
                     throw new BadRequestException("Total percentage for all configured disbursement tranches must not exceed 100%");
                 }
@@ -835,9 +852,11 @@ public class CorporateLoanService {
             // throw exception if equity amount exceeds the amount specified for the 1st trench disbursement.
             if (request.getLoan().getEquityContribution() != null) {
                 LoanDto.DisbursementTranche firstDisbursementTranche = request.getLoan().getDisbursementTranches().stream().min(Comparator.comparing(LoanDto.DisbursementTranche::getTranchId)).get();
-                double firstTranchDisbursementAmount = (firstDisbursementTranche.getPercentage() / 100.00) * request.getLoan().getPrincipal().doubleValue();
-                double equityContributionAmount = request.getLoan().getEquityContribution().doubleValue();
-                if (firstTranchDisbursementAmount < equityContributionAmount) {
+                BigDecimal firstTranchDisbursementAmount = request.getLoan().getPrincipal()
+                        .multiply(firstDisbursementTranche.getPercentage())
+                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                BigDecimal equityContributionAmount = new BigDecimal(request.getLoan().getEquityContribution());
+                if (firstTranchDisbursementAmount.compareTo(equityContributionAmount) < 0) {
                     log.error("CorporateLoanService | createLoanRequest | Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
                     throw new BadRequestException("Equity contribution amount cannot be more than amount specified for the 1st Trench disbursement!");
                 }
@@ -1237,10 +1256,11 @@ public class CorporateLoanService {
                         "Corporate loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
 
-            } else if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
-                    (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
+            } else if (shouldDeferApprovalDisbursement(existingLoanRequest)) {
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), userProfile, existingLoanRequest, token, propConfigs);
-                updatedLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+                if (existingLoanRequest.getDisburseDate() != null) {
+                    updatedLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+                }
                 tranches = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 updatedLoanRequest.setTranches(tranches);
                 loanRequestRepository.save(updatedLoanRequest);
@@ -1277,6 +1297,17 @@ public class CorporateLoanService {
 
             throw new InternalErrorException("An error occurred: " + excep.getLocalizedMessage());
         }
+    }
+
+    private boolean shouldDeferApprovalDisbursement(LoanRequestModel existingLoanRequest) {
+        if (DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(existingLoanRequest.getDisburseMethod())
+                && existingLoanRequest.isTranchedDisbursementEnabled()) {
+            return true;
+        }
+
+        return disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod())
+                && existingLoanRequest.getDisburseDate() != null
+                && existingLoanRequest.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0;
     }
 
     private LoanRequestModel changeLoanObjectStatusToApproved(LoanActivityState loanActivityState, String comment, UserProfileDto user, LoanRequestModel existingLoanRequest, String accessToken, PropConfigs propConfigs) {

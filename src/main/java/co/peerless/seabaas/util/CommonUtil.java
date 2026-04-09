@@ -380,7 +380,6 @@ public class CommonUtil {
     public Collection<LoanTranchModel> approveAndUpdateTranches(LoanRequestModel loanRequest) {
         UserProfileDto userProfile = getCurrentUserProfile();
         Collection<LoanTranchModel> populatedTranchModelList = new ArrayList<>();
-        LoanTranchModel tranchRequest;
 
         // credit line do not have disbursement, so we skip formulation of tranches
         if (loanRequest.isCreditLine()) {
@@ -391,48 +390,24 @@ public class CommonUtil {
             if (tranchModels == null || tranchModels.isEmpty()) {
                 return null;
             }
-
-            if (TranchMethodEnum.ScheduledEqualPercentage.equals(loanRequest.getApplicableTranchMethod())) {
-                tranchRequest = tranchModels.stream().findFirst().get();
-                int numberOfTranches = maxPercent / tranchRequest.getPercentage();
-                LocalDate firstTrancheDisbursementDate = loanRequest.getDisburseMethod()
-                        .equals(DisbursementMethodEnum.ON_APPROVAL) ? LocalDate.now()
-                        : loanRequest.getDisburseDate().toLocalDateTime().toLocalDate();
-                for (int index = 0; index < numberOfTranches; index++) {
-
-                    LocalDateTime nextTrancheDisbursementDate = getNextTrancheDisbursementDate(
-                            tranchRequest.getTranchFrequency(), index,
-                            firstTrancheDisbursementDate, tranchRequest.getCustomTranchIntervalValue(),
-                            tranchRequest.getCustomTranchIntervalPeriod());
-
-                    LoanTranchModel disbursementModel = formulateTranchModel(loanRequest,
-                            loanRequest.getPrincipal().doubleValue(),
-                            tranchRequest, index + 1, nextTrancheDisbursementDate);
-                    populatedTranchModelList.add(disbursementModel);
-                }
-            } else if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod())) {
-                tranchRequest = tranchModels.stream().findFirst().get();
-                LocalDateTime scheduledDisbursementDate = loanRequest.getDisburseMethod()
-                        .equals(DisbursementMethodEnum.ON_APPROVAL) ? LocalDateTime.now()
-                        : loanRequest.getDisburseDate().toLocalDateTime();
-
-                LoanTranchModel tranchModel = formulateTranchModel(loanRequest,
-                        loanRequest.getPrincipal().doubleValue(),
-                        tranchRequest, 1, scheduledDisbursementDate);
-                populatedTranchModelList.add(tranchModel);
-            } else {
-                populatedTranchModelList = tranchModels.stream()
-                        .map((tranchRequestModel) -> {
-                            LocalDateTime scheduledDisbursementDate = loanRequest.getDisburseMethod()
-                                    .equals(DisbursementMethodEnum.ON_APPROVAL) ? LocalDateTime.now()
-                                    : tranchRequestModel.getScheduledDisbursementDate();
-                            return formulateTranchModel(loanRequest, loanRequest.getPrincipal().doubleValue(),
-                                    tranchRequestModel, tranchRequestModel.getTranchId(), scheduledDisbursementDate);
-                        }).collect(Collectors.toList());
-            }
+            populatedTranchModelList = tranchModels.stream()
+                    .map((tranchRequestModel) -> {
+                        LocalDateTime scheduledDisbursementDate = loanRequest.getDisburseMethod()
+                                .equals(DisbursementMethodEnum.ON_APPROVAL) ? LocalDateTime.now()
+                                : tranchRequestModel.getScheduledDisbursementDate();
+                        Integer trancheId = tranchRequestModel.getTranchId() != null
+                                ? tranchRequestModel.getTranchId()
+                                : 1;
+                        return formulateTranchModel(
+                                loanRequest,
+                                loanRequest.getPrincipal().doubleValue(),
+                                tranchRequestModel,
+                                trancheId,
+                                scheduledDisbursementDate
+                        );
+                    }).collect(Collectors.toList());
 
         } else {
-            int percent = 100;
             LoanTranchModel disbursement = new LoanTranchModel();
             if (loanRequest.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
                 disbursement.setScheduledDisbursementDate(loanRequest.getDisburseDate().toLocalDateTime());
@@ -442,7 +417,7 @@ public class CommonUtil {
                     ? loanRequest.getDisburseAmount()
                     : loanRequest.getPrincipal();
 
-            disbursement.setPercentage(percent);
+            disbursement.setPercentage(BigDecimal.valueOf(100));
             disbursement.setDisburseMethod(loanRequest.getDisburseMethod());
             disbursement.setAmount(amount);
             disbursement.setTranchId(1); // default tranchId for normal corporate loan without tranches
@@ -659,7 +634,7 @@ public class CommonUtil {
     }
 
     public static boolean hasAnyDueDisbursement(LoanRequestModel loanRequest, LocalDate cobDate) {
-        log.info("hasAnyDueDisbursement {}" + loanRequest);
+//        log.info("hasAnyDueDisbursement {}" + loanRequest);
         return (loanRequest.getTranches().stream()
                 .anyMatch(disbursement -> (disbursement != null && disbursement.getScheduledDisbursementDate() != null
                 && (disbursement.getScheduledDisbursementDate().toLocalDate().isBefore(cobDate)

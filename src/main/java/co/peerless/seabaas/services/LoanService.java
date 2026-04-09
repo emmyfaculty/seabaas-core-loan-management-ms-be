@@ -35,12 +35,14 @@ import co.peerless.seabaas.dto.request.WaiverRequest;
 import co.peerless.seabaas.dto.request.WriteOffLoanRequestDto;
 import co.peerless.seabaas.dto.response.CustomRepaymentSummaryResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.dto.response.ChargeResponseDto;
 import co.peerless.seabaas.dto.response.LoanResponseBodyDto;
 import co.peerless.seabaas.dto.response.LoanSuggestionDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.AccountEventEnum;
 import co.peerless.seabaas.enums.DayCountConvention;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DocumentStatus;
 import co.peerless.seabaas.enums.InterestManagementType;
 import co.peerless.seabaas.enums.InterestRateTypeEnum;
@@ -91,11 +93,7 @@ import co.peerless.seabaas.repository.lms.ProductRepository;
 import co.peerless.seabaas.repository.lms.SupportingDocumentRepository;
 import co.peerless.seabaas.repository.lms.UniqueIdentifierRepository;
 import co.peerless.seabaas.repository.lms.WaiverRequestRepository;
-import co.peerless.seabaas.util.CommonUtil;
-import co.peerless.seabaas.util.CustomDateRangeValidationUtil;
-import co.peerless.seabaas.util.LoggerUtil;
-import co.peerless.seabaas.util.ModelMapperUtil;
-import co.peerless.seabaas.util.SystemsAuditUtil;
+import co.peerless.seabaas.util.*;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -211,6 +209,7 @@ public class LoanService {
     private final LoanRestructuringRepository loanRestructuringRepository;
     private final LoanRepaymentScheduleService legacyRepaymentSchedule;
     private final ChargeUtilityService chargeUtilityService;
+    private final LoanTranchePersistenceService loanTranchePersistenceService;
     LocalDateTime startTime = LocalDateTime.now();
     LoanActivityModel loanActivityModel = new LoanActivityModel();
     ObjectMapper mapper = configuredObjectMapper();
@@ -231,7 +230,8 @@ public class LoanService {
                        final CommonUtil commonUtil, RedisTemplate<String, String> redisTemplate, ConsumedPortfolioRepo consumedPortfolioRepo, ProductRepository productRepository,
                        LoanLiquidationRepository loanLiquidationRepository,
                        ObjectMapper objectMapper, CamsService camsService, UniqueIdentifierRepository uniqueIdentifierRepository, LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, LoanRestructuringRepository loanRestructuringRepository,
-                       LoanRepaymentScheduleService legacyRepaymentSchedule, ChargeUtilityService chargeUtilityService) {
+                       LoanRepaymentScheduleService legacyRepaymentSchedule, ChargeUtilityService chargeUtilityService,
+                       LoanTranchePersistenceService loanTranchePersistenceService) {
         this.loanRepository = loanRepository;
         this.supportingDocumentRepository = supportingDocumentRepository;
         this.loanActivityRepository = loanActivityRepository;
@@ -266,6 +266,7 @@ public class LoanService {
         this.loanRestructuringRepository = loanRestructuringRepository;
         this.legacyRepaymentSchedule = legacyRepaymentSchedule;
         this.chargeUtilityService = chargeUtilityService;
+        this.loanTranchePersistenceService = loanTranchePersistenceService;
     }
 
     public static ObjectMapper configuredObjectMapper() {
@@ -294,6 +295,13 @@ public class LoanService {
             if (businessData == null || businessData.getDate() == null) {
                 throw new BadRequestException("Error retrieving business date");
             }
+
+            LocalDate businessDate = LocalDate.parse(businessData.getDate());
+
+            LoanTrancheValidationUtil.validateAndNormalizeLoanBookingTranches(
+                    request.getLoan(),
+                    businessDate
+            );
 
             if (request.getLoan().getIsSlab() != null && request.getLoan().getIsSlab()) {
                 if (request.getLoan().getRepaymentPattern().equals(LoanRepaymentPattern.REDUCING_BALANCE)
@@ -346,7 +354,7 @@ public class LoanService {
                 throw new InternalErrorException("Oops! Something went wrong. Exception detail: " + e.getLocalizedMessage());
             }
 
-            validateDisbursementDate(request.getLoan());
+//            validateDisbursementDate(request.getLoan());
 
             //TODO: Should be removed as soon as Kayode implement the email field on the frontend and begins to send email address(es) for email notifications
             // This fetches customer's email from customer-management.
@@ -357,6 +365,7 @@ public class LoanService {
                 //check if the loan tenor is within the product minimum and maximum loan tenor
                 if (isLoanTenorWithinProductMinAndMax(request.getLoan(), product)) {
                     LoanRequestModel loanRequestModel = modelMapper.map(request.getLoan(), LoanRequestModel.class);
+                    loanRequestModel.setTranches(null);
                     loanRequestModel.setChannel(
                             Optional.ofNullable(request.getLoan())
                                     .map(LoanDto::getLoanBookingChannel)
@@ -380,7 +389,15 @@ public class LoanService {
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
                     Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
                     loanRequestModel.setBookingDate(bookingDate);
-                    loanRequestModel.setTranchedDisbursementEnabled(false);
+                    loanRequestModel.setCustomerCategory(
+                            request.getLoan().getCustomerCategory() != null && !request.getLoan().getCustomerCategory().isBlank()
+                                    ? request.getLoan().getCustomerCategory()
+                                    : CUSTOMER_CATEGORY
+                    );
+
+                    loanRequestModel.setTranchedDisbursementEnabled(request.getLoan().isTranchedDisbursementEnabled());
+                    loanRequestModel.setTrancheRepaymentStrategy(request.getLoan().getTrancheRepaymentStrategy());
+
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setEmails(mapper.writeValueAsString(notificationEmails));
                     loanRequestModel.setBaseInterestRate(request.getLoan().getBaseInterestRate() == null ? BigDecimal.ZERO : request.getLoan().getBaseInterestRate());
@@ -469,7 +486,7 @@ public class LoanService {
                  */
                     commonUtil.validateEquityContribution(product, request.getLoan(), loanRequestModel);
                     //validate disbursement details
-                    validateDisbursementDetail(request.getLoan());
+//                    validateDisbursementDetail(request.getLoan());
                     validateCurrency(request.getLoan(), product);
 
                     if (request.getLoan().getIsMoratoriumReq() && request.getLoan().getMoratoriumValue() <= 0)
@@ -482,11 +499,19 @@ public class LoanService {
                         setPenaltyOnLoan(product.getResponseData(), loanRequestModel);
                         loanRequest = loanRequestRepository.save(loanRequestModel);
 
+                        loanTranchePersistenceService.formulateAndPersistTranches(request, loanRequest);
+
                         if (request.getCharges() != null && !request.getCharges().isEmpty()) {
                             CommonUtil.validateChargeTaxes(request.getCharges(), product.getResponseData().getCode());
-                            chargeService.createChargesInBulkByLoanId(request.getCharges(),
-                                    loanRequest.getRequestId(), true,
-                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType()) ? AccountEventEnum.Restructuring : AccountEventEnum.Disbursement);
+                            List<ChargeResponseDto> persistedCharges = chargeService.createChargesInBulkByLoanId(
+                                    request.getCharges(),
+                                    loanRequest.getRequestId(),
+                                    true,
+                                    LoanRequestType.RESTRUCTURING.equals(request.getLoan().getLoanRequestType())
+                                            ? AccountEventEnum.Restructuring
+                                            : AccountEventEnum.Disbursement
+                            );
+                            loanTranchePersistenceService.allocateAndPersistChargeTaxSnapshots(loanRequest, persistedCharges);
                         }
                         loanResponseBody = commonUtil.getLoanResponseBodyDto(loanRequest, false);
                         if (request.getCollaterals() != null && !request.getCollaterals().isEmpty()) {
@@ -501,9 +526,17 @@ public class LoanService {
                         log.info("LoanService | createLoan | Exception: ", e);
                         throw e;
                     } catch (Exception e) {
-                        log.info("LoanService | createLoan | Oops! Something went wrong. Contact system administrator: " + e.getLocalizedMessage());
+                        Throwable rootCause = getRootCause(e);
+                        log.error(
+                                "LoanService | createLoan | Failed while persisting loan request. error={}, rootCauseType={}, rootCause={}",
+                                e.getMessage(),
+                                rootCause.getClass().getName(),
+                                rootCause.getMessage(),
+                                e
+                        );
+                        log.info("LoanService | createLoan | Oops! Something went wrong. Contact system administrator: " + rootCause.getMessage());
                         e.printStackTrace();
-                        throw new InternalErrorException(e.getLocalizedMessage());
+                        throw new InternalErrorException(rootCause.getMessage());
                     }
 
                     // Generate & persist in-app notification event and send email notifications to reviewers/approvers
@@ -629,8 +662,7 @@ public class LoanService {
             LoanCheckerRequestDto checkerRequestDto = createCheckerRequestDto();
 
             commonUtil.logLoanActivities(loanId, "INITIATED", "Individual loan request booking initiated by " + userProfile.getFirstname(), userProfile, "REVIEW", loanActivityRepository);
-
-
+            
             loanResponse = initiateDisbursementAndApproval(loanRequestModel, checkerRequestDto, auditMetaInfoDto);
 
             //Setup audit meta info
@@ -1881,9 +1913,10 @@ public class LoanService {
                         "Individual loan " + updatedLoanRequest.getLoanRequestType().toString() + " reviewed by " + userProfile.getFirstname(),
                         userProfile, "PERFORMING", loanActivityRepository);
 
-            } else if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
-                    (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-                existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+            } else if (shouldDeferApprovalDisbursement(existingLoanRequest)) {
+                if (existingLoanRequest.getDisburseDate() != null) {
+                    existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+                }
                 updatedLoanRequest = changeLoanObjectStatusToApproved(request.getApprovalStatus(), request.getApproverComment(), existingLoanRequest);
 
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
@@ -1926,6 +1959,17 @@ public class LoanService {
             throw new InternalErrorException("An error occurred: " + exception.getLocalizedMessage());
 
         }
+    }
+
+    private boolean shouldDeferApprovalDisbursement(LoanRequestModel existingLoanRequest) {
+        if (DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(existingLoanRequest.getDisburseMethod())
+                && existingLoanRequest.isTranchedDisbursementEnabled()) {
+            return true;
+        }
+
+        return disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod())
+                && existingLoanRequest.getDisburseDate() != null
+                && existingLoanRequest.getDisburseDate().compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0;
     }
 
     private void updateSupportingDocument(List<SupportingDocument> supportingDocuments, DocumentStatus status, String reviewerFullName, UserProfileDto userProfile) {
@@ -2627,6 +2671,14 @@ public class LoanService {
         status.setStatusDesc("Success");
         status.setStatusCode("0");
         return status;
+    }
+
+    private Throwable getRootCause(Throwable throwable) {
+        Throwable current = throwable;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     @Async
