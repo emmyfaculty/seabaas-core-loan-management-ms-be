@@ -6,7 +6,6 @@ import co.peerless.seabaas.dto.response.BatchStatusResponse;
 import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
-import co.peerless.seabaas.duplicate.prevention.DuplicatePrevention;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
@@ -299,8 +298,7 @@ public class InterestRateModificationController {
             )
     })
     @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
-    @PutMapping("/batch/{batchId}/review")
-    @DuplicatePrevention(cacheKey = "batchId")
+    @PutMapping("/batch/review")
     public ResponseEntity<ResponseBodyWrapperDto<String>> submit(
             @RequestBody @Valid BulkInterestUpdateReviewRequest request) {
         return ResponseEntity.ok(loanUpdateService.submitForApproval(request));
@@ -421,8 +419,7 @@ public class InterestRateModificationController {
             )
     })
     @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
-    @PostMapping("/batch/{batchId}/approve")
-    @DuplicatePrevention(cacheKey = "batchId")
+    @PostMapping("/batch/approve")
     public ResponseEntity<ResponseBodyWrapperDto<String>> approve(
             @RequestBody @Valid BulkInterestUpdateApprovalRequest request) {
         return ResponseEntity.ok(loanUpdateService.approveBatch(request));

@@ -74,7 +74,8 @@ public class AsyncInterestRateModificationService {
         updateBatchStatus(bulkLoanSummaryModel, userProfileDto, BulkUploadStatus.REJECTED.name());
     }
 
-
+    @Transactional
+    @Async
     public void processBatchApproval(BulkLoanSummaryModel bulkLoanSummaryModel,
                                      List<LoanInterestUploadModel> loanInterestUploadModels,
                                      UserProfileDto userProfileDto,

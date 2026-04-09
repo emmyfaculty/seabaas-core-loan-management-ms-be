@@ -392,63 +392,56 @@ public class InterestRateModificationService {
             int validCount = 0;
             int invalidCount = 0;
             for (LoanInterestRateDtoV2 dto : rows) {
+                if (dto.isValid()) {
+                    List<String> errors = new ArrayList<>();
 
-                loan = fetchLoan(dto.getLoanAccount());
+                    loan = fetchLoan(dto.getLoanAccount());
 
-                if (loan == null) {
-                    log.error("Loan account {} not found or not in DISBURSED status, skipping.", dto.getLoanAccount());
-                    dto.setValid(false);
-                    dto.setMessage("failed");
-                    dto.setReason("Loan account not found or not in DISBURSED status");
+                    if (loan == null) {
+                        log.error("Loan account {} not found or not in DISBURSED status, skipping.", dto.getLoanAccount());
+                        errors.add("Loan account not found or not in DISBURSED status");
+                        dto.setValid(false);
+                        dto.setMessage("failed");
+                        dto.setReason(String.join(";", errors));
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                        invalidCount++;
+                        continue;
+                    }
+
+                    // Validate interest rate limit and only proceed if valid
+                    validateMaxProductInterestLimitForBulkLoan(loan, dto.getNewInterestRate(), errors);
+
+                    // Moratorium
+                    try {
+                        validateInterestRateChange(loan, CommonUtil.businessDate(camsService), errors);
+                    } catch (Exception e) {
+                        errors.add(e.getMessage());
+                    }
+
+                    if (!errors.isEmpty()) {
+                        dto.setValid(false);
+                        dto.setMessage("failed");
+                        dto.setReason(String.join(";", errors));
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                        invalidCount++;
+                    } else {
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+
+                        validCount++;
+                    }
+
+                    systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
+                            "Request interest rate modification from " + loan.getInterestRate() + "to " + dto.getInterestRate(), "", "", "", loan.getLoanId().toString(),
+                            loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
+                            httpServletRequest);
+
+                    commonUtil.logLoanActivities(loan.getLoanId(), "INTEREST RATE MODIFICATION REQUEST",
+                            "Interest rate modification request initiated by " + userProfile.getFirstname(), userProfile,
+                            "REVIEW", loanActivityRepository);
+                }else{
                     persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
                     invalidCount++;
-                    continue;
                 }
-
-                // Validate interest rate limit and only proceed if valid
-                if (!validateMaxProductInterestLimitForBulkLoan(loan, dto.getNewInterestRate())) {
-                    log.warn("Skipping loan account {} due to interest rate validation failure.", loan.getLoanAccount());
-                    dto.setValid(false);
-                    dto.setMessage("failed");
-                    dto.setReason("Skipping loan account due to interest rate validation failure");
-                    persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
-                    invalidCount++;
-                    continue;
-                }
-
-                // Moratorium
-                LoanRateValidationResult validation =
-                        validateInterestRateChange(loan, CommonUtil.businessDate(camsService));
-
-                if (!validation.isValid()) {
-                    log.warn("Skipping loan account {} due to Moratorium validation failure.", loan.getLoanAccount());
-                    dto.setValid(false);
-                    dto.setMessage(validation.getMessage());
-                    dto.setReason(validation.getReason());
-                    persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
-                    invalidCount++;
-                    continue;
-                }
-
-                LoanInterestUploadModel loanInterestUploadModel = persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
-
-//                if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
-//                    RequestReviewDto requestReviewDto = new RequestReviewDto();
-//                    requestReviewDto.setApprovalStatus(LoanRequestReview.APPROVED);
-//                    requestReviewDto.setRequestId(loanInterestUploadModel.getRequestId());
-//                    automaticallyApproveInterestRate(requestReviewDto);
-//                }
-
-                validCount++;
-
-                systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
-                        "Request interest rate modification from " + loan.getInterestRate() + "to " + dto.getInterestRate(), "", "", "", loan.getLoanId().toString(),
-                        loan.getPrincipal().toString(), loan.getProductName(), loan.getCustomerNumber(), loan.getAcctNo(),
-                        httpServletRequest);
-
-                commonUtil.logLoanActivities(loan.getLoanId(), "INTEREST RATE MODIFICATION REQUEST",
-                        "Interest rate modification request initiated by " + userProfile.getFirstname(), userProfile,
-                        "REVIEW", loanActivityRepository);
             }
 
             updateBulkLoanSummary(summary, validCount, invalidCount, userProfile, creatorFullName);
@@ -488,41 +481,57 @@ public class InterestRateModificationService {
         bulkLoanSummaryRepository.save(summary);
     }
 
+    public void validateInterestRateChange(
+            LoanModel loan,
+            LocalDate businessDate, List<String> errors) {
+
+        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
+                .toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
+
+        // Rule 3: Interest rate change date must be after loan effective date
+        if (!businessDate.isAfter(loanEffectiveDate)) {
+            errors.add("Interest rate change date must be after loan effective date");
+        }
+
+        // Rule 4: Check moratorium
+        if (loan.getIsMoratoriumReq()) {
+            if (loan.getMoratoriumValue() != null && loan.getMoratoriumValue() > 0) {
+
+                LocalDate moratoriumEndDate = calculateMoratoriumEndDate(loan);
+
+                if (!businessDate.isAfter(moratoriumEndDate)) {
+                    errors.add("Loan is still within moratorium period until " + moratoriumEndDate);
+                }
+            }
+        }
+
+        LocalDate maturityDate = loan.getLoanMaturityDate().toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
+
+        if (businessDate.isAfter(maturityDate)) {
+            errors.add("Interest rate change date cannot be after loan maturity date");
+        }
+    }
+
     public LoanRateValidationResult validateInterestRateChange(
             LoanModel loan,
             LocalDate businessDate) {
 
         LoanRateValidationResult result = new LoanRateValidationResult();
 
-        LocalDate interestRateChangeDate = LocalDate.now();
+        LocalDate interestRateChangeDate = businessDate;
 
-        // Rule 1: Interest rate change date must equal business date
-        if (!interestRateChangeDate.equals(businessDate)) {
-
-            result.setValid(false);
-            result.setMessage("fail");
-            result.setReason("Interest rate change date must equal business date");
-
-            return result;
-        }
-
-        // Rule 2: Prevent backdating
-        if (interestRateChangeDate.isBefore(businessDate)) {
-
-            result.setValid(false);
-            result.setMessage("fail");
-            result.setReason("Back-dating interest rate change is not supported");
-
-            return result;
-        }
-
-        LocalDate loanDisbursedDate = loan.getDisburseDate()
+        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
+
         // Rule 3: Interest rate change date must be after loan effective date
-        if (!interestRateChangeDate.isAfter(loanDisbursedDate)) {
+        if (!interestRateChangeDate.isAfter(loanEffectiveDate)) {
 
             result.setValid(false);
             result.setMessage("fail");
@@ -548,9 +557,11 @@ public class InterestRateModificationService {
             }
         }
 
-        LocalDate maturityDate = calculateLoanMaturityDate(loan);
-        if (interestRateChangeDate.isAfter(maturityDate)) {
+        LocalDate maturityDate = loan.getLoanMaturityDate().toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
 
+        if (interestRateChangeDate.isAfter(maturityDate)) {
             result.setValid(false);
             result.setMessage("fail");
             result.setReason("Interest rate change date cannot be after loan maturity date");
@@ -564,38 +575,10 @@ public class InterestRateModificationService {
         return result;
     }
 
-    private LocalDate calculateLoanMaturityDate(LoanModel loan) {
-
-        LocalDate startDate = loan.getDisburseDate()
-                .toInstant()
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate();
-
-        int tenor = loan.getTenorValue();
-
-        LocalDate maturity = switch (loan.getTenorPeriod()) {
-            case DAYS -> startDate.plusDays(tenor);
-            case WEEKS -> startDate.plusWeeks(tenor);
-            case MONTHS -> startDate.plusMonths(tenor);
-            case YEARS -> startDate.plusYears(tenor);
-            default -> throw new IllegalStateException("Unsupported tenor period");
-        };
-
-        if (loan.getMoratoriumDuration() == MoratoriumDuration.NOT_INCLUDED_IN_LOAN) {
-
-            LocalDate moratoriumEnd = calculateMoratoriumEndDate(loan);
-
-            long extraDays = ChronoUnit.DAYS.between(startDate, moratoriumEnd);
-
-            maturity = maturity.plusDays(extraDays);
-        }
-
-        return maturity;
-    }
 
     private LocalDate calculateMoratoriumEndDate(LoanModel loan) {
 
-        LocalDate startDate = loan.getDisburseDate()
+        LocalDate startDate = loan.getInterestValueScheduledDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
@@ -646,6 +629,32 @@ public class InterestRateModificationService {
         loan.setInterestRate(newInterestRate);
         loanRepository.save(loan);
         log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
+    }
+
+    private void validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate, List<String> errors) {
+        Optional<ProductModel> productOpt = getProductForLoan(loan);
+
+        if (productOpt.isEmpty()) {
+            log.error("Product (ID: {}) is inactive or not found for loan account: {}", loan.getProductId(), loan.getLoanAccount());
+            errors.add("Product (ID: " + loan.getProductId() + ") is inactive or not found for loan account: " + loan.getLoanAccount());
+            return;
+        }
+        ProductModel product = productOpt.get();
+        log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
+
+        if (product.getMaxInterestRate() != null) {
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                log.error("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(), newInterestRate, product.getMaxInterestRate());
+                errors.add("Interest rate update failed for loan account: " + loan.getLoanAccount() + ". New rate " + newInterestRate + "% exceeds max allowed " + product.getMaxInterestRate() + "% for product");
+            }
+        } else {
+            if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                log.error("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(), newInterestRate, BigDecimal.ZERO);
+                errors.add("Interest rate update failed for loan account: " + loan.getLoanAccount() + ". New rate " + newInterestRate + "% exceeds max allowed " + BigDecimal.ZERO + "% for product");
+            }
+        }
     }
 
 
@@ -715,9 +724,9 @@ public class InterestRateModificationService {
 
 
     public ResponseBodyWrapperDto<Page<LoanInterestUploadModel>> getBatchRecords(
-                                                                                 BulkLoanSearchCriteria searchCriteria,
-                                                                                 boolean includeDeleted,
-                                                                                 Pageable pageable) {
+            BulkLoanSearchCriteria searchCriteria,
+            boolean includeDeleted,
+            Pageable pageable) {
         try {
             String batchId = searchCriteria.getBatchId();
             log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, filters: statuses={}, customerId={}, accountNumber={}, productName={}",
@@ -924,6 +933,21 @@ public class InterestRateModificationService {
                 throw new NotFoundException("Batch records does not exist");
             }
 
+            if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
+                bulkLoanSummaryModel.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+                bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
+                bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
+                bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
+
+                bulkLoanSummaryRepository.saveAndFlush(bulkLoanSummaryModel);
+
+                BulkInterestUpdateApprovalRequest approveRequestDto = new BulkInterestUpdateApprovalRequest();
+                approveRequestDto.setStatus(ApprovalStatus.APPROVE.name());
+                approveRequestDto.setBatchId(request.getBatchId());
+                approveRequestDto.setComment(request.getComment());
+                return approveBatch(approveRequestDto);
+            }
+
             loanInterestUploadModels.forEach(item ->
                     buildLoanInterestModelForReview(item, userProfile, actorFullName));
 
@@ -940,7 +964,7 @@ public class InterestRateModificationService {
         } catch (
                 Exception e) {
             log.error("Exception in submitForApproval: ", e);
-            throw new BadRequestException("Could not submit batch for approval. Please try again.");
+            throw e;
         }
     }
 
@@ -1075,7 +1099,7 @@ public class InterestRateModificationService {
     }
 
     private void buildLoanInterestModelsForDelete(List<LoanInterestUploadModel> loanInterestUploadModels,
-                                                         UserProfileDto userProfile, String actorFullName) {
+                                                  UserProfileDto userProfile, String actorFullName) {
         for (LoanInterestUploadModel loanInterestUploadModel : loanInterestUploadModels) {
             if (!Objects.equals(loanInterestUploadModel.getCreatedById(), userProfile.getId())) {
                 throw new BadRequestException("Deletion denied! You cannot delete a request that you did not initiate.");
@@ -1255,7 +1279,7 @@ public class InterestRateModificationService {
                         e.getMessage(), e);
             }
 
-            throw new BadRequestException("Could not approve batch. Please try again.");
+            throw ex;
         }
     }
 
