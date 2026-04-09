@@ -12,5 +12,6 @@ public enum LoanActivityState {
     PERFORMING,
     IN_ISSUE, //REJECTED
     IN_REVIEW, //PENDING
-    CANCELLED
+    CANCELLED,
+    PROCESSING
 }

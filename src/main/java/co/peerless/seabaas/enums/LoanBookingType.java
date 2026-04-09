@@ -5,5 +5,3 @@ public enum LoanBookingType {
     LIQUIDATION,
     INTEREST_RATE_MODIFICATION
 }
-
-

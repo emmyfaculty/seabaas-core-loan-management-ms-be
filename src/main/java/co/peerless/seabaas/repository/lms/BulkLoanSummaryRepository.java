@@ -1,5 +1,6 @@
 package co.peerless.seabaas.repository.lms;
 
+import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,4 +48,10 @@ public interface BulkLoanSummaryRepository extends JpaRepository<BulkLoanSummary
 
     @Query("SELECT COALESCE(SUM(b.failedCount), 0) FROM BulkLoanSummaryModel b")
     Long sumFailedCount();
+
+    Optional<BulkLoanSummaryModel> findByBatchIdAndStatusAndLoanBookingTypeAndIsDeletedFalse(String batchId, String status, LoanBookingType loanBookingType);
+
+    List<BulkLoanSummaryModel> findAllByStatusAndLoanBookingTypeAndIsDeletedFalse(String status, LoanBookingType loanBookingType);
+
+    Optional<BulkLoanSummaryModel> findByFileIdAndLoanBookingTypeAndIsDeletedFalse(String fileId, LoanBookingType loanBookingType);
 }

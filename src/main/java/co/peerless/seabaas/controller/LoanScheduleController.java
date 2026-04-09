@@ -8,6 +8,7 @@ import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.services.LoanRepaymentScheduleService;
 import co.peerless.seabaas.services.LoanRepaymentScheduleServiceV1;
+import co.peerless.seabaas.services.InterestRateModificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,11 +31,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -52,6 +50,7 @@ public class LoanScheduleController {
     private final LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
     private final HttpServletRequest httpServletRequest;
+    private final InterestRateModificationService loanUpdateService;
     String token = "Token";
 
 
@@ -63,12 +62,13 @@ public class LoanScheduleController {
     @Autowired
     public LoanScheduleController(
             LoanRepaymentScheduleService loanRepaymentScheduleService, LoanRepaymentScheduleServiceV1 loanRepaymentScheduleServiceV1,
-            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest) {
+            RetrieveUserDetailsService retrieveUserDetailsService, HttpServletRequest httpServletRequest, InterestRateModificationService loanUpdateService) {
         this.loanRepaymentScheduleServiceV1 = loanRepaymentScheduleServiceV1;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
         this.httpServletRequest = httpServletRequest;
         this.loanRepaymentScheduleService = loanRepaymentScheduleService;
 
+        this.loanUpdateService = loanUpdateService;
     }
 
     /**
@@ -187,34 +187,6 @@ public class LoanScheduleController {
     }
 
     /**
-     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
-     *
-     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
-     * .
-     *
-     * @param file This is of type Multipart.
-     *
-     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
-     **/
-    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
-                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
-    })
-    @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
-        List<LoanInterestRateDto> result = loanRepaymentScheduleService.updateBulkLoanInterestRates(file);
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", "0");
-        response.put("statusDesc", "Success, File is being processed");
-        response.put("data", result);
-
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
      * Defines an endpoint to update the interest rate of a loan using loanAccount and interestRate.
      *
      * This endpoint allows the user to input the loan and the new interest rate in the body.
@@ -233,7 +205,7 @@ public class LoanScheduleController {
     @PostMapping(value = "/single/interest-rate/request", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateRequest(@RequestBody LoanInterestRateDto loanInterestRateDto) {
 
-        return ResponseEntity.ok(loanRepaymentScheduleService.updateSingleInterestRate(loanInterestRateDto));
+        return ResponseEntity.ok(loanUpdateService.updateSingleInterestRate(loanInterestRateDto));
     }
 
     /**
@@ -255,6 +227,7 @@ public class LoanScheduleController {
     @PostMapping(value = "/single/interest-rate/review", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
 
-        return ResponseEntity.ok(loanRepaymentScheduleService.reviewSingleInterestRate(requestReviewDto));
+        return ResponseEntity.ok(loanUpdateService.reviewSingleInterestRate(requestReviewDto));
     }
+
 }
