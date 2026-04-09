@@ -2,6 +2,7 @@ package co.peerless.seabaas.util;
 
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import org.apache.commons.collections4.CollectionUtils;
 
@@ -9,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,7 +62,7 @@ public final class LoanTrancheValidationUtil {
         tranches.sort(Comparator.comparing(LoanDto.DisbursementTranche::getTranchId));
 
         validateTrancheIds(tranches);
-        validateTrancheDates(tranches, businessDate);
+        validateTrancheDates(tranches, businessDate, loan.getTenorValue(), loan.getTenorPeriod());
         validateTrancheAmountsAndNormalizePercentages(tranches, loan.getPrincipal());
     }
 
@@ -96,8 +98,15 @@ public final class LoanTrancheValidationUtil {
         }
     }
 
-    private static void validateTrancheDates(List<LoanDto.DisbursementTranche> tranches, LocalDate businessDate) {
+    private static void validateTrancheDates(
+            List<LoanDto.DisbursementTranche> tranches,
+            LocalDate businessDate,
+            Integer tenorValue,
+            LoanTenorPeriod tenorPeriod
+    ) {
         LocalDate previousDate = null;
+        LocalDateTime firstTrancheDateTime = null;
+        LocalDateTime lastTrancheDateTime = null;
 
         for (LoanDto.DisbursementTranche tranche : tranches) {
             if (tranche.getScheduledDisbursementDate() == null) {
@@ -118,6 +127,34 @@ public final class LoanTrancheValidationUtil {
             }
 
             previousDate = trancheDate;
+
+            LocalDateTime trancheDateTime = toLocalDateTime(tranche.getScheduledDisbursementDate());
+            if (firstTrancheDateTime == null) {
+                firstTrancheDateTime = trancheDateTime;
+            }
+            lastTrancheDateTime = trancheDateTime;
+        }
+
+        if (firstTrancheDateTime == null || lastTrancheDateTime == null) {
+            return;
+        }
+
+        if (tenorValue == null || tenorValue <= 0) {
+            throw new BadRequestException("Tenor value must be greater than zero when tranche disbursement is enabled");
+        }
+
+        if (tenorPeriod == null) {
+            throw new BadRequestException("Tenor period is required when tranche disbursement is enabled");
+        }
+
+        LocalDateTime latestAllowedLastTrancheDate = addTenor(firstTrancheDateTime, tenorValue, tenorPeriod);
+        if (lastTrancheDateTime.isAfter(latestAllowedLastTrancheDate)) {
+            throw new BadRequestException(String.format(
+                    "Last tranche scheduled disbursement date cannot exceed the loan tenor. FirstTrancheDate=%s, MaxAllowedLastTrancheDate=%s, LastTrancheDate=%s",
+                    firstTrancheDateTime.toLocalDate(),
+                    latestAllowedLastTrancheDate.toLocalDate(),
+                    lastTrancheDateTime.toLocalDate()
+            ));
         }
     }
 
@@ -174,5 +211,19 @@ public final class LoanTrancheValidationUtil {
 
     private static LocalDate toLocalDate(Timestamp timestamp) {
         return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    private static LocalDateTime toLocalDateTime(Timestamp timestamp) {
+        return timestamp.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    private static LocalDateTime addTenor(LocalDateTime startDate, Integer tenorValue, LoanTenorPeriod tenorPeriod) {
+        return switch (tenorPeriod) {
+            case HOURS -> startDate.plusHours(tenorValue);
+            case DAYS -> startDate.plusDays(tenorValue);
+            case WEEKS -> startDate.plusWeeks(tenorValue);
+            case MONTHS -> startDate.plusMonths(tenorValue);
+            case YEARS -> startDate.plusYears(tenorValue);
+        };
     }
 }
