@@ -650,6 +650,7 @@ public class LoanLiquidationService {
                 } else {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
                             loanLiquidationModel.getAllocationType());
+                    
                     // IMPORTANT: this is not a "loan modification" schedule; we want to preserve existing due dates.
                     loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
                             isPrincipalOutstandingOnly(loanLiquidationModel),
