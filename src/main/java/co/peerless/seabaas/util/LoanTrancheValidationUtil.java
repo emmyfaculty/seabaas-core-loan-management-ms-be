@@ -3,6 +3,7 @@ package co.peerless.seabaas.util;
 import co.peerless.seabaas.dto.LoanDto;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
+import co.peerless.seabaas.enums.TrancheRepaymentStrategy;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import org.apache.commons.collections4.CollectionUtils;
 
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -56,6 +58,14 @@ public final class LoanTrancheValidationUtil {
             throw new BadRequestException(
                     "Disbursement method must be SCHEDULED_DISBURSEMENT_DATE when disbursement tranches are supplied"
             );
+        }
+
+        if (loan.getTrancheRepaymentStrategy() == null) {
+            throw new BadRequestException("Tranche repayment strategy is required when tranche disbursement is enabled");
+        }
+
+        if (!Arrays.asList(TrancheRepaymentStrategy.values()).contains(loan.getTrancheRepaymentStrategy())) {
+            throw new BadRequestException("Invalid tranche repayment strategy supplied");
         }
 
         List<LoanDto.DisbursementTranche> tranches = new ArrayList<>(loan.getDisbursementTranches());
