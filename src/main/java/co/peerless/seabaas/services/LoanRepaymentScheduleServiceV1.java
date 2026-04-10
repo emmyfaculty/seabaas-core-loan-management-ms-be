@@ -1824,6 +1824,54 @@ public class LoanRepaymentScheduleServiceV1 {
         this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
     }
 
+    public void updateLoanRepaymentScheduleForInterestOnlyLiquidation(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
+                                                                      LoanModel loanDetails, LocalDate startDate,
+                                                                      boolean moveAccrualsToNewSchedule) {
+        if (moveAccrualsToNewSchedule && !loanRepaymentSchedule.isEmpty()) {
+            BigDecimal totalInterestOnLoan = this.loanRepaymentScheduleRepository.getAccruedInterestSum(loanId);
+            loanRepaymentSchedule.get(0).setAccuredInterest(totalInterestOnLoan == null ? BigDecimal.ZERO : totalInterestOnLoan);
+        } else if (!loanRepaymentSchedule.isEmpty()) {
+            loanRepaymentSchedule.get(0).setAccuredInterest(BigDecimal.ZERO);
+        }
+
+        this.loanRepaymentScheduleRepository.deleteNonFullyPaidByLoanId(loanId);
+
+        List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
+        for (LoanRepaymentScheduleDto dto : loanRepaymentSchedule) {
+            LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
+            model.setGracePeriod(dto.getGracePeriod());
+            model.setDueDate(dto.getDueDate());
+            model.setScheduleStartDate(dto.getScheduleStartDate());
+            model.setTotalAmount(dto.getTotalAmount());
+            model.setPrincipal(dto.getPrincipal());
+            model.setInterest(dto.getInterest());
+            model.setPaymentStatus(dto.getPaymentStatus());
+            model.setLoanStatus(dto.getLoanStatus());
+            model.setCreatedBy(dto.getCreatedBy());
+            model.setCreatedById(dto.getCreatedById());
+            model.setDateCreated(dto.getDateCreated());
+            model.setLastModifiedBy(dto.getLastModifiedBy());
+            model.setLastModifiedById(dto.getLastModifiedById());
+            model.setLastModifiedDate(dto.getLastModifiedDate());
+            model.setLoanId(dto.getLoanId());
+            model.setCurrency(dto.getCurrency());
+            model.setTenantId(dto.getTenantId());
+            model.setOpeningPrincipalBalance(dto.getOpeningPrincialBalance());
+            model.setOutstandingPrincipalBalance(dto.getOutstandingPrincialBalance());
+            model.setInterestAccrued(dto.getAccuredInterest());
+            model.setDeferredInterest(dto.getDeferredInterest());
+            model.setPeriodsInDay(dto.getPeriodsInDay());
+            model.setTotalOutstandingBalance(dto.getTotalOutstandingBalance());
+            if (loanDetails.getIsMoratoriumReq()) {
+                loanDetails.setMoratoriumExpiryDate(startDate);
+                this.loanRepository.save(loanDetails);
+            }
+            loanRepaymentScheduleModels.add(model);
+        }
+
+        this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+    }
+
     private void updateLoanRepaymentScheduleForModification(UUID loanId, List<LoanRepaymentScheduleDto> newSchedule,
                                                             LoanModel loanDetails, LocalDate startDate,
                                                             boolean moveAccrualsToNewSchedule) {
