@@ -40,9 +40,9 @@ public class DisbursementTrancheResponseDto {
     public static class DisbursementTranch {
         private UUID id;
         private Integer tranchId;
-        private Integer percentage;
+        private BigDecimal percentage;
         private BigDecimal amount;
-        private String scheduledDisbursementDate;
+        private LocalDateTime scheduledDisbursementDate;
         private String createdBy;
         private UUID createdById;
         private LocalDateTime dateCreated;
