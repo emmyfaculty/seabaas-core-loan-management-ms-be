@@ -56,8 +56,33 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Transactional
     @Modifying
-    @Query("Update LoanRepaymentScheduleModel set isDeleted = true where loanId = ?1 and paymentStatus != 'PAID' and paymentStatus != 'PARTIALLY_PAID' and paymentStatus != 'LATE'")
+    @Query("""
+            Update LoanRepaymentScheduleModel
+            set isDeleted = true
+            where loanId = ?1
+              and (
+                    paymentStatus is null
+                    or (
+                        paymentStatus != 'PAID'
+                        and paymentStatus != 'PARTIALLY_PAID'
+                        and paymentStatus != 'LATE'
+                    )
+              )
+            """)
     void deleteByLoanId(UUID loanId);
+
+    @Transactional
+    @Modifying
+    @Query("""
+            Update LoanRepaymentScheduleModel
+            set isDeleted = true
+            where loanId = ?1
+              and (
+                    paymentStatus is null
+                    or paymentStatus NOT IN ('PAID', 'FULL_LIQUIDATION', 'RESCHEDULED')
+              )
+            """)
+    void deleteNonFullyPaidByLoanId(UUID loanId);
 
     @Transactional
     @Modifying
@@ -84,7 +109,16 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and isDeleted = false order by dueDate desc limit 1")
     LoanRepaymentScheduleModel findLastRepaymentSchedule(UUID loanId);
 
-    @Query("select sum(interestAccrued) from LoanRepaymentScheduleModel where paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED') and loanId = ?1 and isDeleted = false")
+    @Query("""
+            select sum(interestAccrued)
+            from LoanRepaymentScheduleModel
+            where loanId = ?1
+              and isDeleted = false
+              and (
+                    paymentStatus is null
+                    or paymentStatus NOT IN ('PAID', 'PART_LIQUIDATION', 'FULL_LIQUIDATION', 'RESCHEDULED')
+              )
+            """)
     BigDecimal getAccruedInterestSum(UUID loanId);
 
     @Query("from LoanRepaymentScheduleModel where loanId = ?1 and paymentStatus = ?2 and isDeleted = false order by dueDate asc")
@@ -125,15 +159,18 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
     @Query("""
             SELECT s FROM LoanRepaymentScheduleModel s
-            WHERE (s.paymentStatus NOT IN ('PAID', 'RESCHEDULED')
-                OR s.loanStatus <> 'NOT_DUE')
+            WHERE (
+                    s.paymentStatus is null
+                    OR s.paymentStatus NOT IN ('PAID', 'RESCHEDULED')
+                    OR s.loanStatus is null
+                    OR s.loanStatus <> 'NOT_DUE'
+            )
             AND s.interestAccrued IS NOT NULL
             AND s.interestAccrued <> 0
             AND s.loanId = :loanId
             AND s.isDeleted = false
             ORDER BY s.dueDate ASC
-            """
-    )
+            """)
     Optional<List<LoanRepaymentScheduleModel>> findAllDueAndUnpaidScheduleWithInterestAccruedByLoanId( @Param("loanId") UUID loanId);
 
 }

@@ -596,52 +596,65 @@ public class LoanLiquidationService {
                 remainingPrincipalAfterLiquidation = BigDecimal.ZERO;
             }
 
-            //Interest-only liquidation is not expected to generate a new repayment schedule
-            if (!loanLiquidationModel.getAllocationType()
-                    .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)) {
+            // Get a copy of LoanModel for generating repayment schedule
+            LoanModel loanCopy = new LoanModel();
+            modelMapper.map(loan, loanCopy);
+            log.info("New principal {}", remainingPrincipalAfterLiquidation);
 
-                // Get a copy of LoanModel for generating repayment schedule
-                LoanModel loanCopy = new LoanModel();
-                modelMapper.map(loan, loanCopy);
-                log.info("New principal {}", remainingPrincipalAfterLiquidation);
-
-                loanCopy.setPrincipal(roundBigDecimalAmount(remainingPrincipalAfterLiquidation));
-                // This is the number of repayments that are not yet due
-                loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
-                loanCopy.setEquityContributionRequired(false);
-                loanCopy.setEquityContribution(null);
-                // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
-                // so partial liquidation recomputes amounts without shifting/removing installments.
+            loanCopy.setPrincipal(roundBigDecimalAmount(remainingPrincipalAfterLiquidation));
+            // This is the number of repayments that are not yet due
+            loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
+            loanCopy.setEquityContributionRequired(false);
+            loanCopy.setEquityContribution(null);
+            // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
+            // so partial liquidation recomputes amounts without shifting/removing installments.
 //            if (loanOutstandingBalanceDto.getNextRepaymentDate() != null) {
 //                loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getNextRepaymentDate());
 //            } else {
 //            loanCopy.setRepaymentStartDate(loanOutstandingBalanceDto.getLastDueDate());
 //            }
-                loanCopy.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
+            loanCopy.setLoanRequestType(LoanRequestType.PARTIAL_LIQUIDATION);
 
-                //In case the partial liquidation fully liquidates the loan
-                if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
-                    persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
-                    closeOffLoan(loan, LoanRequestType.PARTIAL_LIQUIDATION);
+            //In case the partial liquidation fully liquidates the loan
+            if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
+                persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+                closeOffLoan(loan, LoanRequestType.PARTIAL_LIQUIDATION);
 
-                } else if (loanCopy.getTenorValue() > 0) {
-                    if (PartialLiquidationAllocationType.DEFAULT_ORDERED.equals(loanLiquidationModel.getAllocationType())) {
-                        log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
-                        List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                                .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
-                        updateFutureRepaymentScheduleInPlace(
-                                loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
-                                recalculatedSchedule,
-                                userProfileDto
+            } else if (loanCopy.getTenorValue() > 0) {
+                if (PartialLiquidationAllocationType.DEFAULT_ORDERED.equals(loanLiquidationModel.getAllocationType())) {
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
+                    List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
+                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                    updateFutureRepaymentScheduleInPlace(
+                            loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
+                            recalculatedSchedule,
+                            userProfileDto
                         );
-                    } else {
-                        log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
-                        // IMPORTANT: this is not a "loan modification" schedule; we want to preserve existing due dates.
-                        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
-                                isPrincipalOutstandingOnly(loanLiquidationModel),
-                                BigDecimal.ZERO
-                        );
-                    }
+                } else if (PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
+                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
+                            loanCopy,
+                            true,
+                            false,
+                            true,
+                            true,
+                            BigDecimal.ZERO
+                    );
+                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
+                            loan.getLoanId(),
+                            regeneratedSchedule,
+                            loanCopy,
+                            LocalDate.now(),
+                            true
+                    );
+                } else {
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
+                            loanLiquidationModel.getAllocationType());
+                    // IMPORTANT: this is not a "loan modification" schedule; we want to preserve existing due dates.
+                    loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
+                            isPrincipalOutstandingOnly(loanLiquidationModel),
+                            BigDecimal.ZERO
+                    );
                 }
             }
 
@@ -768,6 +781,7 @@ public class LoanLiquidationService {
 
         loanRepaymentScheduleRepository.saveAll(futureSchedules);
     }
+
 
     private boolean isEligibleForUpdate(LoanRepaymentScheduleModel schedule) {
         return isScheduleExpired(schedule) || LoanRepaymentStatus.LATE.equals(schedule.getPaymentStatus()) ||
@@ -1483,33 +1497,31 @@ public class LoanLiquidationService {
             }
 
             BigDecimal interestAccrued = defaultIfNull(schedule.getInterestAccrued());
-            BigDecimal totalInterest = defaultIfNull(schedule.getInterest());
             BigDecimal interestPaid = defaultIfNull(schedule.getInterestPaid());
             BigDecimal totalAmountPaid = defaultIfNull(schedule.getTotalAmountPaid());
             BigDecimal totalAmount = defaultIfNull(schedule.getTotalAmount());
             BigDecimal totalPenaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
             BigDecimal totalPenalty = defaultIfNull(schedule.getPenalty());
 
-            // Outstanding interest
-            BigDecimal outstandingInterest = totalInterest.subtract(interestPaid);
-
             // Skip if nothing to pay
-            if (outstandingInterest.compareTo(BigDecimal.ZERO) <= 0) {
+            if (interestAccrued.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
 
             // Amount to apply
-            BigDecimal amountToApply = remainingRepayment.min(outstandingInterest);
+            BigDecimal amountToApply = remainingRepayment.min(interestAccrued);
 
             // Update values
             interestPaid = interestPaid.add(amountToApply);
             totalAmountPaid = totalAmountPaid.add(amountToApply);
+            interestAccrued = interestAccrued.subtract(amountToApply).max(BigDecimal.ZERO);
 
             // Reduce remaining repayment
             remainingRepayment = remainingRepayment.subtract(amountToApply);
 
             // Persist updates back to entity
             schedule.setInterestPaid(interestPaid);
+            schedule.setInterestAccrued(interestAccrued);
             schedule.setTotalAmountPaid(totalAmountPaid);
             schedule.setLastModifiedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
             schedule.setLastModifiedById(userProfileDto.getId());
