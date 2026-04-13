@@ -691,16 +691,17 @@ public class LoanRepaymentScheduleServiceV1 {
                             finalPrincipal = loanPrincipal.subtract(totalPrincipalPaid);
                         }
 
-                        dto.setInterest(BigDecimal.ZERO);
+                        dto.setInterest(roundBigDecimalAmount(interestThis));
                         dto.setPrincipal(roundBigDecimalAmount(finalPrincipal));
                         dto.setTotalAmount(roundBigDecimalAmount(finalPrincipal));
-                        dto.setDeferredInterest(roundBigDecimalAmount(interestThis));
+                        dto.setDeferredInterest(BigDecimal.ZERO);
                         dto.setTotalOutstandingBalance(roundBigDecimalAmount(finalPrincipal));
 
                         outstandingBalance = outstandingBalance.add(interestThis).subtract(finalPrincipal);
                         amortizationBalance = amortizationBalance.subtract(finalPrincipal);
                         totalPrincipalPaid = totalPrincipalPaid.add(finalPrincipal);
                         dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                     case Principal_only -> {
                         dto.setInterest(roundBigDecimalAmount(interestThis));
@@ -709,6 +710,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setDeferredInterest(BigDecimal.ZERO);
                         dto.setTotalOutstandingBalance(BigDecimal.ZERO);
                         dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                     case Principal_and_interest -> {
                         if (isMoratoriumIncludedInLoan) {
@@ -724,6 +726,7 @@ public class LoanRepaymentScheduleServiceV1 {
 
                         outstandingBalance = outstandingBalance.add(interestThis);
                         dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                 }
             } else {
@@ -1000,15 +1003,16 @@ public class LoanRepaymentScheduleServiceV1 {
                             finalPrincipal = amortizationBalance;
                         }
 
-                        dto.setInterest(BigDecimal.ZERO);
+                        dto.setInterest(roundBigDecimalAmount(interestThis));
                         dto.setPrincipal(roundBigDecimalAmount(finalPrincipal));
                         dto.setTotalAmount(roundBigDecimalAmount(finalPrincipal));
-                        dto.setDeferredInterest(roundBigDecimalAmount(interestThis));
+                        dto.setDeferredInterest(BigDecimal.ZERO);
                         dto.setTotalOutstandingBalance(roundBigDecimalAmount(finalPrincipal));
 
                         outstandingBalance = outstandingBalance.add(interestThis).subtract(finalPrincipal);
                         amortizationBalance = amortizationBalance.subtract(finalPrincipal);
                         dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                     case Principal_only -> {
                         dto.setInterest(roundBigDecimalAmount(interestThis));
@@ -1017,6 +1021,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setDeferredInterest(BigDecimal.ZERO);
                         dto.setTotalOutstandingBalance(BigDecimal.ZERO);
                         dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                     case Principal_and_interest, None -> {
                         if (isMoratoriumIncludedInLoan) {
@@ -1031,6 +1036,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         dto.setLoanStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                         outstandingBalance = outstandingBalance.add(interestThis);
                         dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                        loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                     }
                 }
             } else {
@@ -1296,15 +1302,16 @@ public class LoanRepaymentScheduleServiceV1 {
                                 principalThis = amortizationBalance;
                             }
 
-                            dto.setInterest(BigDecimal.ZERO);
+                            dto.setInterest(roundBigDecimalAmount(interestThis));
                             dto.setPrincipal(roundBigDecimalAmount(principalThis));
                             dto.setTotalAmount(roundBigDecimalAmount(principalThis));
-                            dto.setDeferredInterest(roundBigDecimalAmount(interestThis));
+                            dto.setDeferredInterest(BigDecimal.ZERO);
                             dto.setTotalOutstandingBalance(roundBigDecimalAmount(principalThis));
 
                             outstandingBalance = outstandingBalance.add(interestThis).subtract(principalThis);
                             amortizationBalance = amortizationBalance.subtract(principalThis);
                             dto.setOutstandingPrincialBalance(i == totalPeriods - 1 ? BigDecimal.ZERO : roundBigDecimalAmount(amortizationBalance));
+                            loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                         }
                         case Principal_only -> {
                             dto.setInterest(roundBigDecimalAmount(interestThis));
@@ -1313,6 +1320,7 @@ public class LoanRepaymentScheduleServiceV1 {
                             dto.setDeferredInterest(BigDecimal.ZERO);
                             dto.setTotalOutstandingBalance(BigDecimal.ZERO);
                             dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                            loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                         }
                         case Principal_and_interest -> {
                             if (isMoratoriumIncludedInLoan) {
@@ -1327,6 +1335,7 @@ public class LoanRepaymentScheduleServiceV1 {
                             dto.setLoanStatus(LoanRepaymentStatus.PAYMENT_HOLIDAY);
                             outstandingBalance = outstandingBalance.add(interestThis);
                             dto.setOutstandingPrincialBalance(roundBigDecimalAmount(amortizationBalance));
+                            loanDetails.setMoratoriumExpiryDate(dto.getDueDate());
                         }
                     }
                 } else {
@@ -1894,13 +1903,12 @@ public class LoanRepaymentScheduleServiceV1 {
                 model.setDeferredInterest(dto.getDeferredInterest());
                 model.setPeriodsInDay(dto.getPeriodsInDay());
                 model.setTotalOutstandingBalance(dto.getTotalOutstandingBalance());
-                if (loanDetails.getIsMoratoriumReq()) {
-                    loanDetails.setMoratoriumExpiryDate(startDate);
-                    this.loanRepository.save(loanDetails);
-                }
                 loanRepaymentScheduleModels.add(model);
             }
             this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+            if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumExpiryDate() != null) {
+                this.loanRepository.save(loanDetails);
+            }
             return;
         }
 
@@ -1911,7 +1919,6 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentSchedule.get(0).setAccuredInterest(BigDecimal.ZERO);
         }
         this.loanRepaymentScheduleRepository.deleteByLoanId(loanId);
-
 
         List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>();
         for (LoanRepaymentScheduleDto LoanRepaymentScheduleDto : loanRepaymentSchedule) {
@@ -1943,13 +1950,12 @@ public class LoanRepaymentScheduleServiceV1 {
             loanRepaymentScheduleModel.setDeferredInterest(LoanRepaymentScheduleDto.getDeferredInterest());
             loanRepaymentScheduleModel.setPeriodsInDay(LoanRepaymentScheduleDto.getPeriodsInDay());
             loanRepaymentScheduleModel.setTotalOutstandingBalance(LoanRepaymentScheduleDto.getTotalOutstandingBalance());
-            if (loanDetails.getIsMoratoriumReq()) {
-                loanDetails.setMoratoriumExpiryDate(startDate);
-                this.loanRepository.save(loanDetails);
-            }
             loanRepaymentScheduleModels.add(loanRepaymentScheduleModel);
         }
         this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+        if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumExpiryDate() != null) {
+            this.loanRepository.save(loanDetails);
+        }
     }
 
     public void updateLoanRepaymentScheduleForInterestOnlyLiquidation(UUID loanId, List<LoanRepaymentScheduleDto> loanRepaymentSchedule,
@@ -1990,14 +1996,13 @@ public class LoanRepaymentScheduleServiceV1 {
             model.setDeferredInterest(dto.getDeferredInterest());
             model.setPeriodsInDay(dto.getPeriodsInDay());
             model.setTotalOutstandingBalance(dto.getTotalOutstandingBalance());
-            if (loanDetails.getIsMoratoriumReq()) {
-                loanDetails.setMoratoriumExpiryDate(startDate);
-                this.loanRepository.save(loanDetails);
-            }
             loanRepaymentScheduleModels.add(model);
         }
 
         this.loanRepaymentScheduleRepository.saveAll(loanRepaymentScheduleModels);
+        if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumExpiryDate() != null) {
+            this.loanRepository.save(loanDetails);
+        }
     }
 
     private void updateLoanRepaymentScheduleForModification(UUID loanId, List<LoanRepaymentScheduleDto> newSchedule,
@@ -2042,13 +2047,12 @@ public class LoanRepaymentScheduleServiceV1 {
             model.setDeferredInterest(dto.getDeferredInterest());
             model.setPeriodsInDay(dto.getPeriodsInDay());
             model.setTotalOutstandingBalance(dto.getTotalOutstandingBalance());
-            if (loanDetails.getIsMoratoriumReq()) {
-                loanDetails.setMoratoriumExpiryDate(startDate);
-                this.loanRepository.save(loanDetails);
-            }
             models.add(model);
         }
         this.loanRepaymentScheduleRepository.saveAll(models);
+        if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumExpiryDate() != null) {
+            this.loanRepository.save(loanDetails);
+        }
     }
 
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentSchedule(RepaymentScheduleRequestDto request,
@@ -2993,6 +2997,7 @@ public class LoanRepaymentScheduleServiceV1 {
         int adjustedDay = Math.min(targetDay, maxDay);
         return date.withDayOfMonth(adjustedDay);
     }
+
 
     private boolean isNotDueSchedule(LoanRepaymentScheduleModel schedule) {
         LoanRepaymentStatus effectiveStatus = schedule.getPaymentStatus() != null
