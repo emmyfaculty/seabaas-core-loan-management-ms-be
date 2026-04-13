@@ -54,9 +54,9 @@ public final class LoanTrancheValidationUtil {
             throw new BadRequestException("At least one tranche must be provided when tranche disbursement is enabled");
         }
 
-        if (!DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(loan.getDisburseMethod())) {
+        if (!DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(loan.getDisburseMethod())) {
             throw new BadRequestException(
-                    "Disbursement method must be SCHEDULED_DISBURSEMENT_DATE when disbursement tranches are supplied"
+                    "Disbursement method must be TRANCHE_DISBURSEMENT when disbursement tranches are supplied"
             );
         }
 

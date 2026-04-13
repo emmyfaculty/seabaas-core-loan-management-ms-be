@@ -389,6 +389,7 @@ public class LoanService {
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
                     Timestamp bookingDate = Timestamp.valueOf(LocalDate.parse(businessData.getDate()).atTime(LocalTime.now()));
                     loanRequestModel.setBookingDate(bookingDate);
+                    loanRequestModel.setDisburseMethod(request.getLoan().getDisburseMethod());
                     loanRequestModel.setCustomerCategory(
                             request.getLoan().getCustomerCategory() != null && !request.getLoan().getCustomerCategory().isBlank()
                                     ? request.getLoan().getCustomerCategory()
@@ -1962,8 +1963,7 @@ public class LoanService {
     }
 
     private boolean shouldDeferApprovalDisbursement(LoanRequestModel existingLoanRequest) {
-        if (DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(existingLoanRequest.getDisburseMethod())
-                && existingLoanRequest.isTranchedDisbursementEnabled()) {
+        if (DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(existingLoanRequest.getDisburseMethod())) {
             return true;
         }
 
@@ -1993,9 +1993,10 @@ public class LoanService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         existingLoanRequest.setCreatedById(userProfile.getId());
         existingLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
-        if (disbursementMethodService.isDisbursementDateRequired(existingLoanRequest.getDisburseMethod()) &&
-                (existingLoanRequest.getDisburseDate()).compareTo(Timestamp.valueOf(LocalDateTime.now())) > 0) {
-            existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+        if (shouldDeferApprovalDisbursement(existingLoanRequest)) {
+            if (existingLoanRequest.getDisburseDate() != null) {
+                existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
+            }
             existingLoanRequest.setStatus(LoanStatus.APPROVED);
             disbursements = commonUtil.approveAndUpdateTranches(existingLoanRequest);
             existingLoanRequest.setTranches(disbursements);

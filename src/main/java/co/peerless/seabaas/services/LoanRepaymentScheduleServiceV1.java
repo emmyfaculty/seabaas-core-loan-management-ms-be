@@ -13,6 +13,7 @@ import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
+import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.LoanCustomTenorPeriod;
 import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
@@ -233,6 +234,51 @@ public class LoanRepaymentScheduleServiceV1 {
                 false, moveAccrualsToNewSchedule, loanDetails.getPrincipal());
     }
 
+    public List<LoanRepaymentScheduleDto> generateLoanRepaymentScheduleForTrancheDisbursement(
+            UUID loanId,
+            BigDecimal newlyDisbursedAmount
+    ) {
+        LoanModel loanDetails = loanRepository.findById(loanId)
+                .orElseThrow(() -> new NotFoundException("Loan not found"));
+
+        if (!loanDetails.isTranchedDisbursementEnabled()) {
+            return generateLoanRepaymentSchedule(loanId, false, false, false, false);
+        }
+
+        List<LoanRepaymentScheduleModel> existingSchedules =
+                loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId);
+
+        BigDecimal disbursedAmount = loanTranchRepository.findAllByLoanId(loanId).stream()
+                .filter(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()))
+                .map(LoanTranchModel::getAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (existingSchedules.isEmpty()) {
+            return generateLoanRepaymentSchedule(
+                    loanDetails,
+                    false,
+                    false,
+                    false,
+                    false,
+                    disbursedAmount
+            );
+        }
+
+        LoanOutstandingBalanceDto outstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanDetails, true);
+        BigDecimal recalculationPrincipal = outstandingBalanceDto.getTotalPrincipalOwed()
+                .add(newlyDisbursedAmount == null ? BigDecimal.ZERO : newlyDisbursedAmount);
+
+        return generateLoanRepaymentSchedule(
+                loanDetails,
+                false,
+                true,
+                false,
+                true,
+                recalculationPrincipal
+        );
+    }
+
 
     public List<LoanRepaymentScheduleDto> generateLoanRepaymentSchedule(LoanModel loanDetails,
                                                                         Boolean isLoanRequest,
@@ -262,8 +308,8 @@ public class LoanRepaymentScheduleServiceV1 {
         ScheduleGenerationContext scheduleContext;
 
         if (isLoanModification) {
-            boolean isRestructuring = LoanRequestType.RESTRUCTURING.equals(loanDetails.getLoanRequestType());
-            boolean isModification = LoanRequestType.MODIFICATION.equals(loanDetails.getLoanRequestType());
+            boolean isTrancheScheduleRegeneration = loanDetails.isTranchedDisbursementEnabled()
+                    && LoanRequestType.BOOKING.equals(loanDetails.getLoanRequestType());
             // Determine cycle anchor for modification (use repaymentStartDate with fallback)
             LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
 
@@ -293,14 +339,18 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             // Validate not during moratorium
-            if (loanDetails.getIsMoratoriumReq() != null && loanDetails.getIsMoratoriumReq()) {
+            if (!isTrancheScheduleRegeneration
+                    && loanDetails.getIsMoratoriumReq() != null
+                    && loanDetails.getIsMoratoriumReq()) {
                 throw new BadRequestException(
                         "Loan modification during active moratorium period is not supported"
                 );
             }
 
             // Validate not using custom/slab schedules
-            if (loanDetails.getIsSlab() != null && loanDetails.getIsSlab()) {
+            if (!isTrancheScheduleRegeneration
+                    && loanDetails.getIsSlab() != null
+                    && loanDetails.getIsSlab()) {
                 throw new BadRequestException(
                         "Loan modification not supported for custom slab-based schedules. " +
                                 "Use the custom date range mechanism for modifications."
