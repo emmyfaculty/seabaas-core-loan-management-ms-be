@@ -72,6 +72,9 @@ public class LoanTranchePersistenceService {
     public Collection<LoanTranchModel> formulateLoanTranchModels(RequestBodyWrapperDto request, LoanRequestModel loanRequest) {
         List<LoanTranchModel> trancheModels = new ArrayList<>();
         UserProfileDto userProfile = getCurrentUserProfile();
+        var disbursementMethod = request != null && request.getLoan() != null && request.getLoan().getDisburseMethod() != null
+                ? request.getLoan().getDisburseMethod()
+                : loanRequest.getDisburseMethod();
 
         for (LoanDto.DisbursementTranche tranche : request.getLoan().getDisbursementTranches()) {
             LoanTranchModel trancheModel = new LoanTranchModel();
@@ -84,7 +87,7 @@ public class LoanTranchePersistenceService {
             trancheModel.setPercentage(tranche.getPercentage());
 
             trancheModel.setApplicableTranchMethod(loanRequest.getApplicableTranchMethod());
-            trancheModel.setDisburseMethod(loanRequest.getDisburseMethod());
+            trancheModel.setDisburseMethod(disbursementMethod);
 
             trancheModel.setScheduledDisbursementDate(
                     tranche.getScheduledDisbursementDate() != null

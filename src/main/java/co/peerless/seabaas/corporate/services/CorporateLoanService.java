@@ -322,6 +322,7 @@ public class CorporateLoanService {
                     loanRequestModel.setProductTypeName(product.getResponseData().getProductTypeName());
 
                     loanRequestModel.setPreviousPrincipal(request.getLoan().getPrincipal());
+                    loanRequestModel.setDisburseMethod(request.getLoan().getDisburseMethod());
 
                     loanRequestModel.setLoanId(null);
                     loanRequestModel.setLoanRequestType(request.getLoan().getIsCreditLine() ? LoanRequestType.CREDIT_LINE : request.getLoan().getLoanRequestType());
@@ -1300,8 +1301,7 @@ public class CorporateLoanService {
     }
 
     private boolean shouldDeferApprovalDisbursement(LoanRequestModel existingLoanRequest) {
-        if (DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE.equals(existingLoanRequest.getDisburseMethod())
-                && existingLoanRequest.isTranchedDisbursementEnabled()) {
+        if (DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(existingLoanRequest.getDisburseMethod())) {
             return true;
         }
 

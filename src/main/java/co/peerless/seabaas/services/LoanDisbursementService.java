@@ -622,7 +622,11 @@ public class LoanDisbursementService {
             }
             //upon successful disbursement generate repayment schedule
             if (updatedLoanDisbursementModels != null && !updatedLoanDisbursementModels.isEmpty()) {
-                generateRepaymentSchedule(loanId, loanMap);
+                BigDecimal newlyDisbursedAmount = updatedLoanDisbursementModels.stream()
+                        .map(LoanTranchModel::getAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                generateRepaymentSchedule(loanId, loanMap, newlyDisbursedAmount, loanRequest.isTranchedDisbursementEnabled());
             }
             if (!loanRequest.isCreditLine()) {
                 emailNotificationService.sendLoanDisbursementEmailNotification(updatedLoanModel, totalDisbursedAmount);
@@ -764,8 +768,14 @@ public class LoanDisbursementService {
     }
 
     @Async
-    protected void generateRepaymentSchedule(UUID loanId, Map<String, String> loanMap) {
-        loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
+    protected void generateRepaymentSchedule(UUID loanId, Map<String, String> loanMap,
+                                             BigDecimal newlyDisbursedAmount,
+                                             boolean tranchedDisbursementEnabled) {
+        if (tranchedDisbursementEnabled) {
+            loanRepaymentScheduleService.generateLoanRepaymentScheduleForTrancheDisbursement(loanId, newlyDisbursedAmount);
+        } else {
+            loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanId, false, false, false, false);
+        }
 
         Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
         LocalDate dueDate = getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
