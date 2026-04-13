@@ -1,9 +1,14 @@
 package co.peerless.seabaas.services;
 
 import co.peerless.seabaas.dto.response.LoanTrancheHistoryResponseDto;
+import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.exceptions.BadRequestException;
+import co.peerless.seabaas.exceptions.NotFoundException;
+import co.peerless.seabaas.model.lms.LoanRequestModel;
 import co.peerless.seabaas.model.lms.LoanTranchModel;
+import co.peerless.seabaas.repository.lms.LoanRequestRepository;
 import co.peerless.seabaas.repository.lms.LoanTranchRepository;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -17,12 +22,25 @@ import java.util.UUID;
 public class LoanTrancheHistoryService {
 
     private final LoanTranchRepository loanTranchRepository;
+    private final LoanRequestRepository loanRequestRepository;
 
-    public LoanTrancheHistoryService(LoanTranchRepository loanTranchRepository) {
+    public LoanTrancheHistoryService(LoanTranchRepository loanTranchRepository,
+                                     LoanRequestRepository loanRequestRepository) {
         this.loanTranchRepository = loanTranchRepository;
+        this.loanRequestRepository = loanRequestRepository;
     }
 
     public LoanTrancheHistoryResponseDto getLoanTrancheHistory(UUID requestId) {
+        LoanRequestModel loanRequest = loanRequestRepository.findByRequestId(requestId)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Loan request with requestId: " + requestId + " not found"));
+
+        if (!loanRequest.isTranchedDisbursementEnabled()
+                || !DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(loanRequest.getDisburseMethod())) {
+            throw new BadRequestException("Loan tranche history is only available for tranche disbursement requests");
+        }
+
         List<LoanTranchModel> tranches = loanTranchRepository.findAllByRequestIdOrderByTranchIdAsc(requestId);
         List<LoanTrancheHistoryResponseDto.TrancheHistoryItem> trancheItems = new ArrayList<>();
         BigDecimal totalTranchAmount = BigDecimal.ZERO;
