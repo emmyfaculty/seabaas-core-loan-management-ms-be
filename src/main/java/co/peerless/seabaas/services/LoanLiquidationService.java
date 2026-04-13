@@ -544,7 +544,7 @@ public class LoanLiquidationService {
 
         //If it is principal repayment
         if (isPrincipalOutstandingOnly(loanLiquidationModel)) {
-            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
                 throw new LoanLiquidationException(
                         "For principal outstanding only liquidation, the customer must have NO past due obligation. Kindly review the customer's schedules",
                         HttpStatus.BAD_REQUEST
