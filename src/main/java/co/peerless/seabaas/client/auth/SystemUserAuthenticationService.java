@@ -6,85 +6,134 @@ import co.peerless.seabaas.client.user.UserProfileDto;
 import co.peerless.seabaas.dto.request.UserLoginDto;
 import co.peerless.seabaas.dto.response.UserAuthResponseDto;
 import co.peerless.seabaas.exceptions.AuthenticationException;
-import co.peerless.seabaas.util.Constants;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseEntity;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
 
 @Service
 @Slf4j
 public class SystemUserAuthenticationService {
 
+    private static final String SYSTEM_TOKEN_REDIS_KEY = "system:auth:token";
+    private static final String SYSTEM_PROFILE_REDIS_KEY = "system:auth:profile";
+    private static final long DEFAULT_TTL_SECONDS = 300;
+
     @Value("${credentials.system-account.username}")
     private String system_account_username;
     @Value("${credentials.system-account.password}")
     private String system_account_password;
-    private ConcurrentHashMap<String, String> systemAccountAccessTokenMap = new ConcurrentHashMap<>();
-    private ConcurrentHashMap<String, UserProfileDto> systemAccountProfileMap = new ConcurrentHashMap<>();
-    private String SYSTEM_ACCOUNT = "systemAc";
 
     private final UserAuthenticatorClient userAuthenticatorClient;
-    private final AuthTokenValidatorClient authTokenValidatorClient;
     private final RetrieveUserDetailsService retrieveUserDetailsService;
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-
-    public SystemUserAuthenticationService(UserAuthenticatorClient userAuthenticatorClient, AuthTokenValidatorClient authTokenValidatorClient, RetrieveUserDetailsService retrieveUserDetailsService) {
+    public SystemUserAuthenticationService(UserAuthenticatorClient userAuthenticatorClient,
+                                           RetrieveUserDetailsService retrieveUserDetailsService,
+                                           @Qualifier("lmLoanAccrualCacheManager") RedisTemplate<String, Object> redisTemplate) {
         this.userAuthenticatorClient = userAuthenticatorClient;
-        this.authTokenValidatorClient = authTokenValidatorClient;
         this.retrieveUserDetailsService = retrieveUserDetailsService;
+        this.redisTemplate = redisTemplate;
     }
 
     public String getSystemUserToken() {
-        TokenValidatorRequest tokenRequest = new TokenValidatorRequest();
-        tokenRequest.setToken(systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT));
-        // Refresh token if we don't have one cached or the existing one is invalid/expired
-        boolean shouldRefreshToken = systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT) == null;
-        
-        if (!shouldRefreshToken) {
-            try {
-                ResponseEntity<TokenValidatorResponse> validationResponse = authTokenValidatorClient.validateAuthToken(tokenRequest, Constants.MODULE_NAME);
-                shouldRefreshToken = isTokenInvalid(validationResponse);
-            } catch (Exception e) {
-                log.warn("SystemUserAuthenticationService | getSystemUserToken | Exception occurred while validating token: {}", e.getMessage());
-                shouldRefreshToken = true; // Treat exception as invalid token, refresh it
-            }
+        String cachedToken = (String) redisTemplate.opsForValue().get(SYSTEM_TOKEN_REDIS_KEY);
+        if (cachedToken == null) {
+            refreshSystemUserCredentials();
+            cachedToken = (String) redisTemplate.opsForValue().get(SYSTEM_TOKEN_REDIS_KEY);
         }
-        
-        if (shouldRefreshToken) {
-            try {
-                UserLoginDto userLoginDto = UserLoginDto.builder()
-                        .email(system_account_username)
-                        .password(system_account_password)
-                        .build();
-                ResponseEntity<UserAuthResponseDto> responseEntity = userAuthenticatorClient.getAccessToken(userLoginDto);
-                UserAuthResponseDto authResponse = responseEntity.getBody();
-
-                DecodeDto decodeDto = new DecodeDto();
-                decodeDto.setToken(authResponse.getAccess());
-
-                UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, authResponse.getAccess());
-
-                systemAccountAccessTokenMap.put(SYSTEM_ACCOUNT, authResponse.getAccess());
-                systemAccountProfileMap.put(SYSTEM_ACCOUNT, userProfile);
-            } catch (Exception e) {
-                log.error("CommonUtil | getSystemUserToken | Exception occurred while authenticating system account user | Exception: {}", e.getLocalizedMessage());
-                throw new AuthenticationException(String.format("Exception occurred while authenticating system account user. Exception: %s", e.getLocalizedMessage()));
-            }
-        }
-
-        return systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT);
+        return cachedToken;
     }
 
     public UserProfileDto getSystemUserProfile() {
-        return systemAccountProfileMap.get(SYSTEM_ACCOUNT);
+        Object raw = redisTemplate.opsForValue().get(SYSTEM_PROFILE_REDIS_KEY);
+        if (raw instanceof UserProfileDto) {
+            return (UserProfileDto) raw;
+        }
+        // GenericJackson2JsonRedisSerializer may deserialize as LinkedHashMap — convert explicitly
+        if (raw != null) {
+            return objectMapper.convertValue(raw, UserProfileDto.class);
+        }
+
+        // Profile can be missing if an earlier decode step failed.
+        // Rebuild it from a valid token before giving up.
+        String accessToken = getSystemUserToken();
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new AuthenticationException("System token unavailable while attempting to retrieve system profile");
+        }
+        return decodeAndCacheSystemProfile(accessToken);
     }
 
-    public boolean isTokenInvalid(ResponseEntity<TokenValidatorResponse> response) {
-        // Token is considered invalid if response is null or status is not 200
-        return response == null || !response.getStatusCode().equals(HttpStatusCode.valueOf(200));
+    private void refreshSystemUserCredentials() {
+        // Step 1: fetch the access token — if this fails, nothing can proceed
+        String accessToken;
+        try {
+            UserLoginDto userLoginDto = UserLoginDto.builder()
+                    .email(system_account_username)
+                    .password(system_account_password)
+                    .build();
+            UserAuthResponseDto authResponse = userAuthenticatorClient.getAccessToken(userLoginDto).getBody();
+            if (authResponse == null || authResponse.getAccess() == null || authResponse.getAccess().isBlank()) {
+                throw new AuthenticationException("Authentication response did not include an access token");
+            }
+            accessToken = authResponse.getAccess();
+        } catch (Exception e) {
+            log.error("SystemUserAuthenticationService | refreshSystemUserCredentials | Failed to fetch system user token: {}", e.getLocalizedMessage());
+            throw new AuthenticationException("Failed to fetch system user token: " + e.getLocalizedMessage());
+        }
+
+        // Step 2: store the token in Redis immediately — it is valid regardless of what happens next
+        long ttlSeconds = extractTtlFromJwt(accessToken);
+        redisTemplate.opsForValue().set(SYSTEM_TOKEN_REDIS_KEY, accessToken, Duration.ofSeconds(ttlSeconds));
+        log.info("SystemUserAuthenticationService | refreshSystemUserCredentials | System token stored in Redis, TTL={}s", ttlSeconds);
+
+        // Step 3: decode the token into a user profile — failure here does not invalidate the token
+        try {
+            decodeAndCacheSystemProfile(accessToken, ttlSeconds);
+        } catch (Exception e) {
+            log.error("SystemUserAuthenticationService | refreshSystemUserCredentials | Failed to decode system user profile — token is stored but profile is unavailable: {}", e.getLocalizedMessage());
+            // Do not rethrow: callers that only need the token (getCurrentUserToken) will still work.
+            // Callers that need the profile trigger a lazy rebuild in getSystemUserProfile().
+        }
+    }
+
+    /**
+     * Parses the JWT exp claim and returns TTL = exp - now - 60s buffer.
+     * Falls back to DEFAULT_TTL_SECONDS if parsing fails.
+     */
+    private long extractTtlFromJwt(String token) {
+        try {
+            String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+            JsonNode claims = objectMapper.readTree(payload);
+            long exp = claims.get("exp").asLong();
+            long ttl = exp - Instant.now().getEpochSecond() - 60;
+            // Never cache past token expiry. Keep at least 1 second when token is still usable.
+            return Math.max(ttl, 1);
+        } catch (Exception e) {
+            log.warn("SystemUserAuthenticationService | extractTtlFromJwt | Could not parse JWT exp, defaulting to {}s: {}", DEFAULT_TTL_SECONDS, e.getMessage());
+            return DEFAULT_TTL_SECONDS;
+        }
+    }
+
+    private UserProfileDto decodeAndCacheSystemProfile(String accessToken) {
+        long ttlSeconds = extractTtlFromJwt(accessToken);
+        return decodeAndCacheSystemProfile(accessToken, ttlSeconds);
+    }
+
+    private UserProfileDto decodeAndCacheSystemProfile(String accessToken, long ttlSeconds) {
+        DecodeDto decodeDto = new DecodeDto();
+        decodeDto.setToken(accessToken);
+        UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, accessToken);
+        redisTemplate.opsForValue().set(SYSTEM_PROFILE_REDIS_KEY, userProfile, Duration.ofSeconds(ttlSeconds));
+        log.info("SystemUserAuthenticationService | decodeAndCacheSystemProfile | System user profile stored in Redis");
+        return userProfile;
     }
 }
