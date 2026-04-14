@@ -257,6 +257,17 @@ public class LoanDisbursementService {
                                 ? chargeService.getAllChargesByLoanIdOrRequestId(loanRequest.getRequestId())
                                 : new ArrayList<>();
 
+                if (DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(loanRequest.getDisburseMethod())) {
+                    tranches.forEach(tranche -> {
+                        if (tranche != null && !DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus())) {
+                            tranche.setTranchStatus(LoanStatus.APPROVED);
+                            if (tranche.getDisbursementStatus() == null) {
+                                tranche.setDisbursementStatus(DisbursementStatusEnum.PENDING);
+                            }
+                        }
+                    });
+                }
+
                 BigDecimal finalApprovedPrincipleAmount = approvedPrincipleAmount;
                 tranches.stream()
                         .filter(tranchRequest -> (loanRequest.getStatus().equals(LoanStatus.APPROVED) || loanRequest.getStatus().equals(LoanStatus.DISBURSED) || LoanStatus.APPROVED.equals(tranchRequest.getTranchStatus())) && DisbursementStatusEnum.PENDING.equals(tranchRequest.getDisbursementStatus()))
@@ -613,6 +624,14 @@ public class LoanDisbursementService {
                         commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                         loanRepository.save(loanModel);
                     }
+                    loanRequest.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                    if (loanRequest.getDisburseDate() == null) {
+                        loanRequest.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    }
+                    loanRequest.setLastModifiedBy(userProfile.getUsername());
+                    loanRequest.setLastModifiedById(userProfile.getId());
+                    loanRequest.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+                    loanRequestRepository.save(loanRequest);
                     // Generate & persist in-app notification event and send email notifications to loan iniatiator, and other approvers
                     if (!loanRequest.isCreditLine()) {
                         inAppNotificationService.generateInAppNotificationEvent(NotificationEventType.LOAN_DISBURSEMENT_EVENT,
@@ -730,6 +749,9 @@ public class LoanDisbursementService {
                     disbursement.setJournal_response_body(journalStatusResponse.getJournal_response_body());
                     disbursement.setDisbursementStatus(journalStatusResponse.is_posting_success() ? DisbursementStatusEnum.DISBURSED : DisbursementStatusEnum.PENDING);
                     disbursement.setDisbursed(journalStatusResponse.is_posting_success());
+                    if (journalStatusResponse.is_posting_success()) {
+                        disbursement.setDisbursedDate(LocalDateTime.now());
+                    }
                     loanTranchRepository.save(disbursement);
                 });
     }
