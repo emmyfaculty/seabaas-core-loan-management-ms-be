@@ -595,7 +595,7 @@ public class LoanDisbursementService {
             Double totalDisbursedAmount = 0.0;
             if (loanId != null) {
                 // log transaction requests payloads and responses into the respective disbursements records & chargesAndTax records
-                updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse);
+                updateAndSaveDisbursements(loanRequest, updatedLoanDisbursementModels, customerJournalRequestString, journalStatusResponse, businessDate);
                 updateAndSaveChargesAndTaxes(loanRequest, customerJournalRequestString, journalStatusResponse, chargeAndTaxModels);
                 if (equityContributionModels != null && equityContributionModels.size() > 0) {
                     equityContributionModels.forEach(equityContributionRepository::save);
@@ -619,14 +619,14 @@ public class LoanDisbursementService {
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
                         if(loanRequest.getDisburseDate() == null) {
-                            loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                            loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
                         }
                         commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                         loanRepository.save(loanModel);
                     }
                     loanRequest.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
                     if (loanRequest.getDisburseDate() == null) {
-                        loanRequest.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                        loanRequest.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
                     }
                     loanRequest.setLastModifiedBy(userProfile.getUsername());
                     loanRequest.setLastModifiedById(userProfile.getId());
@@ -742,7 +742,7 @@ public class LoanDisbursementService {
     }
 
     private void updateAndSaveDisbursements(LoanRequestModel loanRequest, Collection<LoanTranchModel> updatedLoanDisbursementModels, String customerJournalRequestString,
-                                            JournalResponseStatus journalStatusResponse) {
+                                            JournalResponseStatus journalStatusResponse, LocalDate businessDate) {
         updatedLoanDisbursementModels
                 .forEach(disbursement -> {
                     disbursement.setJournal_request_body(customerJournalRequestString);
@@ -750,7 +750,7 @@ public class LoanDisbursementService {
                     disbursement.setDisbursementStatus(journalStatusResponse.is_posting_success() ? DisbursementStatusEnum.DISBURSED : DisbursementStatusEnum.PENDING);
                     disbursement.setDisbursed(journalStatusResponse.is_posting_success());
                     if (journalStatusResponse.is_posting_success()) {
-                        disbursement.setDisbursedDate(LocalDateTime.now());
+                        disbursement.setDisbursedDate(businessDate.atStartOfDay());
                     }
                     loanTranchRepository.save(disbursement);
                 });
