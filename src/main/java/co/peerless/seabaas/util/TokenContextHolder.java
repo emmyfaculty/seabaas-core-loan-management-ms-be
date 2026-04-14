@@ -1,5 +1,6 @@
 package co.peerless.seabaas.util;
 
+import co.peerless.seabaas.client.user.UserProfileDto;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -24,6 +25,7 @@ public class TokenContextHolder {
     
     private static final ThreadLocal<String> systemTokenContext = new ThreadLocal<>();
     private static final ThreadLocal<String> userTokenContext = new ThreadLocal<>();
+    private static final ThreadLocal<UserProfileDto> systemProfileContext = new ThreadLocal<>();
     
     /**
      * Sets the system user token in the current thread context
@@ -94,12 +96,32 @@ public class TokenContextHolder {
     }
     
     /**
+     * Sets the system user profile in the current thread context
+     */
+    public static void setSystemProfile(UserProfileDto profile) {
+        if (profile == null) {
+            log.warn("Attempting to set null system profile in context");
+            return;
+        }
+        systemProfileContext.set(profile);
+        log.debug("System profile set in thread context");
+    }
+
+    /**
+     * Gets the system user profile from the current thread context
+     */
+    public static UserProfileDto getSystemProfile() {
+        return systemProfileContext.get();
+    }
+
+    /**
      * Clears all tokens from the current thread context.
      * IMPORTANT: Always call this in a finally block to prevent memory leaks!
      */
     public static void clear() {
         systemTokenContext.remove();
         userTokenContext.remove();
+        systemProfileContext.remove();
         log.debug("Token context cleared for current thread");
     }
     

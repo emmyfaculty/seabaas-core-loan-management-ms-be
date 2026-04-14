@@ -505,7 +505,16 @@ public class CommonUtil {
     }
 
     public static UserProfileDto getCurrentUserProfile() {
-        return (UserProfileDto) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null) {
+            return (UserProfileDto) authentication.getPrincipal();
+        }
+        // Fallback for scheduled jobs where the SecurityContext is not populated
+        UserProfileDto systemProfile = TokenContextHolder.getSystemProfile();
+        if (systemProfile != null) {
+            return systemProfile;
+        }
+        throw new IllegalStateException("No authentication context available — SecurityContext has no authentication and no system profile is set in TokenContextHolder");
     }
 
     public static UserProfileDto getUserDetails(RetrieveUserDetailsService retrieveUserDetailsService, String token) {
