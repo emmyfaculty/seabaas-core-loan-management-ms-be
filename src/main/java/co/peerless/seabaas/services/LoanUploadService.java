@@ -70,6 +70,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -112,6 +113,12 @@ import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 
 @Service
 public class LoanUploadService {
+
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.APP_ID}")
+    private String journalPostingAppId;
+
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.API_KEY}")
+    private String journalPostingApiKey;
 
     @Autowired
     private LoggerUtil log;
@@ -534,14 +541,17 @@ public class LoanUploadService {
 
         JournalResponseStatus journalResponseStatus;
         String errors = null;
-        String token =  "Bearer " + this.accessToken;
         String requestId = transactionJournalDto.getRequestId();
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", mapper.writeValueAsString(transactionJournalDto));
             log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAccountNumber());
             log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
-            response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
+            response = transactionJournalCreatorClient.createTransactionJournalEntry(
+                    transactionJournalDto,
+                    journalPostingAppId,
+                    journalPostingApiKey
+            );
 
             JsonNode journalResponseNode = getJsonNode(response);
 

@@ -265,8 +265,7 @@ public class LoanRepaymentScheduleServiceV1 {
         }
 
         LoanOutstandingBalanceDto outstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanDetails, true);
-        BigDecimal recalculationPrincipal = outstandingBalanceDto.getTotalPrincipalOwed()
-                .add(newlyDisbursedAmount == null ? BigDecimal.ZERO : newlyDisbursedAmount);
+        BigDecimal recalculationPrincipal = outstandingBalanceDto.getTotalPrincipalOwed();
 
         return generateLoanRepaymentSchedule(
                 loanDetails,

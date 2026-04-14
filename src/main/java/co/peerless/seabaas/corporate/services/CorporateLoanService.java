@@ -1409,14 +1409,16 @@ public class CorporateLoanService {
         }
 
         LoanResponseBodyDto loanResponse;
-        if (loanRequestRepository.findByLoanId(loanId).stream().findAny().isPresent()) {
-            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).stream().findAny().get(), false);
-        } else {
-            LoanModel loan = loanRepository.findByLoanId(loanId).get();
+        Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+        if (loanOptional.isPresent()) {
+            LoanModel loan = loanOptional.get();
             loanResponse = commonUtil.getLoanResponseBodyDto(loan, false);
             LoanRepaymentDto loanRepayment = loanOutstandingBalanceCalculator.formulateLoanRepaymentsDto(loan);
-
             loanResponse.setLoanRepayments(loanRepayment);
+        } else if (loanRequestRepository.findByLoanId(loanId).stream().findAny().isPresent()) {
+            loanResponse = commonUtil.getLoanResponseBodyDto(loanRequestRepository.findByLoanId(loanId).stream().findAny().get(), false);
+        } else {
+            throw new NotFoundException("Loan with loan id: " + loanId + " not found");
         }
         systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", startTime, "View", "",
                 "", "", loanResponse.getLoanAccount(), loanResponse.getLoan().getPrincipal().toString(), loanResponse.getProductName(), "", loanResponse.getLoan().getAcctNo(), httpServletRequest);

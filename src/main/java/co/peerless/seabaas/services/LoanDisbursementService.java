@@ -74,6 +74,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -133,6 +134,12 @@ import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @RequiredArgsConstructor
 public class LoanDisbursementService {
 
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.APP_ID}")
+    private String journalPostingAppId;
+
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.API_KEY}")
+    private String journalPostingApiKey;
+
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
@@ -174,7 +181,7 @@ public class LoanDisbursementService {
 
 
         AccountEventEnum eventName = AccountEventEnum.Disbursement;
-        log.info("loanRequest ========  {} loan id {}", loanRequest, loanRequest.getLoanId());
+        log.info("loanRequest ========  id {}", loanRequest.getRequestId());
         Collection<LoanTranchModel> updatedTranchModels = new HashSet<>();
         List<TransactionJournalDto.CreditEntries> principleDisbursementCreditEntries = new ArrayList<>();
         List<TransactionJournalDto.DebitEntries> principleDisbursementDebitEntries =  new ArrayList<>();
@@ -258,9 +265,17 @@ public class LoanDisbursementService {
                                 : new ArrayList<>();
 
                 if (DisbursementMethodEnum.TRANCHE_DISBURSEMENT.equals(loanRequest.getDisburseMethod())) {
+                    UserProfileDto reviewer = getCurrentUserProfile();
+                    LocalDateTime modifiedAt = LocalDateTime.now();
                     tranches.forEach(tranche -> {
                         if (tranche != null && !DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus())) {
                             tranche.setTranchStatus(LoanStatus.APPROVED);
+                            tranche.setReviewedBy(reviewer.getUsername());
+                            tranche.setReviewedById(reviewer.getId());
+                            tranche.setReviewedDate(Timestamp.valueOf(businessDate.atStartOfDay()));
+                            tranche.setLastModifiedBy(reviewer.getUsername());
+                            tranche.setLastModifiedById(reviewer.getId());
+                            tranche.setLastModifiedDate(modifiedAt);
                             if (tranche.getDisbursementStatus() == null) {
                                 tranche.setDisbursementStatus(DisbursementStatusEnum.PENDING);
                             }
@@ -569,9 +584,11 @@ public class LoanDisbursementService {
 
                 updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
                 loanRequest.setLoanId(updatedLoanModel.getLoanId());
-                loanRequest.setIsLoanRequest(true);
-                loanRequest.setIsLoanRecord(false);
+                loanRequest.setIsLoanRequest(false);
+                loanRequest.setIsLoanRecord(true);
                 loanRequest.setIsLoanDraft(false);
+                loanRequest.setStatus(loanModel.getStatus());
+                loanRequest.setApplicationStage(loanModel.getApplicationStage());
                 loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
                 loanRequestRepository.save(loanRequest);
                 updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
@@ -615,6 +632,10 @@ public class LoanDisbursementService {
 
                     if (loanModel != null) {
                         loanModel.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
+                        loanModel.setStatus(LoanStatus.DISBURSED);
+                        loanModel.setApplicationStage(LoanActivityState.PERFORMING);
+                        loanModel.setIsLoanRecord(true);
+                        loanModel.setIsLoanRequest(false);
                         loanModel.setLastModifiedBy(userProfile.getUsername());
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
@@ -628,6 +649,10 @@ public class LoanDisbursementService {
                     if (loanRequest.getDisburseDate() == null) {
                         loanRequest.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
                     }
+                    loanRequest.setStatus(LoanStatus.DISBURSED);
+                    loanRequest.setApplicationStage(LoanActivityState.PERFORMING);
+                    loanRequest.setIsLoanRequest(false);
+                    loanRequest.setIsLoanRecord(true);
                     loanRequest.setLastModifiedBy(userProfile.getUsername());
                     loanRequest.setLastModifiedById(userProfile.getId());
                     loanRequest.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
@@ -693,9 +718,11 @@ public class LoanDisbursementService {
 
             updateLoanRestructureWithLoanId(loanRequest, updatedLoanModel, userProfile);
             loanRequest.setLoanId(updatedLoanModel.getLoanId());
-            loanRequest.setIsLoanRequest(true);
-            loanRequest.setIsLoanRecord(false);
+            loanRequest.setIsLoanRequest(false);
+            loanRequest.setIsLoanRecord(true);
             loanRequest.setIsLoanDraft(false);
+            loanRequest.setStatus(loanModel.getStatus());
+            loanRequest.setApplicationStage(loanModel.getApplicationStage());
             loanRequest.setRequestStatus(RequestStatusEnum.INACTIVE);
             loanRequestRepository.save(loanRequest);
             updateLoanCollateralWithLoanId(loanRequest.getRequestId(), updatedLoanModel.getLoanId());
@@ -743,12 +770,17 @@ public class LoanDisbursementService {
 
     private void updateAndSaveDisbursements(LoanRequestModel loanRequest, Collection<LoanTranchModel> updatedLoanDisbursementModels, String customerJournalRequestString,
                                             JournalResponseStatus journalStatusResponse, LocalDate businessDate) {
+        UserProfileDto userProfile = getCurrentUserProfile();
+        LocalDateTime modifiedAt = LocalDateTime.now();
         updatedLoanDisbursementModels
                 .forEach(disbursement -> {
                     disbursement.setJournal_request_body(customerJournalRequestString);
                     disbursement.setJournal_response_body(journalStatusResponse.getJournal_response_body());
                     disbursement.setDisbursementStatus(journalStatusResponse.is_posting_success() ? DisbursementStatusEnum.DISBURSED : DisbursementStatusEnum.PENDING);
                     disbursement.setDisbursed(journalStatusResponse.is_posting_success());
+                    disbursement.setLastModifiedBy(userProfile.getUsername());
+                    disbursement.setLastModifiedById(userProfile.getId());
+                    disbursement.setLastModifiedDate(modifiedAt);
                     if (journalStatusResponse.is_posting_success()) {
                         disbursement.setDisbursedDate(businessDate.atStartOfDay());
                     }
@@ -1358,14 +1390,17 @@ public class LoanDisbursementService {
 
         JournalResponseStatus journalResponseStatus;
         String errors = null;
-        String token =  "Bearer " + CommonUtil.getCurrentUserToken();
         String requestId = transactionJournalDto.getRequestId();
         ResponseEntity<String> response;
         try {
             log.info("postJournalEntry() invoked with payload: {}", objectMapper.writeValueAsString(transactionJournalDto));
             log.info("Credit account number used:{}", transactionJournalDto.getCreditEntries().get(0).getCreditAccountNumber());
             log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
-            response = transactionJournalCreatorClient.createTransactionJournalEntry(transactionJournalDto, token);
+            response = transactionJournalCreatorClient.createTransactionJournalEntry(
+                    transactionJournalDto,
+                    journalPostingAppId,
+                    journalPostingApiKey
+            );
 
             JsonNode journalResponseNode = getJsonNode(response);
 
