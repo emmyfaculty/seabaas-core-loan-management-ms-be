@@ -657,6 +657,11 @@ public class CommonUtil {
         loanResponse.setLoanId(existingLoan.getLoanId());
         loanResponse.setLoanStatus(existingLoan.getApplicationStage());
         loanResponse.setDisburseAmount(existingLoan.getDisburseAmount());
+        loanResponse.setIsMoratoriumReq(existingLoan.getIsMoratoriumReq());
+        loanResponse.setMoratoriumType(existingLoan.getMoratoriumType());
+        loanResponse.setMoratoriumValue(existingLoan.getMoratoriumValue());
+        loanResponse.setMoratoriumPeriod(existingLoan.getMoratoriumPeriod());
+        loanResponse.setMoratoriumDuration(existingLoan.getMoratoriumDuration());
         loanResponse.setProductName(existingLoan.getProductName());
         loanResponse.setUpdatedOn(existingLoan.getLastModifiedDate());
         loanResponse.setReviewedBy(existingLoan.getReviewedBy());
@@ -772,6 +777,11 @@ public class CommonUtil {
         loanResponse.setRequestId(existingLoanRequest.getRequestId());
         loanResponse.setDisburseAmount(existingLoanRequest.getDisburseAmount());
         loanResponse.setLoanId(existingLoanRequest.getLoanId());
+        loanResponse.setIsMoratoriumReq(existingLoanRequest.getIsMoratoriumReq());
+        loanResponse.setMoratoriumType(existingLoanRequest.getMoratoriumType());
+        loanResponse.setMoratoriumValue(existingLoanRequest.getMoratoriumValue());
+        loanResponse.setMoratoriumPeriod(existingLoanRequest.getMoratoriumPeriod());
+        loanResponse.setMoratoriumDuration(existingLoanRequest.getMoratoriumDuration());
         loanResponse.setLoanStatus(existingLoanRequest.getApplicationStage());
         loanResponse.setProductName(existingLoanRequest.getProductName());
         loanResponse.setUpdatedOn(existingLoanRequest.getLastModifiedDate());
