@@ -684,7 +684,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium
                 && !isPrincipalOnlyMoratorium
-                && isMoratoriumIncludedInLoan) {
+                && (isMoratoriumIncludedInLoan || isInterestOnlyMoratorium)) {
             for (int i = 0; i < moratoriumPeriods; i++) {
                 BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
                         .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
@@ -999,7 +999,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium
                 && !isPrincipalOnlyMoratorium
-                && isMoratoriumIncludedInLoan) {
+                && (isMoratoriumIncludedInLoan || isInterestOnlyMoratorium)) {
             for (int i = 0; i < moratoriumPeriods; i++) {
                 BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
                         .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
@@ -1295,7 +1295,7 @@ public class LoanRepaymentScheduleServiceV1 {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium
                 && !isPrincipalOnlyMoratorium
-                && isMoratoriumIncludedInLoan) {
+                && (isMoratoriumIncludedInLoan || isInterestOnlyMoratorium)) {
             for (int i = 0; i < moratoriumPeriods; i++) {
                 BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
                         .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
