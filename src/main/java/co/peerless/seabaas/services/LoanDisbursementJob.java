@@ -35,6 +35,7 @@ public class LoanDisbursementJob {
         try {
             String accessToken = systemUserAuthenticationService.getSystemUserToken();
             TokenContextHolder.setSystemToken(accessToken);
+            TokenContextHolder.setSystemProfile(systemUserAuthenticationService.getSystemUserProfile());
 
             Map<String, String> loanMap = new HashMap<>();
             AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();

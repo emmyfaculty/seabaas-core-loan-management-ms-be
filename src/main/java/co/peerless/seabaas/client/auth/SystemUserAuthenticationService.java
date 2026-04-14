@@ -11,16 +11,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -31,6 +24,7 @@ public class SystemUserAuthenticationService {
     @Value("${credentials.system-account.password}")
     private String system_account_password;
     private ConcurrentHashMap<String, String> systemAccountAccessTokenMap = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, UserProfileDto> systemAccountProfileMap = new ConcurrentHashMap<>();
     private String SYSTEM_ACCOUNT = "systemAc";
 
     private final UserAuthenticatorClient userAuthenticatorClient;
@@ -69,43 +63,24 @@ public class SystemUserAuthenticationService {
                 ResponseEntity<UserAuthResponseDto> responseEntity = userAuthenticatorClient.getAccessToken(userLoginDto);
                 UserAuthResponseDto authResponse = responseEntity.getBody();
 
-
                 DecodeDto decodeDto = new DecodeDto();
                 decodeDto.setToken(authResponse.getAccess());
 
                 UserProfileDto userProfile = retrieveUserDetailsService.decodeTokenToUserDetails(decodeDto, authResponse.getAccess());
 
-                // Create or modify the SecurityContext here
-                SecurityContext context = SecurityContextHolder.createEmptyContext();
-
-                List<SimpleGrantedAuthority> permissions = userProfile.getPermissions() != null ?
-                        userProfile.getPermissions().stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList()) : new ArrayList<>();
-
-
-                if(Boolean.TRUE.equals(userProfile.getIs_superuser())) {
-                    permissions.add(new SimpleGrantedAuthority("SUPER_ADMIN"));
-                }
-
-                UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                        userProfile,
-                        authResponse.getAccess(),
-                        permissions);
-
-//                authenticationToken.setDetails(
-//                        new WebAuthenticationDetailsSource().buildDetails(request)
-//                );
-
-                context.setAuthentication(authenticationToken);
-                SecurityContextHolder.setContext(context);
-
-
                 systemAccountAccessTokenMap.put(SYSTEM_ACCOUNT, authResponse.getAccess());
+                systemAccountProfileMap.put(SYSTEM_ACCOUNT, userProfile);
             } catch (Exception e) {
                 log.error("CommonUtil | getSystemUserToken | Exception occurred while authenticating system account user | Exception: {}", e.getLocalizedMessage());
                 throw new AuthenticationException(String.format("Exception occurred while authenticating system account user. Exception: %s", e.getLocalizedMessage()));
             }
         }
+
         return systemAccountAccessTokenMap.get(SYSTEM_ACCOUNT);
+    }
+
+    public UserProfileDto getSystemUserProfile() {
+        return systemAccountProfileMap.get(SYSTEM_ACCOUNT);
     }
 
     public boolean isTokenInvalid(ResponseEntity<TokenValidatorResponse> response) {
