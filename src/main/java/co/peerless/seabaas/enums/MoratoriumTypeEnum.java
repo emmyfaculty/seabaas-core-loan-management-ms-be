@@ -6,3 +6,4 @@ public enum MoratoriumTypeEnum {
     Principal_and_interest,
     None
 }
+

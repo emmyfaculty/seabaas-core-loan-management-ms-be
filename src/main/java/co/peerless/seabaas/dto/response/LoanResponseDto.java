@@ -14,6 +14,7 @@ import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
+import co.peerless.seabaas.enums.MoratoriumTypeEnum;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.model.lms.AdditionalFacilityDetailsModel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -53,6 +54,7 @@ public class LoanResponseDto {
     private Integer tenorValue;
     private LoanTenorPeriod tenorPeriod;
     private Boolean isMoratoriumReq;
+    private MoratoriumTypeEnum moratoriumType;
     private Integer moratoriumValue;
     private String moratoriumPeriod;
     private MoratoriumDuration moratoriumDuration;
