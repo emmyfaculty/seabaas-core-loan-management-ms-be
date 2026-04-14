@@ -536,7 +536,17 @@ public class CommonUtil {
     }
 
     public static String getCurrentUserToken() {
-        return SecurityContextHolder.getContext().getAuthentication().getCredentials().toString();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null) {
+            return authentication.getCredentials().toString();
+        }
+        // Fallback for scheduled jobs (e.g. LoanDisbursementJob) where there is no HTTP request context
+        // and the SecurityContext may not be populated when a cached system token is reused.
+        String systemToken = TokenContextHolder.getSystemToken();
+        if (systemToken != null) {
+            return systemToken;
+        }
+        throw new IllegalStateException("No authentication context available — SecurityContext has no authentication and no system token is set in TokenContextHolder");
     }
 
     public static HttpServletRequest getCurrentHttpServletRequest() {
