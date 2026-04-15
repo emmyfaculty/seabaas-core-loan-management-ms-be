@@ -31,7 +31,7 @@ public interface LoanTranchRepository extends JpaRepository<LoanTranchModel, UUI
             FROM LoanTranchModel t
             WHERE t.disbursementStatus = :disbursementStatus
               AND t.scheduledDisbursementDate IS NOT NULL
-              AND t.scheduledDisbursementDate <= :cutoffDateTime
+              AND t.scheduledDisbursementDate < :cutoffDateTime
               AND EXISTS (
                     SELECT 1
                     FROM LoanRequestModel lr

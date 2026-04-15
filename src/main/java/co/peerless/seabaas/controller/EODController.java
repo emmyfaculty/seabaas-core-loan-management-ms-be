@@ -123,32 +123,32 @@ public class EODController {
      * @param eodRequestDto - The EOD payload containing specifications of the jobs to be ran.
      * @return - Execution response
      */
-    @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
-            @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
-
-        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
-
-        Map<String, String> loanMap = new HashMap<>();
-
-        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
-
-        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
-        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
-        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatusIn(statuses);
-
-        eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
-        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
-
-        EODResponseDto eodResponseDto = new EODResponseDto();
-        eodResponseDto.setAccrualCount(loansForInterestAccrual);
-        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
-        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
-        eodResponseDto.setMessage("EOD Started");
-
-        return ResponseEntity.ok(eodResponseDto);
-
-    }
+//    @PostMapping(value = "/run", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+//    public ResponseEntity<EODResponseDto> runEodService(@RequestHeader("Authorization") String authorizationHeader,
+//            @RequestBody @Valid List<EODRunTriggerDto> eodRequestDto) {
+//
+//        HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
+//
+//        Map<String, String> loanMap = new HashMap<>();
+//
+//        List<OverdraftContractStatus> statuses = Arrays.asList(OverdraftContractStatus.ACTIVE, OverdraftContractStatus.INACTIVE, OverdraftContractStatus.EXPIRED);
+//
+//        long loansForInterestAccrual = loanRepository.countLoansByStatus(LoanStatus.DISBURSED);
+//        long loansDueForRepaymentCount = loanRepaymentScheduleRepository.countAllUnpaidSchedules();
+//        long activeOverdraftContractsCount = overdraftContractRepository.countAllByStatusIn(statuses);
+//
+//        eodService.runEODService(httpServletRequest, loanMap, eodRequestDto);
+//        // eodService.runNewEODService(httpServletRequest, loanMap, eodRequestDto);
+//
+//        EODResponseDto eodResponseDto = new EODResponseDto();
+//        eodResponseDto.setAccrualCount(loansForInterestAccrual);
+//        eodResponseDto.setRepaymentCount(loansDueForRepaymentCount);
+//        eodResponseDto.setOverdraftCount(activeOverdraftContractsCount);
+//        eodResponseDto.setMessage("EOD Started");
+//
+//        return ResponseEntity.ok(eodResponseDto);
+//
+//    }
 
     /**
      * Defines the endpoint to fetch all accruals

@@ -337,11 +337,13 @@ public class EODService {
                         throw new BadRequestException("Error Running loan schedule disbursement, Error retrieving business date");
                 }
                 LocalDate localDate = LocalDate.parse(businessData.getDate());
+                LocalDateTime cutoffDateTime =
+                        localDate.plusDays(1).atStartOfDay();
                 List<LoanTranchModel> dueTranches = loanTranchRepository.findAllDuePendingScheduledDisbursements(
-                                Arrays.asList(LoanStatus.APPROVED),
+                                Arrays.asList(LoanStatus.APPROVED, LoanStatus.DISBURSED),
                                 Arrays.asList(LoanTypesEnum.CORPORATE.name(), LoanTypesEnum.INDIVIDUAL.name()),
                                 DisbursementStatusEnum.PENDING,
-                                localDate.atTime(LocalTime.MAX)
+                                cutoffDateTime
                 );
 
                 if (dueTranches.isEmpty()) {
