@@ -433,6 +433,11 @@ public class LoanRepaymentScheduleServiceV1 {
                 );
             }
 
+            if (isTrancheScheduleRegeneration
+                    && TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy())) {
+                startDate = cycleAnchor;
+            }
+
             // Validate not during moratorium
             if (!isTrancheScheduleRegeneration
                     && loanDetails.getIsMoratoriumReq() != null
