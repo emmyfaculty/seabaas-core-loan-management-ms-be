@@ -617,6 +617,14 @@ public class LoanDisbursementService {
                             tranchModel.setLoanId(finalLoanId);
                             loanTranchRepository.save(tranchModel);
                         });
+                if (loanRequest.isTranchedDisbursementEnabled() && loanId != null) {
+                    loanTranchRepository.findAllByRequestId(loanRequest.getRequestId()).stream()
+                            .filter(tranche -> tranche.getLoanId() == null)
+                            .forEach(tranche -> {
+                                tranche.setLoanId(finalLoanId);
+                                loanTranchRepository.save(tranche);
+                            });
+                }
             }
 
             Double totalDisbursedAmount = 0.0;
@@ -897,12 +905,6 @@ public class LoanDisbursementService {
         }
 
         if (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanRequest.getTrancheRepaymentStrategy())) {
-            boolean allTranchesDisbursed = tranches.stream()
-                    .allMatch(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()));
-            if (!allTranchesDisbursed) {
-                return null;
-            }
-
             return tranches.stream()
                     .map(LoanTranchModel::getScheduledDisbursementDate)
                     .filter(Objects::nonNull)
@@ -912,7 +914,6 @@ public class LoanDisbursementService {
         }
 
         return tranches.stream()
-                .filter(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()))
                 .map(LoanTranchModel::getScheduledDisbursementDate)
                 .filter(Objects::nonNull)
                 .min(LocalDateTime::compareTo)
