@@ -38,6 +38,7 @@ import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.NotificationEventType;
 import co.peerless.seabaas.enums.RequestStatusEnum;
+import co.peerless.seabaas.enums.TrancheRepaymentStrategy;
 import co.peerless.seabaas.enums.TranchMethodEnum;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.InternalErrorException;
@@ -245,7 +246,7 @@ public class LoanDisbursementService {
                         .id(loanRequest.getRequestId())
                         .build();
 
-                log.info("loanDetailDto ========  {} {}", loanDetailDto, loanRequest.getLoanId());
+                log.info("loanDetailDto ========  {} {}", objectMapper.writeValueAsString(loanDetailDto), loanRequest.getLoanId());
 
                 if ((LoanRequestType.RESTRUCTURING.equals(loanRequest.getLoanRequestType()) ||
                         LoanRequestType.MODIFICATION.equals(loanRequest.getLoanRequestType()))
@@ -629,6 +630,7 @@ public class LoanDisbursementService {
                     if (isTranchAddition && loanRequest.getLoanId() != null && loanRepository.findByLoanId(loanRequest.getLoanId()).isPresent()) {
                         loanModel = loanRepository.findByLoanId(loanRequest.getLoanId()).get();
                     }
+                    Timestamp trancheEffectiveDate = resolveTrancheEffectiveDate(loanRequest, loanId);
 
                     if (loanModel != null) {
                         loanModel.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
@@ -636,6 +638,9 @@ public class LoanDisbursementService {
                         loanModel.setApplicationStage(LoanActivityState.PERFORMING);
                         loanModel.setIsLoanRecord(true);
                         loanModel.setIsLoanRequest(false);
+                        if (loanModel.getInterestValueScheduledDate() == null && trancheEffectiveDate != null) {
+                            loanModel.setInterestValueScheduledDate(trancheEffectiveDate);
+                        }
                         loanModel.setLastModifiedBy(userProfile.getUsername());
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
@@ -653,6 +658,9 @@ public class LoanDisbursementService {
                     loanRequest.setApplicationStage(LoanActivityState.PERFORMING);
                     loanRequest.setIsLoanRequest(false);
                     loanRequest.setIsLoanRecord(true);
+                    if (loanRequest.getInterestValueScheduledDate() == null && trancheEffectiveDate != null) {
+                        loanRequest.setInterestValueScheduledDate(trancheEffectiveDate);
+                    }
                     loanRequest.setLastModifiedBy(userProfile.getUsername());
                     loanRequest.setLastModifiedById(userProfile.getId());
                     loanRequest.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
@@ -825,6 +833,10 @@ public class LoanDisbursementService {
     protected void generateRepaymentSchedule(UUID loanId, Map<String, String> loanMap,
                                              BigDecimal newlyDisbursedAmount,
                                              boolean tranchedDisbursementEnabled) {
+        if (tranchedDisbursementEnabled && !shouldGenerateTrancheRepaymentSchedule(loanId)) {
+            return;
+        }
+
         if (tranchedDisbursementEnabled) {
             loanRepaymentScheduleService.generateLoanRepaymentScheduleForTrancheDisbursement(loanId, newlyDisbursedAmount);
         } else {
@@ -842,6 +854,55 @@ public class LoanDisbursementService {
             loanRepository.save(loan);
         }
 
+    }
+
+    private boolean shouldGenerateTrancheRepaymentSchedule(UUID loanId) {
+        Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
+        if (loanOptional.isEmpty()) {
+            return true;
+        }
+
+        LoanModel loan = loanOptional.get();
+        if (!loan.isTranchedDisbursementEnabled()
+                || !TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loan.getTrancheRepaymentStrategy())) {
+            return true;
+        }
+
+        return loanRepaymentScheduleRepository.findByLoanId(loanId).isEmpty();
+    }
+
+    private Timestamp resolveTrancheEffectiveDate(LoanRequestModel loanRequest, UUID loanId) {
+        if (loanId == null || !loanRequest.isTranchedDisbursementEnabled() || loanRequest.getInterestValueScheduledDate() != null) {
+            return null;
+        }
+
+        List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanId);
+        if (tranches.isEmpty()) {
+            return null;
+        }
+
+        if (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanRequest.getTrancheRepaymentStrategy())) {
+            boolean allTranchesDisbursed = tranches.stream()
+                    .allMatch(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()));
+            if (!allTranchesDisbursed) {
+                return null;
+            }
+
+            return tranches.stream()
+                    .map(LoanTranchModel::getScheduledDisbursementDate)
+                    .filter(Objects::nonNull)
+                    .max(LocalDateTime::compareTo)
+                    .map(Timestamp::valueOf)
+                    .orElse(null);
+        }
+
+        return tranches.stream()
+                .filter(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()))
+                .map(LoanTranchModel::getScheduledDisbursementDate)
+                .filter(Objects::nonNull)
+                .min(LocalDateTime::compareTo)
+                .map(Timestamp::valueOf)
+                .orElse(null);
     }
 
     public LocalDate getLongestDueDateForLoanId(Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection, UUID loanId) {

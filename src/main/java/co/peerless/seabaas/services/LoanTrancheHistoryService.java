@@ -64,6 +64,7 @@ public class LoanTrancheHistoryService {
         }
 
         LoanTrancheHistoryResponseDto response = new LoanTrancheHistoryResponseDto();
+        response.setTrancheRepaymentStrategy(loanRequest.getTrancheRepaymentStrategy());
         response.setTotalTranchAmount(totalTranchAmount);
         response.setTotalDisbursedAmount(totalDisbursedAmount);
         response.setBalanceAmount(totalTranchAmount.subtract(totalDisbursedAmount));
