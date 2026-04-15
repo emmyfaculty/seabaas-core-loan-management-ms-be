@@ -264,6 +264,13 @@ public class LoanRepaymentScheduleServiceV1 {
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        if (!existingSchedules.isEmpty()
+                && TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())) {
+            return existingSchedules.stream()
+                    .map(model -> modelMapper.map(model, LoanRepaymentScheduleDto.class))
+                    .toList();
+        }
+
         if (existingSchedules.isEmpty()) {
             BigDecimal initialPrincipal = TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())
                     ? totalTrancheAmount
@@ -292,31 +299,25 @@ public class LoanRepaymentScheduleServiceV1 {
     }
 
     private LocalDate resolveTrancheScheduleStartDate(LoanModel loanDetails) {
-        if (loanDetails.getLoanId() == null || loanDetails.getTrancheRepaymentStrategy() == null) {
+        if (loanDetails.getTrancheRepaymentStrategy() == null) {
             return null;
         }
 
-        List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanDetails.getLoanId()).stream()
-                .filter(tranche -> tranche.getScheduledDisbursementDate() != null)
-                .toList();
+        if (loanDetails.getInterestValueScheduledDate() != null) {
+            return loanDetails.getInterestValueScheduledDate().toLocalDateTime().toLocalDate();
+        }
 
-        if (tranches.isEmpty()) {
+        List<LoanTranchModel> tranches;
+        if (loanDetails.getLoanId() != null) {
+            tranches = loanTranchRepository.findAllByLoanId(loanDetails.getLoanId());
+        } else if (loanDetails.getRequestId() != null) {
+            tranches = loanTranchRepository.findAllByRequestId(loanDetails.getRequestId());
+        } else {
             return null;
         }
 
-        if (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())) {
-            return tranches.stream()
-                    .map(LoanTranchModel::getScheduledDisbursementDate)
-                    .max(LocalDateTime::compareTo)
-                    .map(LocalDateTime::toLocalDate)
-                    .orElse(null);
-        }
-
-        return tranches.stream()
-                .map(LoanTranchModel::getScheduledDisbursementDate)
-                .min(LocalDateTime::compareTo)
-                .map(LocalDateTime::toLocalDate)
-                .orElse(null);
+        LocalDateTime trancheStartDateTime = resolveTranchePreviewStartDate(loanDetails, tranches);
+        return trancheStartDateTime != null ? trancheStartDateTime.toLocalDate() : null;
     }
 
     private BigDecimal resolveTranchePreviewPrincipal(LoanModel loanDetails, List<LoanTranchModel> tranches) {
@@ -403,7 +404,9 @@ public class LoanRepaymentScheduleServiceV1 {
             boolean isTrancheScheduleRegeneration = loanDetails.isTranchedDisbursementEnabled()
                     && LoanRequestType.BOOKING.equals(loanDetails.getLoanRequestType());
             // Determine cycle anchor for modification (use repaymentStartDate with fallback)
-            LocalDate cycleAnchor = loanDetails.getRepaymentStartDate();
+            LocalDate cycleAnchor = isTrancheScheduleRegeneration
+                    ? resolveTrancheScheduleStartDate(loanDetails)
+                    : loanDetails.getRepaymentStartDate();
 
             if (cycleAnchor == null && loanDetails.getLoanId() != null) {
                 cycleAnchor = resolveCycleAnchorFromSavedSchedule(

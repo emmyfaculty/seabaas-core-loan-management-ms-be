@@ -558,6 +558,7 @@ public class LoanDisbursementService {
             } else if (loanRequest.getLoanId() == null) {
                 LoanModel loanModel = new LoanModel();
                 BeanUtils.copyProperties(loanRequest, loanModel);
+                Timestamp trancheEffectiveDate = resolveTrancheEffectiveDate(loanRequest, null);
                 if (TranchMethodEnum.AdhocTranche.equals(loanRequest.getApplicableTranchMethod()) &&
                         (updatedLoanDisbursementModels == null || updatedLoanDisbursementModels.isEmpty()) || loanRequest.isCreditLine()) {
                     loanModel.setStatus(LoanStatus.APPROVED);
@@ -565,9 +566,17 @@ public class LoanDisbursementService {
                 } else {
                     loanModel.setStatus(LoanStatus.DISBURSED);
                     loanModel.setApplicationStage(LoanActivityState.PERFORMING);
-                    commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
-                    if(loanRequest.getDisburseDate() == null) {
-                        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+                    if (trancheEffectiveDate != null) {
+                        loanModel.setInterestValueScheduledDate(trancheEffectiveDate);
+                    } else {
+                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
+                    }
+                    if (loanRequest.getDisburseDate() == null) {
+                        if (trancheEffectiveDate != null) {
+                            loanModel.setDisburseDate(trancheEffectiveDate);
+                        } else {
+                            loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
+                        }
                     }
                     if(loanRequest.getPreviousPrincipal() != null){
                         loanModel.setPreviousPrincipal(loanRequest.getPreviousPrincipal());
@@ -644,15 +653,19 @@ public class LoanDisbursementService {
                         loanModel.setLastModifiedBy(userProfile.getUsername());
                         loanModel.setLastModifiedById(userProfile.getId());
                         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-                        if(loanRequest.getDisburseDate() == null) {
-                            loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
+                        if (loanRequest.getDisburseDate() == null) {
+                            loanModel.setDisburseDate(trancheEffectiveDate != null
+                                    ? trancheEffectiveDate
+                                    : Timestamp.valueOf(businessDate.atStartOfDay()));
                         }
                         commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
                         loanRepository.save(loanModel);
                     }
                     loanRequest.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
                     if (loanRequest.getDisburseDate() == null) {
-                        loanRequest.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
+                        loanRequest.setDisburseDate(trancheEffectiveDate != null
+                                ? trancheEffectiveDate
+                                : Timestamp.valueOf(businessDate.atStartOfDay()));
                     }
                     loanRequest.setStatus(LoanStatus.DISBURSED);
                     loanRequest.setApplicationStage(LoanActivityState.PERFORMING);
@@ -872,11 +885,13 @@ public class LoanDisbursementService {
     }
 
     private Timestamp resolveTrancheEffectiveDate(LoanRequestModel loanRequest, UUID loanId) {
-        if (loanId == null || !loanRequest.isTranchedDisbursementEnabled() || loanRequest.getInterestValueScheduledDate() != null) {
+        if (!loanRequest.isTranchedDisbursementEnabled() || loanRequest.getInterestValueScheduledDate() != null) {
             return null;
         }
 
-        List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanId);
+        List<LoanTranchModel> tranches = loanId != null
+                ? loanTranchRepository.findAllByLoanId(loanId)
+                : loanTranchRepository.findAllByRequestId(loanRequest.getRequestId());
         if (tranches.isEmpty()) {
             return null;
         }
