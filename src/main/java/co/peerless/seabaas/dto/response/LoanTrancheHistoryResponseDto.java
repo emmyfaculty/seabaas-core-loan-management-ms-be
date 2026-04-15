@@ -3,6 +3,7 @@ package co.peerless.seabaas.dto.response;
 import co.peerless.seabaas.enums.DisbursementMethodEnum;
 import co.peerless.seabaas.enums.DisbursementStatusEnum;
 import co.peerless.seabaas.enums.LoanStatus;
+import co.peerless.seabaas.enums.TrancheRepaymentStrategy;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 @Getter
 @Setter
 public class LoanTrancheHistoryResponseDto {
+    private TrancheRepaymentStrategy trancheRepaymentStrategy;
     private BigDecimal totalTranchAmount;
     private BigDecimal totalDisbursedAmount;
     private BigDecimal balanceAmount;

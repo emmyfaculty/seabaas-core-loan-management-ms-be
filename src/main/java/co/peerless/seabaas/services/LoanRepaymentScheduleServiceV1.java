@@ -22,6 +22,7 @@ import co.peerless.seabaas.enums.LoanRequestType;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
 import co.peerless.seabaas.enums.MoratoriumTypeEnum;
+import co.peerless.seabaas.enums.TrancheRepaymentStrategy;
 import co.peerless.seabaas.exceptions.BadRequestException;
 import co.peerless.seabaas.exceptions.NotFoundException;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -196,11 +197,13 @@ public class LoanRepaymentScheduleServiceV1 {
                 } else {
 
                     BigDecimal[] totalDisbursedAmount = {BigDecimal.ZERO};
-                    tranches.forEach(tranch -> {
-                        totalDisbursedAmount[0] = totalDisbursedAmount[0].add(tranch.getAmount());
-
-                    });
-                    // TODO: generate schedule based on tranche usage
+                    totalDisbursedAmount[0] = resolveTranchePreviewPrincipal(loanDetails, tranches);
+                    if (loanDetails.getInterestValueScheduledDate() == null) {
+                        LocalDateTime previewStartDate = resolveTranchePreviewStartDate(loanDetails, tranches);
+                        if (previewStartDate != null) {
+                            loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(previewStartDate));
+                        }
+                    }
                     return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
                             isPartialLiquidation, moveAccrualsToNewSchedule, totalDisbursedAmount[0]);
                 }
@@ -248,20 +251,30 @@ public class LoanRepaymentScheduleServiceV1 {
         List<LoanRepaymentScheduleModel> existingSchedules =
                 loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loanId);
 
-        BigDecimal disbursedAmount = loanTranchRepository.findAllByLoanId(loanId).stream()
+        List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanId);
+
+        BigDecimal disbursedAmount = tranches.stream()
                 .filter(tranche -> DisbursementStatusEnum.DISBURSED.equals(tranche.getDisbursementStatus()))
                 .map(LoanTranchModel::getAmount)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        BigDecimal totalTrancheAmount = tranches.stream()
+                .map(LoanTranchModel::getAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         if (existingSchedules.isEmpty()) {
+            BigDecimal initialPrincipal = TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())
+                    ? totalTrancheAmount
+                    : disbursedAmount;
             return generateLoanRepaymentSchedule(
                     loanDetails,
                     false,
                     false,
                     false,
                     false,
-                    disbursedAmount
+                    initialPrincipal
             );
         }
 
@@ -276,6 +289,80 @@ public class LoanRepaymentScheduleServiceV1 {
                 true,
                 recalculationPrincipal
         );
+    }
+
+    private LocalDate resolveTrancheScheduleStartDate(LoanModel loanDetails) {
+        if (loanDetails.getLoanId() == null || loanDetails.getTrancheRepaymentStrategy() == null) {
+            return null;
+        }
+
+        List<LoanTranchModel> tranches = loanTranchRepository.findAllByLoanId(loanDetails.getLoanId()).stream()
+                .filter(tranche -> tranche.getScheduledDisbursementDate() != null)
+                .toList();
+
+        if (tranches.isEmpty()) {
+            return null;
+        }
+
+        if (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())) {
+            return tranches.stream()
+                    .map(LoanTranchModel::getScheduledDisbursementDate)
+                    .max(LocalDateTime::compareTo)
+                    .map(LocalDateTime::toLocalDate)
+                    .orElse(null);
+        }
+
+        return tranches.stream()
+                .map(LoanTranchModel::getScheduledDisbursementDate)
+                .min(LocalDateTime::compareTo)
+                .map(LocalDateTime::toLocalDate)
+                .orElse(null);
+    }
+
+    private BigDecimal resolveTranchePreviewPrincipal(LoanModel loanDetails, List<LoanTranchModel> tranches) {
+        if (tranches == null || tranches.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        if (TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy())) {
+            return resolveOrderedTranches(tranches).stream()
+                    .findFirst()
+                    .map(LoanTranchModel::getAmount)
+                    .orElse(BigDecimal.ZERO);
+        }
+
+        return tranches.stream()
+                .map(LoanTranchModel::getAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private LocalDateTime resolveTranchePreviewStartDate(LoanModel loanDetails, List<LoanTranchModel> tranches) {
+        List<LoanTranchModel> orderedTranches = resolveOrderedTranches(tranches);
+        if (orderedTranches.isEmpty()) {
+            return null;
+        }
+
+        if (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())) {
+            return orderedTranches.get(orderedTranches.size() - 1).getScheduledDisbursementDate();
+        }
+
+        return orderedTranches.get(0).getScheduledDisbursementDate();
+    }
+
+    private List<LoanTranchModel> resolveOrderedTranches(List<LoanTranchModel> tranches) {
+        return tranches.stream()
+                .filter(tranche -> tranche.getScheduledDisbursementDate() != null)
+                .sorted((left, right) -> {
+                    int compareDates = left.getScheduledDisbursementDate().compareTo(right.getScheduledDisbursementDate());
+                    if (compareDates != 0) {
+                        return compareDates;
+                    }
+                    Integer leftId = left.getTranchId() == null ? Integer.MAX_VALUE : left.getTranchId();
+                    Integer rightId = right.getTranchId() == null ? Integer.MAX_VALUE : right.getTranchId();
+                    return leftId.compareTo(rightId);
+                })
+                .toList();
     }
 
 
@@ -294,6 +381,12 @@ public class LoanRepaymentScheduleServiceV1 {
 
         if (!isLoanModification && loanDetails.getDisburseDate() != null && loanDetails.getDisburseMethod().equals(DisbursementMethodEnum.SCHEDULED_DISBURSEMENT_DATE)) {
             startDate = LocalDate.from(loanDetails.getDisburseDate().toLocalDateTime());
+        }
+        if (!isLoanModification && loanDetails.isTranchedDisbursementEnabled()) {
+            LocalDate trancheScheduleStartDate = resolveTrancheScheduleStartDate(loanDetails);
+            if (trancheScheduleStartDate != null) {
+                startDate = trancheScheduleStartDate;
+            }
         }
         if (!isLoanModification && loanDetails.getInterestValueScheduledDate() != null) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
