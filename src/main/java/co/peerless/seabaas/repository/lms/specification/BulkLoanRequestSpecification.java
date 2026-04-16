@@ -8,6 +8,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.sql.Timestamp;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public class BulkLoanRequestSpecification {
@@ -28,12 +29,9 @@ public class BulkLoanRequestSpecification {
                 predicates.add(criteriaBuilder.equal(root.get("validationStatus"), criteria.getValidationStatus().trim()));
             }
 
-            if (criteria.getStatus() != null) {
-                predicates.add(criteriaBuilder.equal(root.get("status"), criteria.getStatus()));
-            }
-
-            if (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
-                predicates.add(root.get("status").in(criteria.getStatuses()));
+            List<String> requestStatuses = mergeLoanStatusFilters(criteria);
+            if (!requestStatuses.isEmpty()) {
+                predicates.add(root.get("status").in(requestStatuses));
             }
 
             if (criteria.getCustomerId() != null && !criteria.getCustomerId().trim().isEmpty()) {
@@ -87,5 +85,24 @@ public class BulkLoanRequestSpecification {
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    /** Merges {@code status} and {@code statuses} into one {@code IN} on per-request LoanStatus values. */
+    private static List<String> mergeLoanStatusFilters(BulkLoanSearchCriteria criteria) {
+        List<String> raw = new ArrayList<>();
+        if (criteria.getStatuses() != null) {
+            for (String s : criteria.getStatuses()) {
+                if (s != null && !s.trim().isEmpty()) {
+                    raw.add(s.trim().toUpperCase());
+                }
+            }
+        }
+        if (criteria.getStatus() != null && !criteria.getStatus().trim().isEmpty()) {
+            raw.add(criteria.getStatus().trim().toUpperCase());
+        }
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        return new ArrayList<>(new LinkedHashSet<>(raw));
     }
 }

@@ -1,6 +1,5 @@
 package co.peerless.seabaas.dto.request;
 
-import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -17,7 +16,9 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Search criteria for bulk loan requests")
+@Schema(description = "Search criteria for bulk loan operations. Fields apply differently by endpoint: "
+        + "the bulk-loan summary list filters on batch summary row `lm_bulk_loan_booking.lm_status` (BulkUploadStatus). "
+        + "Batch detail / item queries filter on per-request fields such as `LoanStatus` on each bulk loan request.")
 public class BulkLoanSearchCriteria {
 
     @Schema(description = "Batch ID to filter by", example = "batch-123")
@@ -29,11 +30,15 @@ public class BulkLoanSearchCriteria {
     @Schema(description = "Validation status (PENDING, FAILED, APPROVED)", example = "PENDING")
     private String validationStatus;
 
-    @Schema(description = "Loan status", example = "PENDING_APPROVAL")
-    private LoanStatus status;
+    @Schema(description = "Batch summary status for the paginated bulk-loan summary list (`lm_bulk_loan_booking.lm_status`, "
+            + "see BulkUploadStatus). This is not per-loan LoanStatus. For a rejected batch use REJECTED; "
+            + "CLOSED_REJECTED (loan-level) is accepted as an alias and mapped to REJECTED for summary queries.",
+            example = "REJECTED")
+    private String status;
 
-    @Schema(description = "List of statuses to filter by (VALIDATING, VALIDATED, PENDING_APPROVAL, APPROVED, REJECTED, FAILED)",
-            example = "[\"PENDING_APPROVAL\", \"VALIDATED\"]")
+    @Schema(description = "One or more batch summary statuses for the summary list (BulkUploadStatus / `lm_status`). "
+            + "Combined with `status` into a single OR (`IN`) filter; do not send conflicting values in both expecting AND.",
+            example = "[\"REJECTED\", \"PENDING_APPROVAL\"]")
     private List<String> statuses;
 
     @Schema(description = "Customer ID to filter by", example = "cust-456")
