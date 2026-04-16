@@ -885,7 +885,8 @@ public class LoanDisbursementService {
 
         LoanModel loan = loanOptional.get();
         if (!loan.isTranchedDisbursementEnabled()
-                || !TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loan.getTrancheRepaymentStrategy())) {
+                || (!TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loan.getTrancheRepaymentStrategy())
+                && !TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loan.getTrancheRepaymentStrategy()))) {
             return true;
         }
 
