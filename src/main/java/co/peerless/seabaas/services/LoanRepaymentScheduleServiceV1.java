@@ -912,9 +912,10 @@ public class LoanRepaymentScheduleServiceV1 {
             }
         }
 
+        int deferredInterestPeriods = (int) skip.stream().filter(Boolean.FALSE::equals).count();
         BigDecimal deferredPerPeriod = BigDecimal.ZERO;
-        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
-            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && deferredInterestPeriods > 0) {
+            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(deferredInterestPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         }
 
         BigDecimal outstandingBalance = loanPrincipal;
@@ -1226,9 +1227,10 @@ public class LoanRepaymentScheduleServiceV1 {
                 totalMorInterest = totalMorInterest.add(ip);
             }
         }
+        int deferredInterestPeriods = (int) skip.stream().filter(Boolean.FALSE::equals).count();
         BigDecimal deferredPerPeriod = BigDecimal.ZERO;
-        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
-            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && deferredInterestPeriods > 0) {
+            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(deferredInterestPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         }
 
         int grace = getGracePeriodInDays(product);
@@ -1523,9 +1525,10 @@ public class LoanRepaymentScheduleServiceV1 {
 
             }
         }
+        int deferredInterestPeriods = (int) skip.stream().filter(Boolean.FALSE::equals).count();
         BigDecimal deferredPerPeriod = BigDecimal.ZERO;
-        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && repaymentPeriods > 0) {
-            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        if (totalMorInterest.compareTo(BigDecimal.ZERO) > 0 && deferredInterestPeriods > 0) {
+            deferredPerPeriod = totalMorInterest.divide(BigDecimal.valueOf(deferredInterestPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
         }
 
         int grace = getGracePeriodInDays(product);
