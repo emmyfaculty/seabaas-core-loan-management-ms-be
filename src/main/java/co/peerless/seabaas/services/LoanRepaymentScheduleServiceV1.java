@@ -1205,10 +1205,17 @@ public class LoanRepaymentScheduleServiceV1 {
         if (hasMoratorium
                 && !isPrincipalOnlyMoratorium
                 && (isMoratoriumIncludedInLoan || isInterestOnlyMoratorium)) {
+            BigDecimal tempBalance = loanPrincipal;
             for (int i = 0; i < moratoriumPeriods; i++) {
-                totalMorInterest = totalMorInterest.add(calculatePeriodInterest(
-                        loanPrincipal, loanDetails.getInterestRate(), interestComputeType, product,
-                        startDate, dueDates, effectiveDays, i, isActual360, loanDetails));
+                BigDecimal periodInterest = calculatePeriodInterest(
+                        tempBalance, loanDetails.getInterestRate(), interestComputeType, product,
+                        startDate, dueDates, effectiveDays, i, isActual360, loanDetails);
+                totalMorInterest = totalMorInterest.add(periodInterest);
+                if (isInterestOnlyMoratorium) {
+                    BigDecimal principalThis = emi.subtract(periodInterest);
+                    if (principalThis.compareTo(tempBalance) > 0) principalThis = tempBalance;
+                    tempBalance = tempBalance.subtract(principalThis);
+                }
             }
         }
         int deferredInterestPeriods = (int) skip.stream().filter(Boolean.FALSE::equals).count();
@@ -1490,11 +1497,17 @@ public class LoanRepaymentScheduleServiceV1 {
         if (hasMoratorium
                 && !isPrincipalOnlyMoratorium
                 && (isMoratoriumIncludedInLoan || isInterestOnlyMoratorium)) {
+            BigDecimal tempBalance = loanPrincipal;
             for (int i = 0; i < moratoriumPeriods; i++) {
-                totalMorInterest = totalMorInterest.add(calculatePeriodInterest(
-                        loanPrincipal, loanDetails.getInterestRate(), interestComputeType, product,
-                        startDate, dueDates, effectiveDays, i, isActual360, loanDetails));
-
+                BigDecimal periodInterest = calculatePeriodInterest(
+                        tempBalance, loanDetails.getInterestRate(), interestComputeType, product,
+                        startDate, dueDates, effectiveDays, i, isActual360, loanDetails);
+                totalMorInterest = totalMorInterest.add(periodInterest);
+                if (isInterestOnlyMoratorium) {
+                    BigDecimal principalThis = emi.subtract(periodInterest);
+                    if (principalThis.compareTo(tempBalance) > 0) principalThis = tempBalance;
+                    tempBalance = tempBalance.subtract(principalThis);
+                }
             }
         }
         int deferredInterestPeriods = (int) skip.stream().filter(Boolean.FALSE::equals).count();
