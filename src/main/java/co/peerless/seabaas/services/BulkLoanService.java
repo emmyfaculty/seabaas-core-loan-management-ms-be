@@ -58,6 +58,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1162,6 +1163,41 @@ public class BulkLoanService {
                 .build();
     }
 
+    /**
+     * Merges {@code status} and {@code statuses} into one {@code IN} filter on {@code lm_bulk_loan_booking.lm_status}.
+     * Maps {@code CLOSED_REJECTED} to batch-level {@code REJECTED}.
+     */
+    private List<String> resolveSummaryStatusFilter(BulkLoanSearchCriteria criteria) {
+        List<String> raw = new ArrayList<>();
+        if (criteria.getStatuses() != null) {
+            for (String s : criteria.getStatuses()) {
+                if (s != null && !s.trim().isEmpty()) {
+                    raw.add(s.trim());
+                }
+            }
+        }
+        if (criteria.getStatus() != null && !criteria.getStatus().trim().isEmpty()) {
+            raw.add(criteria.getStatus().trim());
+        }
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+
+        LinkedHashSet<String> normalized = new LinkedHashSet<>();
+        for (String s : raw) {
+            normalized.add(normalizeBulkSummaryStatusToken(s));
+        }
+        return new ArrayList<>(normalized);
+    }
+
+    private String normalizeBulkSummaryStatusToken(String value) {
+        String v = value.trim().toUpperCase();
+        if ("CLOSED_REJECTED".equals(v)) {
+            return BulkUploadStatus.REJECTED.name();
+        }
+        return v;
+    }
+
     private Specification<BulkLoanSummaryModel> createSpecification(BulkLoanSearchCriteria criteria) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -1174,12 +1210,9 @@ public class BulkLoanService {
                 predicates.add(criteriaBuilder.equal(root.get("batchId"), criteria.getBatchId().trim()));
             }
 
-            if (criteria.getStatuses() != null && !criteria.getStatuses().isEmpty()) {
-                predicates.add(root.get("status").in(criteria.getStatuses()));
-            }
-
-            if (criteria.getStatus() != null) {
-                predicates.add(criteriaBuilder.equal(root.get("status"), criteria.getStatus().name()));
+            List<String> summaryStatuses = resolveSummaryStatusFilter(criteria);
+            if (!summaryStatuses.isEmpty()) {
+                predicates.add(root.get("status").in(summaryStatuses));
             }
 
             if (criteria.getTotalCount() != null) {
