@@ -265,14 +265,16 @@ public class LoanRepaymentScheduleServiceV1 {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         if (!existingSchedules.isEmpty()
-                && TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())) {
+                && (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())
+                || TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy()))) {
             return existingSchedules.stream()
                     .map(model -> modelMapper.map(model, LoanRepaymentScheduleDto.class))
                     .toList();
         }
 
         if (existingSchedules.isEmpty()) {
-            BigDecimal initialPrincipal = TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())
+            BigDecimal initialPrincipal = (TrancheRepaymentStrategy.AFTER_FULL_DISBURSEMENT.equals(loanDetails.getTrancheRepaymentStrategy())
+                    || TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy()))
                     ? totalTrancheAmount
                     : disbursedAmount;
             return generateLoanRepaymentSchedule(
@@ -323,13 +325,6 @@ public class LoanRepaymentScheduleServiceV1 {
     private BigDecimal resolveTranchePreviewPrincipal(LoanModel loanDetails, List<LoanTranchModel> tranches) {
         if (tranches == null || tranches.isEmpty()) {
             return BigDecimal.ZERO;
-        }
-
-        if (TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy())) {
-            return resolveOrderedTranches(tranches).stream()
-                    .findFirst()
-                    .map(LoanTranchModel::getAmount)
-                    .orElse(BigDecimal.ZERO);
         }
 
         return tranches.stream()
