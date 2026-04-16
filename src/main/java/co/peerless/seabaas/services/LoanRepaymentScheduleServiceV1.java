@@ -204,8 +204,12 @@ public class LoanRepaymentScheduleServiceV1 {
                             loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(previewStartDate));
                         }
                     }
-                    return generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
+                    List<LoanRepaymentScheduleDto> generatedSchedule = generateLoanRepaymentSchedule(loanDetails, isLoanRequest, isLoanModification,
                             isPartialLiquidation, moveAccrualsToNewSchedule, totalDisbursedAmount[0]);
+                    if (TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy())) {
+                        return applyAfterFirstTrancheScheduleProjection(generatedSchedule, tranches);
+                    }
+                    return generatedSchedule;
                 }
 
             } else {
@@ -277,14 +281,20 @@ public class LoanRepaymentScheduleServiceV1 {
                     || TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy()))
                     ? totalTrancheAmount
                     : disbursedAmount;
-            return generateLoanRepaymentSchedule(
+            List<LoanRepaymentScheduleDto> generatedSchedule = generateLoanRepaymentSchedule(
                     loanDetails,
-                    false,
+                    true,
                     false,
                     false,
                     false,
                     initialPrincipal
             );
+            if (TrancheRepaymentStrategy.AFTER_FIRST_TRANCHE.equals(loanDetails.getTrancheRepaymentStrategy())) {
+                generatedSchedule = applyAfterFirstTrancheScheduleProjection(generatedSchedule, tranches);
+            }
+            updateLoanRepaymentSchedule(loanId, generatedSchedule, loanDetails,
+                    resolveTrancheScheduleStartDate(loanDetails), false, false);
+            return generatedSchedule;
         }
 
         LoanOutstandingBalanceDto outstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loanDetails, true);
@@ -359,6 +369,117 @@ public class LoanRepaymentScheduleServiceV1 {
                     return leftId.compareTo(rightId);
                 })
                 .toList();
+    }
+
+    // AFTER_FIRST_TRANCHE keeps the generated schedule dates intact and only projects tranche injections
+    // into the row-by-row balances using the rule: scheduleStartDate < trancheDate <= dueDate.
+    private List<LoanRepaymentScheduleDto> applyAfterFirstTrancheScheduleProjection(
+            List<LoanRepaymentScheduleDto> generatedSchedule,
+            List<LoanTranchModel> tranches
+    ) {
+        if (generatedSchedule == null || generatedSchedule.isEmpty()) {
+            return generatedSchedule;
+        }
+
+        List<LoanTranchModel> orderedTranches = resolveOrderedTranches(tranches);
+        if (orderedTranches.isEmpty()) {
+            return generatedSchedule;
+        }
+
+        BigDecimal[] injectionsByRow = mapTrancheInjectionsToScheduleRows(generatedSchedule, orderedTranches);
+        BigDecimal priorClosingBalance = BigDecimal.ZERO;
+
+        for (int i = 0; i < generatedSchedule.size(); i++) {
+            LoanRepaymentScheduleDto row = generatedSchedule.get(i);
+            BigDecimal injectedAmount = injectionsByRow[i] == null ? BigDecimal.ZERO : injectionsByRow[i];
+            BigDecimal openingBalance = i == 0
+                    ? injectedAmount
+                    : priorClosingBalance.add(injectedAmount);
+
+            BigDecimal baseOpeningBalance = row.getOpeningPrincialBalance() == null
+                    ? BigDecimal.ZERO
+                    : row.getOpeningPrincialBalance();
+            BigDecimal adjustedPrincipal = scaleRowValue(row.getPrincipal(), baseOpeningBalance, openingBalance);
+            BigDecimal adjustedInterest = scaleRowValue(row.getInterest(), baseOpeningBalance, openingBalance);
+            BigDecimal adjustedDeferredInterest = scaleRowValue(row.getDeferredInterest(), baseOpeningBalance, openingBalance);
+
+            if (adjustedPrincipal.compareTo(openingBalance) > 0) {
+                adjustedPrincipal = openingBalance;
+            }
+
+            BigDecimal closingBalance = openingBalance.subtract(adjustedPrincipal);
+            if (closingBalance.compareTo(BigDecimal.ZERO) < 0) {
+                closingBalance = BigDecimal.ZERO;
+            }
+
+            row.setOpeningPrincialBalance(roundBigDecimalAmount(openingBalance));
+            row.setPrincipal(roundBigDecimalAmount(adjustedPrincipal));
+            row.setInterest(roundBigDecimalAmount(adjustedInterest));
+            row.setDeferredInterest(roundBigDecimalAmount(adjustedDeferredInterest));
+            row.setTotalAmount(roundBigDecimalAmount(adjustedPrincipal.add(adjustedInterest).add(adjustedDeferredInterest)));
+            row.setOutstandingPrincialBalance(roundBigDecimalAmount(closingBalance));
+            row.setClosingPrincipalBalance(roundBigDecimalAmount(closingBalance));
+            row.setTotalOutstandingBalance(roundBigDecimalAmount(closingBalance));
+
+            priorClosingBalance = closingBalance;
+        }
+
+        return generatedSchedule;
+    }
+
+    private BigDecimal[] mapTrancheInjectionsToScheduleRows(
+            List<LoanRepaymentScheduleDto> schedule,
+            List<LoanTranchModel> orderedTranches
+    ) {
+        BigDecimal[] injectionsByRow = new BigDecimal[schedule.size()];
+        for (int i = 0; i < injectionsByRow.length; i++) {
+            injectionsByRow[i] = BigDecimal.ZERO;
+        }
+
+        for (LoanTranchModel tranche : orderedTranches) {
+            LocalDate trancheDate = tranche.getScheduledDisbursementDate().toLocalDate();
+            int rowIndex = resolveScheduleRowIndex(schedule, trancheDate);
+            if (rowIndex >= 0) {
+                injectionsByRow[rowIndex] = injectionsByRow[rowIndex].add(
+                        tranche.getAmount() == null ? BigDecimal.ZERO : tranche.getAmount()
+                );
+            }
+        }
+
+        return injectionsByRow;
+    }
+
+    private int resolveScheduleRowIndex(List<LoanRepaymentScheduleDto> schedule, LocalDate trancheDate) {
+        for (int i = 0; i < schedule.size(); i++) {
+            LoanRepaymentScheduleDto row = schedule.get(i);
+            if (row.getScheduleStartDate() == null || row.getDueDate() == null) {
+                continue;
+            }
+
+            // The first tranche anchors the first row even when its date equals the first schedule start date.
+            if (i == 0 && !trancheDate.isAfter(row.getDueDate())) {
+                return i;
+            }
+
+            if (row.getScheduleStartDate().isBefore(trancheDate)
+                    && (trancheDate.isEqual(row.getDueDate()) || trancheDate.isBefore(row.getDueDate()))) {
+                return i;
+            }
+        }
+
+        return schedule.size() - 1;
+    }
+
+    private BigDecimal scaleRowValue(BigDecimal baseValue, BigDecimal baseOpeningBalance, BigDecimal adjustedOpeningBalance) {
+        if (baseValue == null || adjustedOpeningBalance == null) {
+            return BigDecimal.ZERO;
+        }
+        if (baseOpeningBalance == null || baseOpeningBalance.compareTo(BigDecimal.ZERO) <= 0) {
+            return baseValue;
+        }
+
+        return baseValue.multiply(adjustedOpeningBalance)
+                .divide(baseOpeningBalance, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
     }
 
 
