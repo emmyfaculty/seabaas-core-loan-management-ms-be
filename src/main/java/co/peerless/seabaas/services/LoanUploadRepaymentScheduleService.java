@@ -301,8 +301,16 @@ public class LoanUploadRepaymentScheduleService {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             for (int i = 0; i < moratoriumPeriods; i++) {
-                BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
-                        .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+                LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
+                int days = effectiveDays.get(i);
+                if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+                    days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
+                }
+                BigDecimal df = DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)
+                        ? getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i))
+                        : BigDecimal.valueOf(days)
+                                .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)),
+                                        CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                 BigDecimal interestRate = i < duration ? oldInterest : loanDetails.getInterestRate();
                 BigDecimal ip = loanPrincipal
                         .multiply(interestRate
@@ -570,8 +578,16 @@ public class LoanUploadRepaymentScheduleService {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             for (int i = 0; i < moratoriumPeriods; i++) {
-                BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
-                        .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+                LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
+                int days = effectiveDays.get(i);
+                if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+                    days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
+                }
+                BigDecimal df = DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)
+                        ? getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i))
+                        : BigDecimal.valueOf(days)
+                                .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)),
+                                        CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                 BigDecimal interestRate = i < duration ? oldInterest : loanDetails.getInterestRate();
                 BigDecimal ip = loanPrincipal
                         .multiply(interestRate
@@ -815,8 +831,16 @@ public class LoanUploadRepaymentScheduleService {
         BigDecimal totalMorInterest = BigDecimal.ZERO;
         if (hasMoratorium && MoratoriumDuration.INCLUDED_IN_LOAN.equals(loanDetails.getMoratoriumDuration())) {
             for (int i = 0; i < moratoriumPeriods; i++) {
-                BigDecimal df = BigDecimal.valueOf(effectiveDays.get(i))
-                        .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+                LocalDate scheduleStartDate = i == 0 ? startDate : dueDates.get(i - 1);
+                int days = effectiveDays.get(i);
+                if (loanDetails.getIsMoratoriumReq() && loanDetails.getMoratoriumPeriod().equals("MONTHS")) {
+                    days = isActual360 ? DAYS_IN_MONTH : effectiveDays.get(i);
+                }
+                BigDecimal df = DayCountConvention.valueOf(interestComputeType).equals(DayCountConvention.ACTUAL_ACTUAL)
+                        ? getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i))
+                        : BigDecimal.valueOf(days)
+                                .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, dueDates.get(i)),
+                                        CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
                 BigDecimal interestRate = i < duration ? oldInterest : loanDetails.getInterestRate();
                 BigDecimal ip = loanPrincipal
                         .multiply(interestRate
