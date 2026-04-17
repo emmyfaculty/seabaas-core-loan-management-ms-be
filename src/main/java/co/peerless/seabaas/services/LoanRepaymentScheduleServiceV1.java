@@ -3097,9 +3097,9 @@ public class LoanRepaymentScheduleServiceV1 {
 
     private int convertTenorToDays(int tenor, String tenorUnit, int daysInYear, LocalDate startDate, LocalDate endDate, String interestComputeType) {
         return switch (tenorUnit.toUpperCase()) {
-            case "DAYS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
-            case "WEEKS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
-            case "MONTHS" -> (int) ChronoUnit.DAYS.between(startDate, endDate);
+            case "DAYS" -> tenor;
+            case "WEEKS" -> (int) ChronoUnit.DAYS.between(startDate, startDate.plusWeeks(tenor));
+            case "MONTHS" -> (int) ChronoUnit.DAYS.between(startDate, startDate.plusMonths(tenor));
             case "QUARTERS" -> tenor * 90;
             case "BI_ANNUALLY" -> tenor * 180;
             case "YEARS" ->
