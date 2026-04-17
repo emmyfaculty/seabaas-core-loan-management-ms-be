@@ -2,10 +2,7 @@ package co.peerless.seabaas.controller;
 
 
 import co.peerless.seabaas.dto.request.*;
-import co.peerless.seabaas.dto.response.BatchStatusResponse;
-import co.peerless.seabaas.dto.response.LoanInterestRateDtoV2;
-import co.peerless.seabaas.dto.response.LoanUploadResponse;
-import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
+import co.peerless.seabaas.dto.response.*;
 import co.peerless.seabaas.enums.LoanTypesEnum;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
@@ -182,15 +179,16 @@ public class InterestRateModificationController {
 //    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/batch/{batchId}/records")
-    public ResponseEntity<ResponseBodyWrapperDto<Page<LoanInterestUploadModel>>> fetchBatchRecord(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkInterestBatchResponse>> fetchBatchRecord(
             @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId,
             @Parameter(description = "Include deleted items in the response", example = "false") @RequestParam(defaultValue = "false") boolean isDeleted,
-            @ModelAttribute BulkLoanSearchCriteria searchCriteria,
-            @PageableDefault(page = 0, size = 20) Pageable pageable) {
+            @ModelAttribute BulkLoanSearchCriteria criteria
+//            ,@PageableDefault(page = 0, size = 20) Pageable pageable
+    ) {
 
-        searchCriteria.setBatchId(batchId);
+        criteria.setBatchId(batchId);
 
-        return ResponseEntity.ok(loanUpdateService.getBatchRecords(searchCriteria, isDeleted, pageable));
+        return ResponseEntity.ok(loanUpdateService.getBatchRecordsByBatchId(criteria, isDeleted));
     }
 
 
