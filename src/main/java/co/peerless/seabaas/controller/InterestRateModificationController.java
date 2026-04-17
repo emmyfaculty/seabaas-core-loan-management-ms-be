@@ -93,7 +93,7 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+
     @PreAuthorize("isAuthenticated()")
     @PostMapping(value = "/batch/upload", consumes = "multipart/form-data", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> processCsv(@Valid @ValidCsvFile @RequestParam(name = "file") MultipartFile file,
