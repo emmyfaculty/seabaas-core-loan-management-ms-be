@@ -93,7 +93,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+
+    @PreAuthorize("isAuthenticated()")
     @PostMapping(value = "/batch/upload", consumes = "multipart/form-data", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<LoanUploadResponse>> processCsv(@Valid @ValidCsvFile @RequestParam(name = "file") MultipartFile file,
                                                                                  @Parameter(required = true) @NotNull(message = "loanType is mandatory") @RequestParam(name = "loanType") LoanTypesEnum loanType
@@ -139,7 +140,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/batch/{batchId}/status")
     public ResponseEntity<ResponseBodyWrapperDto<BatchStatusResponse>> getBatchStatus(
             @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId) {
@@ -177,7 +179,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/batch/{batchId}/records")
     public ResponseEntity<ResponseBodyWrapperDto<Page<LoanInterestUploadModel>>> fetchBatchRecord(
             @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId,
@@ -221,7 +224,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/batch/record/{id}")
     public ResponseEntity<ResponseBodyWrapperDto<String>> updateRecordById(
             @Parameter(required = true) @NotBlank(message = "id is mandatory") @PathVariable UUID id,
@@ -260,7 +264,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/batch/record")
     public ResponseEntity<ResponseBodyWrapperDto<String>> deleteInterestChangeRequest(
            @RequestBody DeleteBulkLoanRequest request) {
@@ -297,7 +302,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/batch/review")
     public ResponseEntity<ResponseBodyWrapperDto<String>> submit(
             @RequestBody @Valid BulkInterestUpdateReviewRequest request) {
@@ -334,7 +340,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/batch/{batchId}")
     public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkInterestChangeRequest(
             @Parameter(required = true) @NotBlank(message = "batchId is mandatory") @PathVariable String batchId) {
@@ -381,7 +388,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/batch/pending")
     public ResponseEntity<ResponseBodyWrapperDto<List<BatchStatusResponse>>> getPendingBatch() {
         return ResponseEntity.ok(loanUpdateService.getPendingBatch());
@@ -418,7 +426,8 @@ public class InterestRateModificationController {
                     content = @Content(mediaType = "application/json")
             )
     })
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+//    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/batch/approve")
     public ResponseEntity<ResponseBodyWrapperDto<String>> approve(
             @RequestBody @Valid BulkInterestUpdateApprovalRequest request) {
