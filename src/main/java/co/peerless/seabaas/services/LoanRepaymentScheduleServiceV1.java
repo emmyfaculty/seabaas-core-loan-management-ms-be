@@ -2931,7 +2931,7 @@ public class LoanRepaymentScheduleServiceV1 {
         if (isCustom) {
 
         }
-        return switch (loanModel.getRepaymentFrequency().name()) {
+        return switch (loanModel.getTenorPeriod().name()) {
             case "YEARS" -> switch (loanModel.getRepaymentFrequency().name().toUpperCase()) {
                 case "MONTHLY" -> loanModel.getTenorValue() * MONTHS_IN_YEAR;
                 case "QUARTERLY" -> loanModel.getTenorValue() * CommonUtil.QUARTERS_IN_YEAR;
