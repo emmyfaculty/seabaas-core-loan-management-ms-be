@@ -684,7 +684,7 @@ public class BulkLoanLiquidationService {
         }
 
         try {
-            BigDecimal amount = new BigDecimal(value.trim());
+            BigDecimal amount = new BigDecimal(value.trim().replace(",", ""));
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
                 errors.add("Liquidation amount must be a positive number");
             }
