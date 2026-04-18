@@ -34,7 +34,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -438,7 +437,7 @@ public class InterestRateModificationService {
                     commonUtil.logLoanActivities(loan.getLoanId(), "INTEREST RATE MODIFICATION REQUEST",
                             "Interest rate modification request initiated by " + userProfile.getFirstname(), userProfile,
                             "REVIEW", loanActivityRepository);
-                }else{
+                } else {
                     persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
                     invalidCount++;
                 }
@@ -752,6 +751,42 @@ public class InterestRateModificationService {
             log.error("Exception in getBatchRecords: ", e);
             throw new BadRequestException("Could not get batch records. Please try again.");
         }
+    }
+
+
+    public ResponseBodyWrapperDto<BulkInterestBatchResponse> getBatchRecordsByBatchId(
+            BulkLoanSearchCriteria searchCriteria, boolean includeDeleted) {
+
+        String batchId = searchCriteria.getBatchId();
+        log.info("Retrieving batch details for batchId: {}, includeDeleted: {}, filters: statuses={}, customerId={}, accountNumber={}, productName={}",
+                batchId, includeDeleted, searchCriteria.getStatuses(), searchCriteria.getCustomerId(),
+                searchCriteria.getAccountNumber(), searchCriteria.getProductName());
+
+        BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(batchId)
+                .orElseThrow(() -> new BadRequestException("Batch not found with ID: " + batchId));
+
+        if (!LoanBookingType.INTEREST_RATE_MODIFICATION.equals(summary.getLoanBookingType())) {
+            throw new BadRequestException("Incorrect batch batch id for loan booking type");
+        }
+
+        // Build specification with filters
+        Specification<LoanInterestUploadModel> spec = BulkInterestUpdateRequestSpecification.withSearchCriteria(searchCriteria);
+
+        // Add isDeleted filter
+        if (!includeDeleted) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("isDeleted"), false));
+        }
+
+        List<LoanInterestUploadModel> items = loanInterestUploadRepository.findAll(spec);
+
+        return new ResponseBodyWrapperDto<>(
+                createResponseStatusDto(),
+                BulkInterestBatchResponse.builder()
+                .summary(BulkInterestBatchResponse.BatchSummary.fromEntity(summary))
+                .items(items)
+                .build()
+        );
     }
 
     public ResponseBodyWrapperDto<BatchStatusResponse> getBatchStatus(String batchId) {
