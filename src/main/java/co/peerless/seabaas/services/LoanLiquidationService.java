@@ -631,22 +631,23 @@ public class LoanLiquidationService {
                             userProfileDto
                         );
                 } else if (PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
-                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
-                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
-                            loanCopy,
-                            true,
-                            false,
-                            true,
-                            true,
-                            BigDecimal.ZERO
-                    );
-                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
-                            loan.getLoanId(),
-                            regeneratedSchedule,
-                            loanCopy,
-                            LocalDate.now(),
-                            true
-                    );
+                    //do not regenerate new schedules
+//                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
+//                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
+//                            loanCopy,
+//                            true,
+//                            false,
+//                            true,
+//                            true,
+//                            BigDecimal.ZERO
+//                    );
+//                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
+//                            loan.getLoanId(),
+//                            regeneratedSchedule,
+//                            loanCopy,
+//                            LocalDate.now(),
+//                            true
+//                    );
                 } else {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
                             loanLiquidationModel.getAllocationType());
