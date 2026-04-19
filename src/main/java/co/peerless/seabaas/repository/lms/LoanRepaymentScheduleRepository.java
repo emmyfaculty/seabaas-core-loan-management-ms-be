@@ -165,8 +165,10 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
                     OR s.loanStatus is null
                     OR s.loanStatus <> 'NOT_DUE'
             )
-            AND s.interestAccrued IS NOT NULL
-            AND s.interestAccrued <> 0
+            AND (
+                    (s.interestAccrued IS NOT NULL AND s.interestAccrued <> 0)
+                    OR (s.penalty IS NOT NULL AND s.penalty <> 0)
+            )
             AND s.loanId = :loanId
             AND s.isDeleted = false
             ORDER BY s.dueDate ASC
