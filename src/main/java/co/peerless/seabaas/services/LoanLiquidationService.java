@@ -230,14 +230,6 @@ public class LoanLiquidationService {
                 validateInterestOnlyLiquidationAmount(totalPenaltyAndInterestOutstanding, loanLiquidationRequestDto.getPrepaymentAmount());
             }
 
-            if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationRequestDto.getAllocationType())
-                    && loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
-                throw new LoanLiquidationException(
-                        "For principal outstanding only liquidation, the customer must NOT have any past due obligation",
-                        HttpStatus.BAD_REQUEST
-                );
-            }
-
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto,
                     LoanRequestType.PARTIAL_LIQUIDATION);
 
@@ -544,16 +536,6 @@ public class LoanLiquidationService {
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
 
-        //If it is principal repayment
-        if (isPrincipalOutstandingOnly(loanLiquidationModel)) {
-            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
-                throw new LoanLiquidationException(
-                        "For principal outstanding only liquidation, the customer must have NO past due obligation. Kindly review the customer's schedules",
-                        HttpStatus.BAD_REQUEST
-                );
-            }
-        }
-
         //New fix for clearing out only the amount the customer owes the bank if the amount he is paying is below or equal to PDO
         if (loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
             //Process normal repayment and don't regenerate repayment schedule
@@ -579,9 +561,8 @@ public class LoanLiquidationService {
                     loanLiquidationModel, auditMetaInfoDto, "Partial loan liquidation");
 
 
-            //If it is not principal repayment
-            if (!isPrincipalOutstandingOnly(loanLiquidationModel) &&
-                    !loanLiquidationModel.getAllocationType()
+            //Update PDO schedules for default and principal-focused liquidations.
+            if (!loanLiquidationModel.getAllocationType()
                             .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)) {
                 updatePDORepaymentScheduleWithPaidAmounts(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), repaidAmountsDto);
             }
@@ -1147,8 +1128,12 @@ public class LoanLiquidationService {
 
             switch (allocationType) {
                 case PRINCIPAL_OUTSTANDING_ONLY -> {
-                    totalPenalty = BigDecimal.ZERO;
-                    totalInterestAccrued = BigDecimal.ZERO;
+                    totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
+
+                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalInterestAccrued).max(BigDecimal.ZERO);
+
                     totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
                 }
 
