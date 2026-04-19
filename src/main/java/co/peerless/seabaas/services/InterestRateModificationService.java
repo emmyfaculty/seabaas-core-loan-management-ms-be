@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -402,7 +403,7 @@ public class InterestRateModificationService {
                         dto.setValid(false);
                         dto.setMessage("failed");
                         dto.setReason(String.join(";", errors));
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
                         invalidCount++;
                         continue;
                     }
@@ -421,10 +422,10 @@ public class InterestRateModificationService {
                         dto.setValid(false);
                         dto.setMessage("failed");
                         dto.setReason(String.join(";", errors));
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
                         invalidCount++;
                     } else {
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
 
                         validCount++;
                     }
@@ -438,7 +439,7 @@ public class InterestRateModificationService {
                             "Interest rate modification request initiated by " + userProfile.getFirstname(), userProfile,
                             "REVIEW", loanActivityRepository);
                 } else {
-                    persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName);
+                    persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
                     invalidCount++;
                 }
             }
@@ -596,21 +597,27 @@ public class InterestRateModificationService {
     private LoanInterestUploadModel persistRecord(LoanInterestRateDtoV2 dto,
                                                   UserProfileDto userProfile,
                                                   String batchId,
-                                                  String creatorFullName) {
+                                                  String creatorFullName,
+                                                  LoanModel loan) {
         LoanInterestUploadModel entity = new LoanInterestUploadModel();
 
         entity.setBatchId(batchId);
         entity.setLoanAccount(dto.getLoanAccount());
         entity.setInterestRate(dto.getInterestRate());
         entity.setNewInterestRate(dto.getNewInterestRate());
+        entity.setCustomerId(loan == null ? "" : loan.getCustomerId());
+        entity.setCustomerNumber(loan == null ? "" : loan.getCustomerNumber());
+        entity.setCustomerName(loan == null ? "" : loan.getCustomerName());
         entity.setValid(dto.isValid());
         entity.setMessage(dto.getMessage());
         entity.setReason(dto.getReason());
+
         entity.setCreatedById(userProfile.getId());
         entity.setCreatedBy(creatorFullName);
         entity.setDateCreated(getCurrentTimestamp());
 
         entity.setRequestStatus(LoanStatus.VALIDATED);
+        entity.setStatus(LoanStatus.PENDING);
         entity.setApplicationStage(LoanActivityState.INITIATED);
         entity.setLastModifiedBy(creatorFullName);
         entity.setLastModifiedById(userProfile.getId());
@@ -947,7 +954,7 @@ public class InterestRateModificationService {
     }
 
     @Transactional
-    public ResponseBodyWrapperDto<String> submitForApproval(BulkInterestUpdateReviewRequest request) {
+    public ResponseBodyWrapperDto<BulkLoanApprovalResponse> submitForApproval(BulkInterestUpdateReviewRequest request) {
         try {
             UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
             String actorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
@@ -958,23 +965,33 @@ public class InterestRateModificationService {
                                     BulkUploadStatus.VALIDATED.name(),
                                     LoanBookingType.INTEREST_RATE_MODIFICATION)
                             .orElseThrow(() ->
-                                    new NotFoundException("Batch not found"));
+                                    new NotFoundException("Batch not found. Batch ID: " + request.getBatchId()));
+
+            if (!LoanBookingType.INTEREST_RATE_MODIFICATION.equals(bulkLoanSummaryModel.getLoanBookingType())) {
+                throw new BadRequestException("Incorrect batch batch id for loan booking type");
+            }
 
             List<LoanInterestUploadModel> loanInterestUploadModels =
                     loanInterestUploadRepository
                             .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(request.getBatchId());
 
             if (loanInterestUploadModels.isEmpty()) {
-                throw new NotFoundException("Batch records does not exist");
+                throw new NotFoundException("No validated bulk interest change requests found for this batch. Batch ID: " + request.getBatchId());
             }
 
-            if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
-                bulkLoanSummaryModel.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-                bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
-                bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
-                bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
+            loanInterestUploadModels.forEach(item ->
+                    buildLoanInterestModelForReview(item, userProfile, actorFullName));
 
-                bulkLoanSummaryRepository.saveAndFlush(bulkLoanSummaryModel);
+            loanInterestUploadRepository.saveAll(loanInterestUploadModels);
+
+            bulkLoanSummaryModel.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
+            bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
+            bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
+            bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
+
+            bulkLoanSummaryRepository.save(bulkLoanSummaryModel);
+
+            if (Boolean.TRUE.equals(userProfile.getIs_superuser())) {
 
                 BulkInterestUpdateApprovalRequest approveRequestDto = new BulkInterestUpdateApprovalRequest();
                 approveRequestDto.setStatus(ApprovalStatus.APPROVE.name());
@@ -983,19 +1000,18 @@ public class InterestRateModificationService {
                 return approveBatch(approveRequestDto);
             }
 
-            loanInterestUploadModels.forEach(item ->
-                    buildLoanInterestModelForReview(item, userProfile, actorFullName));
+            String message = String.format("Review initiated for %d bulk interest update requests. Pending approval.",
+                    loanInterestUploadModels.size());
 
-            loanInterestUploadRepository.saveAllAndFlush(loanInterestUploadModels);
-
-            bulkLoanSummaryModel.setStatus(BulkUploadStatus.PENDING_APPROVAL.name());
-            bulkLoanSummaryModel.setLastModifiedDate(getCurrentTimestamp());
-            bulkLoanSummaryModel.setLastModifiedBy(actorFullName);
-            bulkLoanSummaryModel.setLastModifiedById(userProfile.getId());
-
-            bulkLoanSummaryRepository.saveAndFlush(bulkLoanSummaryModel);
-
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(), "Successful");
+            return new ResponseBodyWrapperDto<>(
+                    createResponseStatusDto(),
+                    BulkLoanApprovalResponse.builder()
+                            .batchId(request.getBatchId())
+                            .totalCount(loanInterestUploadModels.size())
+                            .approvedCount(0)
+                            .failedCount(0)
+                            .message(message)
+                            .build());
         } catch (
                 Exception e) {
             log.error("Exception in submitForApproval: ", e);
@@ -1058,6 +1074,7 @@ public class InterestRateModificationService {
     private void buildLoanInterestModelForWithdrawal(LoanInterestUploadModel loanInterestUploadModel,
                                                      UserProfileDto userProfile, String actorFullName) {
         loanInterestUploadModel.setRequestStatus(LoanStatus.CLOSED_WITHDRAWN);
+        loanInterestUploadModel.setStatus(LoanStatus.FAILED);
         loanInterestUploadModel.setApplicationStage(LoanActivityState.RETRIEVE);
         loanInterestUploadModel.setLastModifiedBy(actorFullName);
         loanInterestUploadModel.setLastModifiedById(userProfile.getId());
@@ -1246,7 +1263,7 @@ public class InterestRateModificationService {
 
 
     @Transactional
-    public ResponseBodyWrapperDto<String> approveBatch(BulkInterestUpdateApprovalRequest request) {
+    public ResponseBodyWrapperDto<BulkLoanApprovalResponse> approveBatch(BulkInterestUpdateApprovalRequest request) {
         log.info("Starting Bulk interest rate update approval for batch id: {} - inside approveBatch method",
                 request.getBatchId());
         AuditMetaInfoDto auditMetaInfoDto = new AuditMetaInfoDto();
@@ -1267,12 +1284,23 @@ public class InterestRateModificationService {
                             .findAllByBatchIdAndIsValidTrueAndIsDeletedFalseAndProcessedFalse(request.getBatchId());
 
             if (loanInterestUploadModels.isEmpty()) {
-                throw new NotFoundException("Batch records does not exist");
+                return new ResponseBodyWrapperDto<>(
+                        createResponseStatusDto(),
+                        BulkLoanApprovalResponse.builder()
+                                .batchId(request.getBatchId())
+                                .totalCount(0)
+                                .approvedCount(0)
+                                .failedCount(0)
+                                .message("No pending bulk interest change requests found for this batch")
+                                .build()
+                );
             }
 
             String batchStatus = request.getStatus().equalsIgnoreCase("APPROVE")
                     ? BulkUploadStatus.APPROVING.name()
                     : BulkUploadStatus.REJECTING.name();
+
+            String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
 
             updateBatchStatus(bulkLoanSummaryModel, userProfileDto, batchStatus);
 
@@ -1282,18 +1310,34 @@ public class InterestRateModificationService {
 
             loanInterestUploadRepository.saveAll(loanInterestUploadModels);
 
+            String action = "";
             switch (request.getStatus().toUpperCase()) {
                 case "APPROVE":
+                    action = "approval";
                     asyncLoanUpdateService.processBatchApproval(bulkLoanSummaryModel, loanInterestUploadModels, userProfileDto, auditMetaInfoDto, httpServletRequest);
                     break;
                 case "REJECT":
+                    action = "rejection";
                     asyncLoanUpdateService.processBatchRejection(bulkLoanSummaryModel, loanInterestUploadModels, userProfileDto, auditMetaInfoDto, httpServletRequest);
                     break;
                 default:
-                    throw new BadRequestException("Invalid approval status");
+                    throw new BadRequestException("Invalid approval status. Must be APPROVE or REJECT");
             }
-            return new ResponseBodyWrapperDto<>(createResponseStatusDto(),
-                    request.getStatus() + " in progress!");
+
+            String message = "Bulk interest change request " + action +" has started asynchronously";
+            return new ResponseBodyWrapperDto<>(
+                    createResponseStatusDto(),
+                    BulkLoanApprovalResponse.builder()
+                            .batchId(request.getBatchId())
+                            .totalCount(loanInterestUploadModels.size())
+                            .approvedCount(0)
+                            .failedCount(0)
+                            .message(message)
+                            .reviewedBy(reviewerFullName)
+                            .reviewedById(userProfileDto.getId())
+                            .reviewedDate(new Timestamp(System.currentTimeMillis()))
+                            .build()
+            );
 
         } catch (Exception ex) {
 
