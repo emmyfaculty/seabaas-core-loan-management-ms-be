@@ -225,15 +225,9 @@ public class LoanLiquidationService {
 //                                        new LoanLiquidationException("Interest Liquidation cannot happen as there are no accrued interest on this loan.",
 //                                                HttpStatus.BAD_REQUEST));
 
-                validateInterestOnlyLiquidationAmount(loanOutstandingBalanceDto.getTotalInterestAccrued(), loanLiquidationRequestDto.getPrepaymentAmount());
-            }
-
-            if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationRequestDto.getAllocationType())
-                    && loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
-                throw new LoanLiquidationException(
-                        "For principal outstanding only liquidation, the customer must NOT have any past due obligation",
-                        HttpStatus.BAD_REQUEST
-                );
+                BigDecimal totalPenaltyAndInterestOutstanding = defaultIfNull(loanOutstandingBalanceDto.getTotalOutstandingPenalty())
+                        .add(defaultIfNull(loanOutstandingBalanceDto.getTotalInterestAccrued()));
+                validateInterestOnlyLiquidationAmount(totalPenaltyAndInterestOutstanding, loanLiquidationRequestDto.getPrepaymentAmount());
             }
 
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto,
@@ -542,16 +536,6 @@ public class LoanLiquidationService {
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
 
-        //If it is principal repayment
-        if (isPrincipalOutstandingOnly(loanLiquidationModel)) {
-            if (loanOutstandingBalanceDto.getPastDueObligationAmount().compareTo(BigDecimal.ZERO) != 0) {
-                throw new LoanLiquidationException(
-                        "For principal outstanding only liquidation, the customer must have NO past due obligation. Kindly review the customer's schedules",
-                        HttpStatus.BAD_REQUEST
-                );
-            }
-        }
-
         //New fix for clearing out only the amount the customer owes the bank if the amount he is paying is below or equal to PDO
         if (loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
             //Process normal repayment and don't regenerate repayment schedule
@@ -561,7 +545,7 @@ public class LoanLiquidationService {
 
             if (loanLiquidationModel.getAllocationType()
                     .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)) {
-                updateRepaymentScheduleWithPaidAmountsForInterest(loanRepaymentScheduleModels, repaidAmountsDto.getRepaidInterest(), userProfileDto);
+                updateRepaymentScheduleWithPaidAmountsForInterest(loanRepaymentScheduleModels, repaidAmountsDto, userProfileDto);
             }else{
                 updatePDORepaymentScheduleWithPaidAmounts(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), repaidAmountsDto);
             }
@@ -577,9 +561,8 @@ public class LoanLiquidationService {
                     loanLiquidationModel, auditMetaInfoDto, "Partial loan liquidation");
 
 
-            //If it is not principal repayment
-            if (!isPrincipalOutstandingOnly(loanLiquidationModel) &&
-                    !loanLiquidationModel.getAllocationType()
+            //Update PDO schedules for default and principal-focused liquidations.
+            if (!loanLiquidationModel.getAllocationType()
                             .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)) {
                 updatePDORepaymentScheduleWithPaidAmounts(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), repaidAmountsDto);
             }
@@ -587,7 +570,7 @@ public class LoanLiquidationService {
             //update schedule for interest-only
             if (loanLiquidationModel.getAllocationType()
                     .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)){
-                updateRepaymentScheduleWithPaidAmountsForInterest(loanRepaymentScheduleModels, repaidAmountsDto.getRepaidInterest(), userProfileDto);
+                updateRepaymentScheduleWithPaidAmountsForInterest(loanRepaymentScheduleModels, repaidAmountsDto, userProfileDto);
             }
 
             BigDecimal remainingPrincipalAfterLiquidation = loanOutstandingBalanceDto.getTotalPrincipalOwed()
@@ -631,22 +614,23 @@ public class LoanLiquidationService {
                             userProfileDto
                         );
                 } else if (PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
-                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
-                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
-                            loanCopy,
-                            true,
-                            false,
-                            true,
-                            true,
-                            BigDecimal.ZERO
-                    );
-                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
-                            loan.getLoanId(),
-                            regeneratedSchedule,
-                            loanCopy,
-                            LocalDate.now(),
-                            true
-                    );
+                    //do not regenerate new schedules
+//                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
+//                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
+//                            loanCopy,
+//                            true,
+//                            false,
+//                            true,
+//                            true,
+//                            BigDecimal.ZERO
+//                    );
+//                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
+//                            loan.getLoanId(),
+//                            regeneratedSchedule,
+//                            loanCopy,
+//                            LocalDate.now(),
+//                            true
+//                    );
                 } else {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
                             loanLiquidationModel.getAllocationType());
@@ -1144,13 +1128,18 @@ public class LoanLiquidationService {
 
             switch (allocationType) {
                 case PRINCIPAL_OUTSTANDING_ONLY -> {
-                    totalPenalty = BigDecimal.ZERO;
-                    totalInterestAccrued = BigDecimal.ZERO;
+                    totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
+
+                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalInterestAccrued).max(BigDecimal.ZERO);
+
                     totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
                 }
 
                 case INTEREST_OUTSTANDING_ONLY -> {
-                    totalPenalty = BigDecimal.ZERO;
+                    totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
                     totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
                     totalPrincipalOwed = BigDecimal.ZERO;
                 }
@@ -1481,18 +1470,21 @@ public class LoanLiquidationService {
 
     public void updateRepaymentScheduleWithPaidAmountsForInterest(
             List<LoanRepaymentScheduleModel> schedules,
-            BigDecimal remainingRepayment,
+            RepaidAmountsDto repaidAmountsDto,
             UserProfileDto userProfileDto
     ) {
 
-        if (remainingRepayment == null || remainingRepayment.compareTo(BigDecimal.ZERO) <= 0) {
+        BigDecimal remainingPenalty = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidPenalty());
+        BigDecimal remainingInterest = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidInterest());
+
+        if (remainingPenalty.compareTo(BigDecimal.ZERO) <= 0 && remainingInterest.compareTo(BigDecimal.ZERO) <= 0) {
             throw new LoanLiquidationException("Remaining repayment must be greater than zero", HttpStatus.BAD_REQUEST);
         }
 
         for (LoanRepaymentScheduleModel schedule : schedules) {
 
             // Exit early if no more money to apply
-            if (remainingRepayment.compareTo(BigDecimal.ZERO) <= 0) {
+            if (remainingPenalty.compareTo(BigDecimal.ZERO) <= 0 && remainingInterest.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
             }
 
@@ -1502,22 +1494,33 @@ public class LoanLiquidationService {
             BigDecimal totalAmount = defaultIfNull(schedule.getTotalAmount());
             BigDecimal totalPenaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
             BigDecimal totalPenalty = defaultIfNull(schedule.getPenalty());
+            boolean atLeastAPaymentWasMadeForThisSchedule = false;
 
-            // Skip if nothing to pay
-            if (interestAccrued.compareTo(BigDecimal.ZERO) <= 0) {
-                continue;
+            if (remainingPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal outstandingPenalty = totalPenalty.subtract(totalPenaltyPaid).max(BigDecimal.ZERO);
+                BigDecimal penaltyToApply = remainingPenalty.min(outstandingPenalty);
+                if (penaltyToApply.compareTo(BigDecimal.ZERO) > 0) {
+                    totalPenaltyPaid = totalPenaltyPaid.add(penaltyToApply);
+                    remainingPenalty = remainingPenalty.subtract(penaltyToApply);
+                    schedule.setPenaltyPaid(totalPenaltyPaid);
+                    atLeastAPaymentWasMadeForThisSchedule = true;
+                }
             }
 
-            // Amount to apply
-            BigDecimal amountToApply = remainingRepayment.min(interestAccrued);
+            if (remainingInterest.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal amountToApply = remainingInterest.min(interestAccrued);
+                if (amountToApply.compareTo(BigDecimal.ZERO) > 0) {
+                    interestPaid = interestPaid.add(amountToApply);
+                    totalAmountPaid = totalAmountPaid.add(amountToApply);
+                    interestAccrued = interestAccrued.subtract(amountToApply).max(BigDecimal.ZERO);
+                    remainingInterest = remainingInterest.subtract(amountToApply);
+                    atLeastAPaymentWasMadeForThisSchedule = true;
+                }
+            }
 
-            // Update values
-            interestPaid = interestPaid.add(amountToApply);
-            totalAmountPaid = totalAmountPaid.add(amountToApply);
-            interestAccrued = interestAccrued.subtract(amountToApply).max(BigDecimal.ZERO);
-
-            // Reduce remaining repayment
-            remainingRepayment = remainingRepayment.subtract(amountToApply);
+            if (!atLeastAPaymentWasMadeForThisSchedule) {
+                continue;
+            }
 
             // Persist updates back to entity
             schedule.setInterestPaid(interestPaid);
@@ -1548,11 +1551,11 @@ public class LoanLiquidationService {
 
 
     private void validateInterestOnlyLiquidationAmount(
-            BigDecimal totalOutstandingInterest,
+            BigDecimal totalOutstandingPenaltyAndInterest,
             BigDecimal repaymentAmount
     ) {
 
-        log.info("totalOutstandingInterest: {}", totalOutstandingInterest);
+        log.info("totalOutstandingPenaltyAndInterest: {}", totalOutstandingPenaltyAndInterest);
         log.info("repaymentAmount: {}", repaymentAmount);
         if (repaymentAmount == null || repaymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new LoanLiquidationException("Repayment amount must be greater than zero", HttpStatus.BAD_REQUEST);
@@ -1573,15 +1576,15 @@ public class LoanLiquidationService {
 //        }
 
         // Prevent overpayment
-        if (repaymentAmount.compareTo(totalOutstandingInterest) > 0) {
+        if (repaymentAmount.compareTo(totalOutstandingPenaltyAndInterest) > 0) {
 
             throw new LoanLiquidationException(
                     String.format(
-                            "Entered amount [%s] exceeds total outstanding interest [%s]. " +
+                            "Entered amount [%s] exceeds total outstanding penalty and interest [%s]. " +
                                     "Suggested maximum payable amount is [%s]",
                             repaymentAmount,
-                            totalOutstandingInterest,
-                            totalOutstandingInterest
+                            totalOutstandingPenaltyAndInterest,
+                            totalOutstandingPenaltyAndInterest
                     )
                     ,HttpStatus.BAD_REQUEST
             );
