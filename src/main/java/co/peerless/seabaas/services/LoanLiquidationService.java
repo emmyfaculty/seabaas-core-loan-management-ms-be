@@ -536,8 +536,13 @@ public class LoanLiquidationService {
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
 
-        //New fix for clearing out only the amount the customer owes the bank if the amount he is paying is below or equal to PDO
-        if (loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
+        boolean isInterestOutstandingOnly = PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY
+                .equals(loanLiquidationModel.getAllocationType());
+
+        // Keep the PDO-only shortcut out of INTEREST_OUTSTANDING_ONLY so that accrued interest repayment
+        // is followed by the normal schedule recomputation path.
+        if (!isInterestOutstandingOnly
+                && loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
             //Process normal repayment and don't regenerate repayment schedule
 
             repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true,
@@ -614,23 +619,7 @@ public class LoanLiquidationService {
                             userProfileDto
                         );
                 } else if (PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
-                    //do not regenerate new schedules
-//                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating new schedule for INTEREST_OUTSTANDING_ONLY");
-//                    List<LoanRepaymentScheduleDto> regeneratedSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(
-//                            loanCopy,
-//                            true,
-//                            false,
-//                            true,
-//                            true,
-//                            BigDecimal.ZERO
-//                    );
-//                    loanRepaymentScheduleService.updateLoanRepaymentScheduleForInterestOnlyLiquidation(
-//                            loan.getLoanId(),
-//                            regeneratedSchedule,
-//                            loanCopy,
-//                            LocalDate.now(),
-//                            true
-//                    );
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: updated accrued interest balances for INTEREST_OUTSTANDING_ONLY");
                 } else {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
                             loanLiquidationModel.getAllocationType());
