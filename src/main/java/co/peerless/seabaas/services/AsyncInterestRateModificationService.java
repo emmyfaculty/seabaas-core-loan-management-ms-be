@@ -59,6 +59,7 @@ public class AsyncInterestRateModificationService {
                     "inside rejectBatch method | Approving interest rate change", loanInterestUploadModel.getLoanAccount());
 
             updateAndStoreLoanInterestUpdateRequest(loanInterestUploadModel, LoanStatus.CLOSED_REJECTED,
+                    LoanStatus.FAILED,
                     LoanActivityState.IN_ISSUE, userProfileDto);
 
             systemsAuditUtil.populateSuccessCall(auditLogPublisherService, "", "", LocalDateTime.now(),
@@ -114,17 +115,20 @@ public class AsyncInterestRateModificationService {
                 } else {
                     loanInterestUploadModel.setMessage("No disbursed loan with account number " + loanInterestUploadModel.getLoanAccount());
                     updateAndStoreLoanInterestUpdateRequest(loanInterestUploadModel, LoanStatus.FAILED,
+                            LoanStatus.FAILED,
                             LoanActivityState.IN_REVIEW, userProfileDto);
                     batchApprovalStatusTracker.add(BulkUploadStatus.FAILED.name());
                     continue;
                 }
                 updateAndStoreLoanInterestUpdateRequest(loanInterestUploadModel, LoanStatus.APPROVED,
+                        LoanStatus.SUCCESSFUL,
                         LoanActivityState.APPROVED, userProfileDto);
                 batchApprovalStatusTracker.add(BulkUploadStatus.APPROVED.name());
             } catch (Exception e) {
                 log.error("Exception approving interest rate change: {}", e.getMessage(), e);
                 loanInterestUploadModel.setMessage("Unable to approve request. Please try again.");
                 updateAndStoreLoanInterestUpdateRequest(loanInterestUploadModel, LoanStatus.FAILED,
+                        LoanStatus.FAILED,
                         LoanActivityState.IN_REVIEW, userProfileDto);
                 batchApprovalStatusTracker.add(BulkUploadStatus.FAILED.name());
                 continue;
@@ -177,11 +181,14 @@ public class AsyncInterestRateModificationService {
     }
 
     private void updateAndStoreLoanInterestUpdateRequest(LoanInterestUploadModel loanInterestUploadModel,
-                                                         LoanStatus status, LoanActivityState loanActivityState,
+                                                         LoanStatus requestStatus,
+                                                         LoanStatus status,
+                                                         LoanActivityState loanActivityState,
                                                          UserProfileDto userProfileDto) {
 
         String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
-        loanInterestUploadModel.setRequestStatus(status);
+        loanInterestUploadModel.setRequestStatus(requestStatus);
+        loanInterestUploadModel.setStatus(status);
         loanInterestUploadModel.setApplicationStage(loanActivityState);
         loanInterestUploadModel.setReviewer(reviewerFullName);
         loanInterestUploadModel.setReviewedById(userProfileDto.getId());

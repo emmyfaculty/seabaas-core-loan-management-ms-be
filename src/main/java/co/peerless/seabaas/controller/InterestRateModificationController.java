@@ -303,7 +303,7 @@ public class InterestRateModificationController {
 //    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY')")
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/batch/review")
-    public ResponseEntity<ResponseBodyWrapperDto<String>> submit(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> submit(
             @RequestBody @Valid BulkInterestUpdateReviewRequest request) {
         return ResponseEntity.ok(loanUpdateService.submitForApproval(request));
     }
@@ -427,7 +427,7 @@ public class InterestRateModificationController {
 //    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY')")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/batch/approve")
-    public ResponseEntity<ResponseBodyWrapperDto<String>> approve(
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLoanApprovalResponse>> approve(
             @RequestBody @Valid BulkInterestUpdateApprovalRequest request) {
         return ResponseEntity.ok(loanUpdateService.approveBatch(request));
     }

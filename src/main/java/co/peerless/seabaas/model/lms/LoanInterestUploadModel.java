@@ -37,6 +37,15 @@ public class LoanInterestUploadModel implements Serializable {
     @Column(name = "lm_acct_no")
     private String loanAccount;
 
+    @Column(name = "lm_customer_id")
+    private String customerId;
+
+    @Column(name = "lm_customer_name")
+    private String customerName;
+
+    @Column(name = "lm_customer_number")
+    private String customerNumber;
+
     @Column(name = "lm_rate")
     private BigDecimal interestRate;
 
@@ -69,28 +78,35 @@ public class LoanInterestUploadModel implements Serializable {
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp dateCreated;
 
+    @JsonIgnore
     @Column(name = "lm_reviewed_by")
     private String reviewedBy;
 
+    @JsonIgnore
     @Lob
     @Column(name = "lm_reviewed_by_id")
     private UUID reviewedById;
 
+    @JsonIgnore
     @Column(name = "lm_reviewed_date")
     //@Temporal(TemporalType.TIMESTAMP)
     private Timestamp reviewedDate;
 
+    @JsonIgnore
     @Column(name = "lm_is_deleted")
     private boolean isDeleted = false;
 
+    @JsonIgnore
     @Column(name = "lm_deleted_date")
     @Temporal(TemporalType.TIMESTAMP)
     private Timestamp deletedDate;
 
+    @JsonIgnore
     @Lob
     @Column(name = "lm_deleted_by_id")
     private UUID deletedById;
 
+    @JsonIgnore
     @Column(name = "lm_delete_by")
     private String deleteBy;
 
@@ -99,15 +115,22 @@ public class LoanInterestUploadModel implements Serializable {
     private LoanStatus requestStatus;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "lm_status")
+    private LoanStatus status;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "lm_application_stage")
     private LoanActivityState applicationStage;
 
+    @JsonIgnore
     @Column(name = "lm_reviewer_branch")
     private String reviewerBranch;
 
+    @JsonIgnore
     @Column(name = "lm_reviewer")
     private String reviewer;
 
+    @JsonIgnore
     @Column(name = "lm_reviewer_comment")
     private String reviewerComment;
 
