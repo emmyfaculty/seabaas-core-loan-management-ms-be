@@ -1504,7 +1504,7 @@ public class LoanRepaymentScheduleServiceV1 {
                         startDate, dueDates, effectiveDays, i, isActual360, loanDetails);
                 totalMorInterest = totalMorInterest.add(periodInterest);
                 if (isInterestOnlyMoratorium) {
-                    BigDecimal principalThis = emi.subtract(periodInterest);
+                    BigDecimal principalThis = emi;
                     if (principalThis.compareTo(tempBalance) > 0) principalThis = tempBalance;
                     tempBalance = tempBalance.subtract(principalThis);
                 }
