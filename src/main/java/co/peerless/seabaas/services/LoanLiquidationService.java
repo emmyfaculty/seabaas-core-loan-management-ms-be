@@ -1117,12 +1117,8 @@ public class LoanLiquidationService {
 
             switch (allocationType) {
                 case PRINCIPAL_OUTSTANDING_ONLY -> {
-                    totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
-                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
-
-                    totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
-                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalInterestAccrued).max(BigDecimal.ZERO);
-
+                    totalPenalty = BigDecimal.ZERO;
+                    totalInterestAccrued = BigDecimal.ZERO;
                     totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
                 }
 
