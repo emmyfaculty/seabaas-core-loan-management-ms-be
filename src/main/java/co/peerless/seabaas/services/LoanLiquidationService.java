@@ -538,10 +538,12 @@ public class LoanLiquidationService {
 
         boolean isInterestOutstandingOnly = PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY
                 .equals(loanLiquidationModel.getAllocationType());
+        boolean isPrincipalOutstandingOnly = PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY
+                .equals(loanLiquidationModel.getAllocationType());
 
-        // Keep the PDO-only shortcut out of INTEREST_OUTSTANDING_ONLY so that accrued interest repayment
-        // is followed by the normal schedule recomputation path.
+        // Keep the PDO-only shortcut out of allocation types that need their own downstream schedule handling.
         if (!isInterestOutstandingOnly
+                && !isPrincipalOutstandingOnly
                 && loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
             //Process normal repayment and don't regenerate repayment schedule
 
@@ -590,7 +592,8 @@ public class LoanLiquidationService {
             log.info("New principal {}", remainingPrincipalAfterLiquidation);
 
             loanCopy.setPrincipal(roundBigDecimalAmount(remainingPrincipalAfterLiquidation));
-            // This is the number of repayments that are not yet due
+            // For in-place recalculation we only want the rows that will actually be replaced.
+            int futureScheduleCount = countFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
             loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
             loanCopy.setEquityContributionRequired(false);
             loanCopy.setEquityContribution(null);
@@ -611,12 +614,25 @@ public class LoanLiquidationService {
             } else if (loanCopy.getTenorValue() > 0) {
                 if (PartialLiquidationAllocationType.DEFAULT_ORDERED.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
+                    loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
                             .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
-                            userProfileDto
+                            userProfileDto,
+                            false
+                        );
+                } else if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
+                    log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for PRINCIPAL_OUTSTANDING_ONLY");
+                    loanCopy.setTenorValue(futureScheduleCount);
+                    List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
+                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                    updateFutureRepaymentScheduleInPlace(
+                            loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
+                            recalculatedSchedule,
+                            userProfileDto,
+                            true
                         );
                 } else if (PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: updated accrued interest balances for INTEREST_OUTSTANDING_ONLY");
@@ -624,8 +640,10 @@ public class LoanLiquidationService {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: generating repayment schedule for allocation type {}",
                             loanLiquidationModel.getAllocationType());
                     // IMPORTANT: this is not a "loan modification" schedule; we want to preserve existing due dates.
+                    // For principal-only liquidation, regenerate on the reduced principal only and leave accrued
+                    // interest where it is instead of moving it into the new schedule.
                     loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, false, true,
-                            isPrincipalOutstandingOnly(loanLiquidationModel),
+                            false,
                             BigDecimal.ZERO
                     );
                 }
@@ -708,7 +726,8 @@ public class LoanLiquidationService {
     private void updateFutureRepaymentScheduleInPlace(
             List<LoanRepaymentScheduleModel> existingSchedules,
             List<LoanRepaymentScheduleDto> recalculatedSchedule,
-            UserProfileDto userProfileDto
+            UserProfileDto userProfileDto,
+            boolean preserveAccruedInterest
     ) {
         List<LoanRepaymentScheduleModel> futureSchedules = existingSchedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
@@ -743,7 +762,9 @@ public class LoanLiquidationService {
             existing.setTotalAmount(recalculated.getTotalAmount());
             existing.setOpeningPrincipalBalance(recalculated.getOpeningPrincialBalance());
             existing.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
-            existing.setInterestAccrued(recalculated.getAccuredInterest());
+            if (!preserveAccruedInterest) {
+                existing.setInterestAccrued(recalculated.getAccuredInterest());
+            }
             existing.setDeferredInterest(recalculated.getDeferredInterest());
             existing.setPeriodsInDay(recalculated.getPeriodsInDay());
             existing.setTotalOutstandingBalance(recalculated.getTotalOutstandingBalance());
@@ -753,6 +774,12 @@ public class LoanLiquidationService {
         }
 
         loanRepaymentScheduleRepository.saveAll(futureSchedules);
+    }
+
+    private int countFutureSchedulesForRecalculation(List<LoanRepaymentScheduleModel> schedules) {
+        return (int) schedules.stream()
+                .filter(this::isFutureScheduleForRecalculation)
+                .count();
     }
 
 
