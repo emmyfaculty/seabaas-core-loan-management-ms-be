@@ -55,7 +55,6 @@ public class InterestRateModificationService {
     private final LoanActivityRepository loanActivityRepository;
     private final AuditLogPublisherService auditLogPublisherService;
     private final LoanInterestUploadRepository loanInterestUploadRepository;
-    private final LoanInterestBatchSummaryRepository loanInterestBatchSummaryRepository;
     private final CamsService camsService;
     private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
     private final AsyncInterestRateModificationService asyncLoanUpdateService;
@@ -1227,8 +1226,8 @@ public class InterestRateModificationService {
             String batchId = entry.getKey();
             List<LoanInterestUploadModel> batchRecords = entry.getValue();
 
-            LoanInterestBatchSummaryModel summary =
-                    loanInterestBatchSummaryRepository.findByBatchId(batchId)
+            BulkLoanSummaryModel summary =
+                    bulkLoanSummaryRepository.findByBatchId(batchId)
                             .orElseThrow(() -> new BadRequestException("Batch not found: " + batchId));
 
             long totalToRemove = batchRecords.size();
@@ -1237,14 +1236,14 @@ public class InterestRateModificationService {
 
             // Safe decrement
             summary.setTotalCount(Math.max(0, summary.getTotalCount() - (int) totalToRemove));
-            summary.setValidCount(Math.max(0, summary.getValidCount() - (int) validToRemove));
-            summary.setInvalidCount(Math.max(0, summary.getInvalidCount() - (int) invalidToRemove));
+            summary.setSuccessfulCount(Math.max(0, summary.getSuccessfulCount() - (int) validToRemove));
+            summary.setFailedCount(Math.max(0, summary.getFailedCount() - (int) invalidToRemove));
 
             summary.setLastModifiedBy(actorFullName);
             summary.setLastModifiedById(userProfile.getId());
             summary.setLastModifiedDate(getCurrentTimestamp());
 
-            loanInterestBatchSummaryRepository.save(summary);
+            bulkLoanSummaryRepository.save(summary);
         }
     }
 
