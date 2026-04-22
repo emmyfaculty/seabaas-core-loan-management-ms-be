@@ -55,6 +55,7 @@ public class LoanInterestUploadModel implements Serializable {
     @Column(name = "lm_is_valid")
     private boolean isValid = false;
 
+    @JsonIgnore
     @Column(name = "lm_message")
     private String message;
 
@@ -110,6 +111,7 @@ public class LoanInterestUploadModel implements Serializable {
     @Column(name = "lm_delete_by")
     private String deleteBy;
 
+    @JsonIgnore
     @Enumerated(EnumType.STRING)
     @Column(name = "lm_request_status")
     private LoanStatus requestStatus;

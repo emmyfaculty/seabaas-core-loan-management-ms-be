@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.elasticsearch.client.ml.inference.preprocessing.Multi;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +29,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -57,6 +59,7 @@ public class InterestRateModificationService {
     private final CamsService camsService;
     private final BulkLoanSummaryRepository bulkLoanSummaryRepository;
     private final AsyncInterestRateModificationService asyncLoanUpdateService;
+    private final BulkLoanLiquidationService bulkLoanLiquidationService;
 
     public static final String INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY = "INTEREST_RATE_MODIFICATION_REQUEST_AUTHORITY";
     public static final String INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY = "INTEREST_RATE_MODIFICATION_REVIEW_AUTHORITY";
@@ -321,15 +324,21 @@ public class InterestRateModificationService {
     public BulkLoanSummaryModel persistBulkLoanSummary(List<LoanInterestRateDtoV2> rows,
                                                        String loanType, String batchId
             , String fileName
-//            , String fileId
+            , MultipartFile file
     ) {
-//        bulkLoanSummaryRepository
-//                .findByFileIdAndLoanBookingTypeAndIsDeletedFalse(fileId,
-//                        LoanBookingType.INTEREST_RATE_MODIFICATION)
-//                .ifPresent(item -> {
-//                    throw new BadRequestException("fileId already exist!");
-//                });
+        final String originalFilename = file.getOriginalFilename();
+        final String renamedFilename = buildBulkInterestChangeUploadFilename(batchId, originalFilename);
+        final MultipartFile dmsFile = new co.peerless.seabaas.util.RenamedMultipartFile(file, renamedFilename);
 
+        DocumentUploadResponse uploadResponse = bulkLoanLiquidationService.uploadFileToDocumentService(dmsFile);
+        String fileId = null;
+        String fileUrl = null;
+        String uploadFileName = null;
+        if (uploadResponse != null && uploadResponse.getData() != null) {
+            fileId = uploadResponse.getData().getId();
+            fileUrl = uploadResponse.getData().getUrl();
+            uploadFileName = uploadResponse.getData().getFileName();
+        }
 
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
@@ -344,14 +353,27 @@ public class InterestRateModificationService {
         summary.setStatus(BulkUploadStatus.VALIDATING.name());
         summary.setLoanType(loanType);
         summary.setFileName(fileName);
-//        summary.setFileId(fileId);
-//            summary.setFileUrl(fileUrl);
-//            summary.setUploadFileName(uploadFileName);
+        summary.setFileId(fileId);
+        summary.setFileUrl(fileUrl);
+        summary.setUploadFileName(uploadFileName);
         summary.setCreatedBy(creatorFullName);
         summary.setCreatedById(userProfile.getId());
         summary.setDateCreated(getCurrentTimestamp());
 
         return bulkLoanSummaryRepository.save(summary);
+    }
+
+    private String buildBulkInterestChangeUploadFilename(String batchId, String originalFilename) {
+        String ext = ".csv";
+        if (originalFilename != null) {
+            int dot = originalFilename.lastIndexOf('.');
+            if (dot >= 0 && dot < originalFilename.length() - 1) {
+                ext = originalFilename.substring(dot).toLowerCase();
+            }
+        }
+        String ts = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        return "BULK_INTEREST_CHANGE_" + batchId + "_" + ts + ext;
     }
 
     public ResponseBodyWrapperDto<LoanUploadResponse> getInitialValidationResponse(List<LoanInterestRateDtoV2> rows, String batchId) {
@@ -387,6 +409,7 @@ public class InterestRateModificationService {
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
         String creatorFullName = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        List<LoanInterestUploadModel> loanInterestUploadModels = new ArrayList<>();
         LoanModel loan = null;
         try {
             int validCount = 0;
@@ -403,7 +426,7 @@ public class InterestRateModificationService {
                         dto.setValid(false);
                         dto.setMessage("failed");
                         dto.setReason(String.join(";", errors));
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
+                        loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.FAILED));
                         invalidCount++;
                         continue;
                     }
@@ -422,10 +445,10 @@ public class InterestRateModificationService {
                         dto.setValid(false);
                         dto.setMessage("failed");
                         dto.setReason(String.join(";", errors));
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
+                        loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.FAILED));
                         invalidCount++;
                     } else {
-                        persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
+                        loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.SUCCESSFUL));
 
                         validCount++;
                     }
@@ -439,10 +462,12 @@ public class InterestRateModificationService {
                             "Interest rate modification request initiated by " + userProfile.getFirstname(), userProfile,
                             "REVIEW", loanActivityRepository);
                 } else {
-                    persistRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan);
+                    loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.FAILED));
                     invalidCount++;
                 }
             }
+
+            loanInterestUploadRepository.saveAllAndFlush(loanInterestUploadModels);
 
             updateBulkLoanSummary(summary, validCount, invalidCount, userProfile, creatorFullName);
 
@@ -594,11 +619,12 @@ public class InterestRateModificationService {
         };
     }
 
-    private LoanInterestUploadModel persistRecord(LoanInterestRateDtoV2 dto,
-                                                  UserProfileDto userProfile,
-                                                  String batchId,
-                                                  String creatorFullName,
-                                                  LoanModel loan) {
+    private LoanInterestUploadModel buildRecord(LoanInterestRateDtoV2 dto,
+                                                UserProfileDto userProfile,
+                                                String batchId,
+                                                String creatorFullName,
+                                                LoanModel loan,
+                                                LoanStatus loanStatus) {
         LoanInterestUploadModel entity = new LoanInterestUploadModel();
 
         entity.setBatchId(batchId);
@@ -606,7 +632,7 @@ public class InterestRateModificationService {
         entity.setInterestRate(dto.getInterestRate());
         entity.setNewInterestRate(dto.getNewInterestRate());
         entity.setCustomerId(loan == null ? "" : loan.getCustomerId());
-        entity.setCustomerNumber(loan == null ? "" : loan.getCustomerNumber());
+        entity.setCustomerNumber(loan == null ? "" : loan.getAcctNo());
         entity.setCustomerName(loan == null ? "" : loan.getCustomerName());
         entity.setValid(dto.isValid());
         entity.setMessage(dto.getMessage());
@@ -617,13 +643,13 @@ public class InterestRateModificationService {
         entity.setDateCreated(getCurrentTimestamp());
 
         entity.setRequestStatus(LoanStatus.VALIDATED);
-        entity.setStatus(LoanStatus.PENDING);
+        entity.setStatus(loanStatus);
         entity.setApplicationStage(LoanActivityState.INITIATED);
         entity.setLastModifiedBy(creatorFullName);
         entity.setLastModifiedById(userProfile.getId());
         entity.setLastModifiedDate(getCurrentTimestamp());
 
-        return loanInterestUploadRepository.saveAndFlush(entity);
+        return entity;
     }
 
     private LoanModel fetchLoan(String loanAccount) {
@@ -790,9 +816,9 @@ public class InterestRateModificationService {
         return new ResponseBodyWrapperDto<>(
                 createResponseStatusDto(),
                 BulkInterestBatchResponse.builder()
-                .summary(BulkInterestBatchResponse.BatchSummary.fromEntity(summary))
-                .items(items)
-                .build()
+                        .summary(BulkInterestBatchResponse.BatchSummary.fromEntity(summary))
+                        .items(items)
+                        .build()
         );
     }
 
@@ -1324,7 +1350,7 @@ public class InterestRateModificationService {
                     throw new BadRequestException("Invalid approval status. Must be APPROVE or REJECT");
             }
 
-            String message = "Bulk interest change request " + action +" has started asynchronously";
+            String message = "Bulk interest change request " + action + " has started asynchronously";
             return new ResponseBodyWrapperDto<>(
                     createResponseStatusDto(),
                     BulkLoanApprovalResponse.builder()
