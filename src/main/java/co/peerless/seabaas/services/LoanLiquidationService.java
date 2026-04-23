@@ -624,7 +624,7 @@ public class LoanLiquidationService {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
                     loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -635,7 +635,7 @@ public class LoanLiquidationService {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for PRINCIPAL_OUTSTANDING_ONLY");
                     loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
