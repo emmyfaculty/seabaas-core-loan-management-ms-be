@@ -594,12 +594,21 @@ public class LoanLiquidationService {
                 remainingPrincipalAfterLiquidation = BigDecimal.ZERO;
             }
 
+            BigDecimal preservedOutstandingPrincipal = calculatePreservedOutstandingPrincipal(
+                    loanOutstandingBalanceDto.getLoanRepaymentSchedule()
+            );
+            BigDecimal futurePrincipalForRecalculation = remainingPrincipalAfterLiquidation
+                    .subtract(preservedOutstandingPrincipal)
+                    .max(BigDecimal.ZERO);
+
             // Get a copy of LoanModel for generating repayment schedule
             LoanModel loanCopy = new LoanModel();
             modelMapper.map(loan, loanCopy);
             log.info("New principal {}", remainingPrincipalAfterLiquidation);
+            log.info("Preserved outstanding principal {}", preservedOutstandingPrincipal);
+            log.info("Future principal for recalculation {}", futurePrincipalForRecalculation);
 
-            loanCopy.setPrincipal(roundBigDecimalAmount(remainingPrincipalAfterLiquidation));
+            loanCopy.setPrincipal(roundBigDecimalAmount(futurePrincipalForRecalculation));
             // For in-place recalculation we only want the rows that will actually be replaced.
             int futureScheduleCount = countFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
             loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
@@ -901,6 +910,15 @@ public class LoanLiquidationService {
         return (int) schedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
                 .count();
+    }
+
+    private BigDecimal calculatePreservedOutstandingPrincipal(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
+                .filter(schedule -> !isFutureScheduleForRecalculation(schedule))
+                .map(schedule -> defaultIfNull(schedule.getPrincipal())
+                        .subtract(defaultIfNull(schedule.getPrincipalPaid()))
+                        .max(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
 
