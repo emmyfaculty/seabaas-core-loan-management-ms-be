@@ -1651,6 +1651,7 @@ public class LoanLiquidationService {
             RepaidAmountsDto repaidAmountsDto,
             UserProfileDto userProfileDto
     ) {
+        LocalDate businessDate = CommonUtil.businessDate(camsService);
 
         BigDecimal remainingPenalty = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidPenalty());
         BigDecimal remainingInterest = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidInterest());
@@ -1664,6 +1665,11 @@ public class LoanLiquidationService {
             // Exit early if no more money to apply
             if (remainingPenalty.compareTo(BigDecimal.ZERO) <= 0 && remainingInterest.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
+            }
+
+            // Interest-only liquidation should not spill into future rows.
+            if (schedule.getDueDate() == null || schedule.getDueDate().isAfter(businessDate)) {
+                continue;
             }
 
             BigDecimal interestAccrued = defaultIfNull(schedule.getInterestAccrued());
@@ -1686,11 +1692,16 @@ public class LoanLiquidationService {
             if (remainingInterest.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal amountToApply = remainingInterest.min(interestAccrued);
                 if (amountToApply.compareTo(BigDecimal.ZERO) > 0) {
-                    interestPaid = interestPaid.add(amountToApply);
-                    totalAmountPaid = totalAmountPaid.add(amountToApply);
+                    BigDecimal outstandingContractualInterest = defaultIfNull(schedule.getInterest())
+                            .subtract(interestPaid)
+                            .max(BigDecimal.ZERO);
+                    BigDecimal contractualInterestToRecord = amountToApply.min(outstandingContractualInterest);
+                    interestPaid = interestPaid.add(contractualInterestToRecord);
+                    totalAmountPaid = totalAmountPaid.add(contractualInterestToRecord);
                     interestAccrued = interestAccrued.subtract(amountToApply).max(BigDecimal.ZERO);
                     remainingInterest = remainingInterest.subtract(amountToApply);
-                    atLeastAPaymentWasMadeForThisSchedule = true;
+                    atLeastAPaymentWasMadeForThisSchedule = atLeastAPaymentWasMadeForThisSchedule
+                            || contractualInterestToRecord.compareTo(BigDecimal.ZERO) > 0;
                 }
             }
 
