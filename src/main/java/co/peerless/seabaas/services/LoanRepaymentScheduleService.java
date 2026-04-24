@@ -1563,9 +1563,13 @@ public class LoanRepaymentScheduleService {
 
 
             if (isPastMaturity && isNotPaid) {
-                loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getInterestPaid())));
-                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance.subtract(safeDecimal(loanRepaymentScheduleDto.getPenaltyPaid())));
-                loanRepaymentScheduleDto.setOutstandingPrincialBalance(loanRepaymentScheduleModel.getOutstandingPrincipalBalance().subtract(safeDecimal(loanRepaymentScheduleModel.getPrincipalPaid())));
+                // These balances are already net of paid amounts; subtracting paid values again
+                // produces negative row balances after partial liquidation updates.
+                loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
+                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+                loanRepaymentScheduleDto.setOutstandingPrincialBalance(
+                        safeDecimal(loanRepaymentScheduleModel.getOutstandingPrincipalBalance())
+                );
             }else {
                 loanRepaymentScheduleDto.setOutstandingInterestBalance(BigDecimal.ZERO);
                 loanRepaymentScheduleDto.setOutstandingPenaltyBalance(BigDecimal.ZERO);

@@ -802,6 +802,7 @@ public class LoanLiquidationService {
             schedule.setLastModifiedBy(reviewerFullName);
             schedule.setLastModifiedById(userProfileDto.getId());
             schedule.setLastModifiedDate(now);
+            updateDerivedOutstandingBalances(schedule);
             updatePaymentStatus(schedule, true);
         }
 
@@ -910,6 +911,25 @@ public class LoanLiquidationService {
         return (int) schedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
                 .count();
+    }
+
+    private void updateDerivedOutstandingBalances(LoanRepaymentScheduleModel schedule) {
+        BigDecimal outstandingPrincipal = defaultIfNull(schedule.getPrincipal())
+                .subtract(defaultIfNull(schedule.getPrincipalPaid()))
+                .max(BigDecimal.ZERO);
+        BigDecimal outstandingInterest = defaultIfNull(schedule.getInterest())
+                .subtract(defaultIfNull(schedule.getInterestPaid()))
+                .max(BigDecimal.ZERO);
+        BigDecimal outstandingPenalty = defaultIfNull(schedule.getPenalty())
+                .subtract(defaultIfNull(schedule.getPenaltyPaid()))
+                .max(BigDecimal.ZERO);
+
+        schedule.setOutstandingPrincipalBalance(outstandingPrincipal);
+        schedule.setOutstandingInterestBalance(outstandingInterest);
+        schedule.setOutstandingPenaltyBalance(outstandingPenalty);
+        schedule.setTotalOutstandingBalance(
+                outstandingPrincipal.add(outstandingInterest).add(outstandingPenalty)
+        );
     }
 
     private BigDecimal calculatePreservedOutstandingPrincipal(List<LoanRepaymentScheduleModel> schedules) {
