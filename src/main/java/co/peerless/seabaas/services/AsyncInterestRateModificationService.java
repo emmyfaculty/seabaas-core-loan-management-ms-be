@@ -166,7 +166,7 @@ public class AsyncInterestRateModificationService {
         interestRateHistoryModel.setLoanId(loan.getLoanId());
         interestRateHistoryModel.setInitiatedBy(reviewerFullName);
         interestRateHistoryModel.setCreatedTime(LocalDateTime.now());
-//        interestRateHistoryRepository.saveAndFlush(interestRateHistoryModel);
+        interestRateHistoryRepository.saveAndFlush(interestRateHistoryModel);
     }
 
     private void updateBatchStatus(BulkLoanSummaryModel summary,
