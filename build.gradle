@@ -97,3 +97,9 @@ dependencyManagement {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+tasks.withType(JavaCompile).configureEach {
+	options.debug = false
+	options.compilerArgs.add('-g:none')
+	options.compilerArgs.add('-parameters')
+}
