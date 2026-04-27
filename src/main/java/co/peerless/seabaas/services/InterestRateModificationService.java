@@ -811,12 +811,15 @@ public class InterestRateModificationService {
         }
 
         List<LoanInterestUploadModel> items = loanInterestUploadRepository.findAll(spec);
+        List<BulkInterestBatchResponse.BatchItem> responseItems = items.stream()
+                .map(BulkInterestBatchResponse.BatchItem::fromEntity)
+                .toList();
 
         return new ResponseBodyWrapperDto<>(
                 createResponseStatusDto(),
                 BulkInterestBatchResponse.builder()
                         .summary(BulkInterestBatchResponse.BatchSummary.fromEntity(summary))
-                        .items(items)
+                        .items(responseItems)
                         .build()
         );
     }
