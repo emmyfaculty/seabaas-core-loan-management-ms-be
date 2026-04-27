@@ -141,7 +141,7 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
 
 
     @Query("SELECT s FROM LoanRepaymentScheduleModel s " +
-            "WHERE s.loanStatus 'NOT_DUE' " +
+            "WHERE s.loanStatus = 'NOT_DUE' " +
             "AND s.loanId = :loanId " +
             "AND s.isDeleted = false " +
             "AND s.dueDate >= :recalculationStartDate " +
