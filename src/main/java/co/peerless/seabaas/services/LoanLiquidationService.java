@@ -41,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -568,8 +569,15 @@ public class LoanLiquidationService {
                     loanLiquidationModel, auditMetaInfoDto, "Partial loan liquidation");
 
 
-            //Update PDO schedules for default and principal-focused liquidations.
-            if (!loanLiquidationModel.getAllocationType()
+            //Update PDO schedules for default liquidations. Principal-only has a separate updater because
+            //only the principal component of the PDO penalty bucket should be settled.
+            if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
+                updatePDORepaymentScheduleWithPrincipalOnlyAmounts(
+                        loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
+                        repaidAmountsDto,
+                        userProfileDto
+                );
+            } else if (!loanLiquidationModel.getAllocationType()
                             .equals(PartialLiquidationAllocationType.INTEREST_OUTSTANDING_ONLY)) {
                 updatePDORepaymentScheduleWithPaidAmounts(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), repaidAmountsDto);
             }
@@ -586,12 +594,21 @@ public class LoanLiquidationService {
                 remainingPrincipalAfterLiquidation = BigDecimal.ZERO;
             }
 
+            BigDecimal preservedOutstandingPrincipal = calculatePreservedOutstandingPrincipal(
+                    loanOutstandingBalanceDto.getLoanRepaymentSchedule()
+            );
+            BigDecimal futurePrincipalForRecalculation = remainingPrincipalAfterLiquidation
+                    .subtract(preservedOutstandingPrincipal)
+                    .max(BigDecimal.ZERO);
+
             // Get a copy of LoanModel for generating repayment schedule
             LoanModel loanCopy = new LoanModel();
             modelMapper.map(loan, loanCopy);
             log.info("New principal {}", remainingPrincipalAfterLiquidation);
+            log.info("Preserved outstanding principal {}", preservedOutstandingPrincipal);
+            log.info("Future principal for recalculation {}", futurePrincipalForRecalculation);
 
-            loanCopy.setPrincipal(roundBigDecimalAmount(remainingPrincipalAfterLiquidation));
+            loanCopy.setPrincipal(roundBigDecimalAmount(futurePrincipalForRecalculation));
             // For in-place recalculation we only want the rows that will actually be replaced.
             int futureScheduleCount = countFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
             loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
@@ -616,7 +633,7 @@ public class LoanLiquidationService {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
                     loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -627,7 +644,7 @@ public class LoanLiquidationService {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for PRINCIPAL_OUTSTANDING_ONLY");
                     loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, false, true, false, BigDecimal.ZERO);
+                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -723,6 +740,120 @@ public class LoanLiquidationService {
         loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
     }
 
+    private void updatePDORepaymentScheduleWithPrincipalOnlyAmounts(
+            List<LoanRepaymentScheduleModel> repaymentScheduleModels,
+            RepaidAmountsDto repaidAmountsDto,
+            UserProfileDto userProfileDto
+    ) {
+        BigDecimal remainingPrincipal = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidPrincipal());
+        BigDecimal remainingPenaltyPrincipalPortion = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidPenalty());
+        if (remainingPrincipal.compareTo(BigDecimal.ZERO) <= 0
+                && remainingPenaltyPrincipalPortion.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+
+        String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        LocalDateTime now = LocalDateTime.now();
+
+        for (LoanRepaymentScheduleModel schedule : repaymentScheduleModels) {
+            if (remainingPrincipal.compareTo(BigDecimal.ZERO) <= 0
+                    && remainingPenaltyPrincipalPortion.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+            if (!isEligibleForUpdate(schedule)) {
+                continue;
+            }
+
+            boolean atLeastAPaymentWasMadeForThisSchedule = false;
+            BigDecimal totalAmountPaid = defaultIfNull(schedule.getTotalAmountPaid());
+
+            BigDecimal principal = defaultIfNull(schedule.getPrincipal());
+            BigDecimal principalPaid = defaultIfNull(schedule.getPrincipalPaid());
+            BigDecimal outstandingPrincipal = principal.subtract(principalPaid).max(BigDecimal.ZERO);
+            BigDecimal principalToApply = remainingPrincipal.min(outstandingPrincipal);
+            if (principalToApply.compareTo(BigDecimal.ZERO) > 0) {
+                principalPaid = principalPaid.add(principalToApply);
+                totalAmountPaid = totalAmountPaid.add(principalToApply);
+                remainingPrincipal = remainingPrincipal.subtract(principalToApply);
+                schedule.setPrincipalPaid(principalPaid);
+                atLeastAPaymentWasMadeForThisSchedule = true;
+            }
+
+            /*
+             * For PDO rows, lm_penalty represents an overdue rental bucket. Principal-only repayment may
+             * settle only the principal share embedded in that bucket, so we update penaltyPaid by the
+             * computed principal portion while leaving interestPaid and interestAccrued untouched.
+             */
+            BigDecimal principalPenaltyPortion = calculatePrincipalPortionOfOutstandingPenalty(schedule);
+            BigDecimal penaltyPrincipalToApply = remainingPenaltyPrincipalPortion.min(principalPenaltyPortion);
+            if (penaltyPrincipalToApply.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid()).add(penaltyPrincipalToApply);
+                totalAmountPaid = totalAmountPaid.add(penaltyPrincipalToApply);
+                remainingPenaltyPrincipalPortion = remainingPenaltyPrincipalPortion.subtract(penaltyPrincipalToApply);
+                schedule.setPenaltyPaid(penaltyPaid);
+                atLeastAPaymentWasMadeForThisSchedule = true;
+            }
+
+            if (!atLeastAPaymentWasMadeForThisSchedule) {
+                continue;
+            }
+
+            schedule.setTotalAmountPaid(totalAmountPaid);
+            schedule.setLastModifiedBy(reviewerFullName);
+            schedule.setLastModifiedById(userProfileDto.getId());
+            schedule.setLastModifiedDate(now);
+            updateDerivedOutstandingBalances(schedule);
+            updatePaymentStatus(schedule, true);
+        }
+
+        loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
+    }
+
+    private BigDecimal calculatePrincipalPortionOfOutstandingPenalty(LoanRepaymentScheduleModel schedule) {
+        return calculatePenaltyPortionByRentalComponent(schedule, true);
+    }
+
+    private BigDecimal calculateInterestPortionOfOutstandingPenalty(LoanRepaymentScheduleModel schedule) {
+        return calculatePenaltyPortionByRentalComponent(schedule, false);
+    }
+
+    private BigDecimal calculatePrincipalPortionOfOutstandingPenalty(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
+                .filter(this::isEligibleForUpdate)
+                .map(this::calculatePrincipalPortionOfOutstandingPenalty)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal calculateInterestPortionOfOutstandingPenalty(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
+                .filter(this::isEligibleForUpdate)
+                .map(this::calculateInterestPortionOfOutstandingPenalty)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal calculatePenaltyPortionByRentalComponent(LoanRepaymentScheduleModel schedule, boolean principalComponent) {
+        BigDecimal penalty = defaultIfNull(schedule.getPenalty());
+        BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
+        BigDecimal outstandingPenalty = penalty.subtract(penaltyPaid).max(BigDecimal.ZERO);
+        if (outstandingPenalty.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal principal = defaultIfNull(schedule.getPrincipal());
+        BigDecimal interest = defaultIfNull(schedule.getInterest());
+        BigDecimal rentalAmount = principal.add(interest);
+        if (rentalAmount.compareTo(BigDecimal.ZERO) <= 0 || principal.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal component = principalComponent ? principal : interest;
+        if (component.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal componentRatio = component.divide(rentalAmount, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        return outstandingPenalty.multiply(componentRatio);
+    }
+
     private void updateFutureRepaymentScheduleInPlace(
             List<LoanRepaymentScheduleModel> existingSchedules,
             List<LoanRepaymentScheduleDto> recalculatedSchedule,
@@ -780,6 +911,34 @@ public class LoanLiquidationService {
         return (int) schedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
                 .count();
+    }
+
+    private void updateDerivedOutstandingBalances(LoanRepaymentScheduleModel schedule) {
+        BigDecimal outstandingPrincipal = defaultIfNull(schedule.getPrincipal())
+                .subtract(defaultIfNull(schedule.getPrincipalPaid()))
+                .max(BigDecimal.ZERO);
+        BigDecimal outstandingInterest = defaultIfNull(schedule.getInterest())
+                .subtract(defaultIfNull(schedule.getInterestPaid()))
+                .max(BigDecimal.ZERO);
+        BigDecimal outstandingPenalty = defaultIfNull(schedule.getPenalty())
+                .subtract(defaultIfNull(schedule.getPenaltyPaid()))
+                .max(BigDecimal.ZERO);
+
+        schedule.setOutstandingPrincipalBalance(outstandingPrincipal);
+        schedule.setOutstandingInterestBalance(outstandingInterest);
+        schedule.setOutstandingPenaltyBalance(outstandingPenalty);
+        schedule.setTotalOutstandingBalance(
+                outstandingPrincipal.add(outstandingInterest).add(outstandingPenalty)
+        );
+    }
+
+    private BigDecimal calculatePreservedOutstandingPrincipal(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
+                .filter(schedule -> !isFutureScheduleForRecalculation(schedule))
+                .map(schedule -> defaultIfNull(schedule.getPrincipal())
+                        .subtract(defaultIfNull(schedule.getPrincipalPaid()))
+                        .max(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
 
@@ -1144,13 +1303,20 @@ public class LoanLiquidationService {
 
             switch (allocationType) {
                 case PRINCIPAL_OUTSTANDING_ONLY -> {
-                    totalPenalty = BigDecimal.ZERO;
                     totalInterestAccrued = BigDecimal.ZERO;
+                    BigDecimal principalPenaltyPortion = calculatePrincipalPortionOfOutstandingPenalty(
+                            loanOutstandingBalanceDto.getLoanRepaymentSchedule()
+                    );
+                    totalPenalty = remainingPrepaymentAmount.min(principalPenaltyPortion);
+                    remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
                     totalPrincipalOwed = remainingPrepaymentAmount.min(totalPrincipalOwed);
                 }
 
                 case INTEREST_OUTSTANDING_ONLY -> {
-                    totalPenalty = remainingPrepaymentAmount.min(totalPenalty);
+                    BigDecimal interestPenaltyPortion = calculateInterestPortionOfOutstandingPenalty(
+                            loanOutstandingBalanceDto.getLoanRepaymentSchedule()
+                    );
+                    totalPenalty = remainingPrepaymentAmount.min(interestPenaltyPortion);
                     remainingPrepaymentAmount = remainingPrepaymentAmount.subtract(totalPenalty).max(BigDecimal.ZERO);
                     totalInterestAccrued = remainingPrepaymentAmount.min(totalInterestAccrued);
                     totalPrincipalOwed = BigDecimal.ZERO;
@@ -1485,6 +1651,7 @@ public class LoanLiquidationService {
             RepaidAmountsDto repaidAmountsDto,
             UserProfileDto userProfileDto
     ) {
+        LocalDate businessDate = CommonUtil.businessDate(camsService);
 
         BigDecimal remainingPenalty = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidPenalty());
         BigDecimal remainingInterest = repaidAmountsDto == null ? BigDecimal.ZERO : defaultIfNull(repaidAmountsDto.getRepaidInterest());
@@ -1500,19 +1667,22 @@ public class LoanLiquidationService {
                 break;
             }
 
+            // Interest-only liquidation should not spill into future rows.
+            if (schedule.getDueDate() == null || schedule.getDueDate().isAfter(businessDate)) {
+                continue;
+            }
+
             BigDecimal interestAccrued = defaultIfNull(schedule.getInterestAccrued());
             BigDecimal interestPaid = defaultIfNull(schedule.getInterestPaid());
             BigDecimal totalAmountPaid = defaultIfNull(schedule.getTotalAmountPaid());
             BigDecimal totalAmount = defaultIfNull(schedule.getTotalAmount());
-            BigDecimal totalPenaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
-            BigDecimal totalPenalty = defaultIfNull(schedule.getPenalty());
             boolean atLeastAPaymentWasMadeForThisSchedule = false;
 
             if (remainingPenalty.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal outstandingPenalty = totalPenalty.subtract(totalPenaltyPaid).max(BigDecimal.ZERO);
-                BigDecimal penaltyToApply = remainingPenalty.min(outstandingPenalty);
+                BigDecimal penaltyToApply = remainingPenalty.min(calculateInterestPortionOfOutstandingPenalty(schedule));
                 if (penaltyToApply.compareTo(BigDecimal.ZERO) > 0) {
-                    totalPenaltyPaid = totalPenaltyPaid.add(penaltyToApply);
+                    BigDecimal totalPenaltyPaid = defaultIfNull(schedule.getPenaltyPaid()).add(penaltyToApply);
+                    totalAmountPaid = totalAmountPaid.add(penaltyToApply);
                     remainingPenalty = remainingPenalty.subtract(penaltyToApply);
                     schedule.setPenaltyPaid(totalPenaltyPaid);
                     atLeastAPaymentWasMadeForThisSchedule = true;
@@ -1522,11 +1692,16 @@ public class LoanLiquidationService {
             if (remainingInterest.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal amountToApply = remainingInterest.min(interestAccrued);
                 if (amountToApply.compareTo(BigDecimal.ZERO) > 0) {
-                    interestPaid = interestPaid.add(amountToApply);
-                    totalAmountPaid = totalAmountPaid.add(amountToApply);
+                    BigDecimal outstandingContractualInterest = defaultIfNull(schedule.getInterest())
+                            .subtract(interestPaid)
+                            .max(BigDecimal.ZERO);
+                    BigDecimal contractualInterestToRecord = amountToApply.min(outstandingContractualInterest);
+                    interestPaid = interestPaid.add(contractualInterestToRecord);
+                    totalAmountPaid = totalAmountPaid.add(contractualInterestToRecord);
                     interestAccrued = interestAccrued.subtract(amountToApply).max(BigDecimal.ZERO);
                     remainingInterest = remainingInterest.subtract(amountToApply);
-                    atLeastAPaymentWasMadeForThisSchedule = true;
+                    atLeastAPaymentWasMadeForThisSchedule = atLeastAPaymentWasMadeForThisSchedule
+                            || contractualInterestToRecord.compareTo(BigDecimal.ZERO) > 0;
                 }
             }
 
@@ -1545,7 +1720,7 @@ public class LoanLiquidationService {
             // Check if fully paid
             //also check if lm_penalty_paid == lm_penalty
             if ((totalAmountPaid.compareTo(totalAmount) >= 0)
-                    && (totalPenaltyPaid.compareTo(totalPenalty) >= 0)) {
+                    && (defaultIfNull(schedule.getPenaltyPaid()).compareTo(defaultIfNull(schedule.getPenalty())) >= 0)) {
                 schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
                 schedule.setDateFullyPaid(LocalDate.now());
             } else {
