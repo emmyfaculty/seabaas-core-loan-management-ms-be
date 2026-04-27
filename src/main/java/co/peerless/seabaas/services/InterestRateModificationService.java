@@ -430,6 +430,16 @@ public class InterestRateModificationService {
                         continue;
                     }
 
+
+                    if (dto.getInterestRate().compareTo(loan.getInterestRate()) != 0) {
+                        errors.add("Interest rate mismatch: provided " + dto.getInterestRate() + " but loan current rate is " + loan.getInterestRate());
+                        dto.setValid(false);
+                        dto.setMessage("failed");
+                        dto.setReason(String.join(";", errors));
+                        loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.FAILED));
+                        invalidCount++;
+                        continue;
+                    }
                     // Validate interest rate limit and only proceed if valid
                     validateMaxProductInterestLimitForBulkLoan(loan, dto.getNewInterestRate(), errors);
 
