@@ -4,6 +4,7 @@ import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.OutstandingBalPaidPerScheduleDto;
 import co.peerless.seabaas.dto.response.ChargeResponseBodyDto;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -38,6 +39,7 @@ import static co.peerless.seabaas.util.CommonUtil.roundBigDecimalAmount;
 public class LoanOutstandingBalanceCalculator {
     private final LoanRepaymentScheduleRepository loanRepaymentScheduleRepository;
     private final CommonUtil commonUtil;
+    private final CamsService camsService;
 //    @Autowired
 //    private LoggerUtil log;
 
@@ -242,7 +244,16 @@ public class LoanOutstandingBalanceCalculator {
     }
 
     private boolean isScheduleExpired(LoanRepaymentScheduleModel schedule) {
-        return LocalDate.now().isAfter(schedule.getDueDate());
+
+//        return LocalDate.now().isAfter(schedule.getDueDate());
+
+        // change to use business date
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            log.error("Error retrieving business date (isScheduleExpired) ");
+        }
+        LocalDate businessDate = LocalDate.parse(businessData.getDate());
+        return businessDate.isAfter(schedule.getDueDate());
     }
 
 }
