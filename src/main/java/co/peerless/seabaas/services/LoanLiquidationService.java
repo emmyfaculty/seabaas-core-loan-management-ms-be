@@ -1143,6 +1143,7 @@ public class LoanLiquidationService {
 
     }
 
+
     private void validateThatCustomerCanLiquidateLoan(LoanModel loan,
             LoanOutstandingBalanceDto loanOutstandingBalanceDto, BigDecimal prepaymentAmount) {
 
