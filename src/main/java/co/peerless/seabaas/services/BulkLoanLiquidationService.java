@@ -546,7 +546,7 @@ public class BulkLoanLiquidationService {
         log.info("Soft deleted bulk liquidation request {} from batch {}", requestId, request.getBatchId());
     }
 
-    private DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
+    public DocumentUploadResponse uploadFileToDocumentService(MultipartFile file) {
         try {
             DocumentUploadResponse response = documentUploadClient.uploadDocument(
                     file,

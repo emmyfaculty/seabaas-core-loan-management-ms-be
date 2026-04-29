@@ -323,11 +323,17 @@ public class LoanLiquidationService {
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
 //                log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving full loan liquidation");
+
                 log.info("LoanLiquidationService | ReviewFullLoanLiquidation : Approving {}", loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION ?
                         LiquidationEvent.OVERDRAW_LIQUIDATION: LiquidationEvent.FULL_LIQUIDATION);
 
                 LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan,
                         true);
+                validateThatCustomerCanLiquidateLoan(
+                        loan,
+                        loanOutstandingBalanceDto,
+                        loanLiquidationModel.getPrepaymentAmount()
+                );
 
                 RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, false,
                         loanLiquidationModel, auditMetaInfoDto,loanLiquidationModel.getLiquidationEvent() == LiquidationEvent.OVERDRAW_LIQUIDATION
@@ -442,6 +448,13 @@ public class LoanLiquidationService {
                 loanActivityNextAction = "PERFORMING";
 
             } else if (requestReviewDto.getApprovalStatus().equals(LoanRequestReview.APPROVED)) {
+                LoanOutstandingBalanceDto loanOutstandingBalanceDto = loanOutstandingBalanceCalculator.calculate(loan,
+                        true);
+                validateThatCustomerCanLiquidateLoan(
+                        loan,
+                        loanOutstandingBalanceDto,
+                        loanLiquidationModel.getPrepaymentAmount()
+                );
 
                 PartialLiquidationResult result = handlePartLiquidationApprovedRequest(loanLiquidationModel, loan, userProfileDto,
                                 auditMetaInfoDto);
@@ -1133,6 +1146,7 @@ public class LoanLiquidationService {
         }
 
     }
+
 
     private void validateThatCustomerCanLiquidateLoan(LoanModel loan,
             LoanOutstandingBalanceDto loanOutstandingBalanceDto, BigDecimal prepaymentAmount) {

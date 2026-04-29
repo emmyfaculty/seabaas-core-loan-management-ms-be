@@ -1778,7 +1778,7 @@ public class LoanRepaymentScheduleService {
 
         do {
             // Fetch schedules in paginated batches
-            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdPaged(
+            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdAndNotDuePaged(
                     loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
             );
 

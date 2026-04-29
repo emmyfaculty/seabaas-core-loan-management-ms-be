@@ -1,6 +1,8 @@
 package co.peerless.seabaas.dto.response;
 
 import co.peerless.seabaas.enums.LoanBookingType;
+import co.peerless.seabaas.enums.LoanActivityState;
+import co.peerless.seabaas.enums.LoanStatus;
 import co.peerless.seabaas.model.lms.BulkLoanSummaryModel;
 import co.peerless.seabaas.model.lms.LoanInterestUploadModel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,7 +26,98 @@ public class BulkInterestBatchResponse {
     private BulkInterestBatchResponse.BatchSummary summary;
 
     @Schema(description = "List of bulk interest update requests in this batch")
-    private List<LoanInterestUploadModel> items;
+    private List<BatchItem> items;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "Response item for a bulk interest update request")
+    public static class BatchItem {
+        @Schema(description = "Unique request identifier")
+        private UUID requestId;
+
+        @Schema(description = "Unique batch identifier", example = "batch-123-456")
+        private String batchId;
+
+        @Schema(description = "Loan account number")
+        private String loanAccount;
+
+        @Schema(description = "Customer identifier")
+        private String customerId;
+
+        @Schema(description = "Customer name")
+        private String customerName;
+
+        @Schema(description = "Customer number")
+        private String customerNumber;
+
+        @Schema(description = "Current interest rate")
+        private BigDecimal interestRate;
+
+        @Schema(description = "Requested new interest rate")
+        private BigDecimal newInterestRate;
+
+        @Schema(description = "Whether the uploaded row is valid")
+        private boolean valid;
+
+        @Schema(description = "Validation or processing message")
+        private String message;
+
+        @Schema(description = "Failure or review reason")
+        private String failureReason;
+
+        @Schema(description = "Whether the row has been processed")
+        private boolean processed;
+
+        @Schema(description = "Current request status")
+        private LoanStatus requestStatus;
+
+        @Schema(description = "Current loan status")
+        private LoanStatus status;
+
+        @Schema(description = "Current application stage")
+        private LoanActivityState applicationStage;
+
+        @Schema(description = "Timestamp when the row was created")
+        private Timestamp dateCreated;
+
+        @Schema(description = "Name of the reviewer")
+        private String reviewedBy;
+
+        @Schema(description = "UUID of the reviewer")
+        private UUID reviewedById;
+
+        @Schema(description = "Timestamp when the row was reviewed")
+        private Timestamp reviewedDate;
+
+        public static BatchItem fromEntity(LoanInterestUploadModel entity) {
+            if (entity == null) {
+                return null;
+            }
+            return BatchItem.builder()
+                    .requestId(entity.getRequestId())
+                    .batchId(entity.getBatchId())
+                    .loanAccount(entity.getLoanAccount())
+                    .customerId(entity.getCustomerId())
+                    .customerName(entity.getCustomerName())
+                    .customerNumber(entity.getCustomerNumber())
+                    .interestRate(entity.getInterestRate())
+                    .newInterestRate(entity.getNewInterestRate())
+                    .valid(entity.isValid())
+                    .message(entity.getMessage())
+                    .failureReason(entity.getReason())
+                    .processed(entity.isProcessed())
+                    .requestStatus(entity.getRequestStatus())
+                    .status(entity.getStatus())
+                    .applicationStage(entity.getApplicationStage())
+                    .dateCreated(entity.getDateCreated())
+                    .reviewedBy(entity.getReviewedBy())
+                    .reviewedById(entity.getReviewedById())
+                    .reviewedDate(entity.getReviewedDate())
+                    .build();
+        }
+    }
 
     @Data
     @Builder

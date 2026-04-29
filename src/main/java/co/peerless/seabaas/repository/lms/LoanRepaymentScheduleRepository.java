@@ -139,6 +139,18 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             @Param("recalculationStartDate") LocalDate recalculationStartDate,
             Pageable pageable);
 
+
+    @Query("SELECT s FROM LoanRepaymentScheduleModel s " +
+            "WHERE s.loanStatus = 'NOT_DUE' " +
+            "AND s.loanId = :loanId " +
+            "AND s.isDeleted = false " +
+            "AND s.dueDate >= :recalculationStartDate " +
+            "ORDER BY s.dueDate ASC")
+    Page<LoanRepaymentScheduleModel> findUnpaidSchedulesByLoanIdAndNotDuePaged(
+            @Param("loanId") UUID loanId,
+            @Param("recalculationStartDate") LocalDate recalculationStartDate,
+            Pageable pageable);
+
     @Query("SELECT s.outstandingPrincipalBalance FROM LoanRepaymentScheduleModel s " +
             "WHERE s.loanId = :loanId " +
             "AND s.isDeleted = false " +
