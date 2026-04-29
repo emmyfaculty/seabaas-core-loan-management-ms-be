@@ -779,11 +779,7 @@ public class LoanLiquidationService {
                 atLeastAPaymentWasMadeForThisSchedule = true;
             }
 
-            /*
-             * For PDO rows, lm_penalty represents an overdue rental bucket. Principal-only repayment may
-             * settle only the principal share embedded in that bucket, so we update penaltyPaid by the
-             * computed principal portion while leaving interestPaid and interestAccrued untouched.
-             */
+            // Principal-only liquidation may only settle the remaining principal share of the split penalty bucket.
             BigDecimal principalPenaltyPortion = calculatePrincipalPortionOfOutstandingPenalty(schedule);
             BigDecimal penaltyPrincipalToApply = remainingPenaltyPrincipalPortion.min(principalPenaltyPortion);
             if (penaltyPrincipalToApply.compareTo(BigDecimal.ZERO) > 0) {
@@ -810,11 +806,11 @@ public class LoanLiquidationService {
     }
 
     private BigDecimal calculatePrincipalPortionOfOutstandingPenalty(LoanRepaymentScheduleModel schedule) {
-        return calculatePenaltyPortionByRentalComponent(schedule, true);
+        return resolvePenaltySplitState(schedule).remainingPrincipalPortion();
     }
 
     private BigDecimal calculateInterestPortionOfOutstandingPenalty(LoanRepaymentScheduleModel schedule) {
-        return calculatePenaltyPortionByRentalComponent(schedule, false);
+        return resolvePenaltySplitState(schedule).remainingInterestPortion();
     }
 
     private BigDecimal calculatePrincipalPortionOfOutstandingPenalty(List<LoanRepaymentScheduleModel> schedules) {
@@ -831,28 +827,33 @@ public class LoanLiquidationService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private BigDecimal calculatePenaltyPortionByRentalComponent(LoanRepaymentScheduleModel schedule, boolean principalComponent) {
+    private PenaltySplitState resolvePenaltySplitState(LoanRepaymentScheduleModel schedule) {
         BigDecimal penalty = defaultIfNull(schedule.getPenalty());
+        BigDecimal penaltyOnPrincipal = defaultIfNull(schedule.getPenaltyOnPrincipal());
+        BigDecimal penaltyOnInterest = defaultIfNull(schedule.getPenaltyOnInterest());
         BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
-        BigDecimal outstandingPenalty = penalty.subtract(penaltyPaid).max(BigDecimal.ZERO);
-        if (outstandingPenalty.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO;
+
+        BigDecimal expectedPenalty = penaltyOnPrincipal.add(penaltyOnInterest);
+        if (penalty.compareTo(BigDecimal.ZERO) > 0
+                && expectedPenalty.compareTo(BigDecimal.ZERO) > 0
+                && penalty.subtract(expectedPenalty).abs().compareTo(new BigDecimal("0.01")) > 0) {
+            throw new LoanLiquidationException(
+                    "Penalty split columns do not reconcile with total penalty for schedule " + schedule.getId(),
+                    HttpStatus.BAD_REQUEST
+            );
         }
 
-        BigDecimal principal = defaultIfNull(schedule.getPrincipal());
-        BigDecimal interest = defaultIfNull(schedule.getInterest());
-        BigDecimal rentalAmount = principal.add(interest);
-        if (rentalAmount.compareTo(BigDecimal.ZERO) <= 0 || principal.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO;
-        }
+        BigDecimal safePenaltyPaid = penaltyPaid.min(penalty).max(BigDecimal.ZERO);
+        BigDecimal principalPaidPortion = safePenaltyPaid.min(penaltyOnPrincipal);
+        BigDecimal interestPaidPortion = safePenaltyPaid.subtract(principalPaidPortion).max(BigDecimal.ZERO);
 
-        BigDecimal component = principalComponent ? principal : interest;
-        if (component.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal componentRatio = component.divide(rentalAmount, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-        return outstandingPenalty.multiply(componentRatio);
+        BigDecimal remainingPrincipalPortion = penaltyOnPrincipal.subtract(principalPaidPortion).max(BigDecimal.ZERO);
+        BigDecimal remainingInterestPortion = penaltyOnInterest.subtract(interestPaidPortion).max(BigDecimal.ZERO);
+
+        return new PenaltySplitState(remainingPrincipalPortion, remainingInterestPortion);
     }
+
+    private record PenaltySplitState(BigDecimal remainingPrincipalPortion, BigDecimal remainingInterestPortion) {}
 
     private void updateFutureRepaymentScheduleInPlace(
             List<LoanRepaymentScheduleModel> existingSchedules,
@@ -924,11 +925,14 @@ public class LoanLiquidationService {
                 .subtract(defaultIfNull(schedule.getPenaltyPaid()))
                 .max(BigDecimal.ZERO);
 
+        BigDecimal roundedOutstandingInterest = roundBigDecimalAmount(outstandingInterest);
+        BigDecimal roundedOutstandingPenalty = roundBigDecimalAmount(outstandingPenalty);
+
         schedule.setOutstandingPrincipalBalance(outstandingPrincipal);
-        schedule.setOutstandingInterestBalance(outstandingInterest);
-        schedule.setOutstandingPenaltyBalance(outstandingPenalty);
+        schedule.setOutstandingInterestBalance(roundedOutstandingInterest);
+        schedule.setOutstandingPenaltyBalance(roundedOutstandingPenalty);
         schedule.setTotalOutstandingBalance(
-                outstandingPrincipal.add(outstandingInterest).add(outstandingPenalty)
+                outstandingPrincipal.add(roundedOutstandingInterest).add(roundedOutstandingPenalty)
         );
     }
 
