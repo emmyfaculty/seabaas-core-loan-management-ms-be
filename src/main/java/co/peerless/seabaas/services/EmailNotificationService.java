@@ -270,6 +270,7 @@ public class EmailNotificationService {
 
                     EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                     meta.setPersonalizations(recipientEmails);
+                    attachRepaymentScheduleIfPresent(meta, loan);
                     emailNotificationRequestDto.setMeta(meta);
 
                     logNotificationDispatch(CLASS_NAME, loan.getLoanId(), loanRequestApprovedTemplate,
@@ -385,6 +386,7 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipientEmails);
+                attachRepaymentScheduleIfPresent(meta, newLoan);
                 emailNotificationRequestDto.setMeta(meta);
 
                 logNotificationDispatch(CLASS_NAME, newLoan.getLoanId(), loanModifiedTemplate,
@@ -507,6 +509,7 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipientEmails);
+                attachRepaymentScheduleIfPresent(meta, newLoan);
                 emailNotificationRequestDto.setMeta(meta);
 
                 try {
@@ -667,6 +670,7 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipientEmails);
+                attachRepaymentScheduleIfPresent(meta, newLoanOptional.get());
                 emailNotificationRequestDto.setMeta(meta);
 
                 log.info("Recipient Email: {}", oldLoan.getEmails());
@@ -864,10 +868,7 @@ public class EmailNotificationService {
 
                         EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                         meta.setPersonalizations(recipientEmails);
-                        List<EmailNotificationRequestDto.Attachment> attachments = safelyBuildLoanRepaymentScheduleAttachments(loan);
-                        if (attachments != null && !attachments.isEmpty()) {
-                            meta.setAttachments(attachments);
-                        }
+                        attachRepaymentScheduleIfPresent(meta, loan);
                         emailNotificationRequestDto.setMeta(meta);
                         logNotificationDispatch(CLASS_NAME, loan.getLoanId(), loanDisbursementCustomerTemplate,
                                 emailNotificationRequestDto.getSubject(), recipientEmails, loan.getEmails());
@@ -1005,6 +1006,30 @@ public class EmailNotificationService {
 
         log.info("{} | Notification sender returned success | referenceId={} | statusCode={}",
                 methodName, referenceId, response.getStatusCode());
+    }
+
+    private void attachRepaymentScheduleIfPresent(EmailNotificationRequestDto.Meta meta, UUID loanId) {
+        if (meta == null || loanId == null) {
+            return;
+        }
+
+        loanRepository.findByLoanId(loanId)
+                .ifPresentOrElse(
+                        loan -> attachRepaymentScheduleIfPresent(meta, loan),
+                        () -> log.info("EmailNotificationService | attachRepaymentScheduleIfPresent | Loan not found for loanId={}. Sending notification without repayment schedule attachment.",
+                                loanId)
+                );
+    }
+
+    private void attachRepaymentScheduleIfPresent(EmailNotificationRequestDto.Meta meta, LoanModel loan) {
+        if (meta == null || loan == null) {
+            return;
+        }
+
+        List<EmailNotificationRequestDto.Attachment> attachments = safelyBuildLoanRepaymentScheduleAttachments(loan);
+        if (attachments != null && !attachments.isEmpty()) {
+            meta.setAttachments(attachments);
+        }
     }
 
     private List<Personalization> buildRecipients(
@@ -1146,6 +1171,7 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipients);
+                attachRepaymentScheduleIfPresent(meta, loan);
                 emailDto.setMeta(meta);
 
                 try {
@@ -1314,6 +1340,7 @@ public class EmailNotificationService {
 
             EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
             meta.setPersonalizations(recipients);
+            attachRepaymentScheduleIfPresent(meta, loan);
             emailDto.setMeta(meta);
 
             try {
@@ -1405,6 +1432,7 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipients);
+                attachRepaymentScheduleIfPresent(meta, loanRequest.getLoanId());
                 emailDto.setMeta(meta);
 
                 try {
