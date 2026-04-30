@@ -1555,6 +1555,8 @@ public class LoanRepaymentScheduleService {
                     : loanRepaymentScheduleModel.getPenalty()
                             .subtract(loanRepaymentScheduleModel.getPenaltyPaid() == null ? BigDecimal.ZERO
                                     : loanRepaymentScheduleModel.getPenaltyPaid());
+            BigDecimal roundedOutstandingInterestBalance = roundBigDecimalAmount(outStandingInterestBalance);
+            BigDecimal roundedOutstandingPenaltyBalance = roundBigDecimalAmount(outStandingPenaltyBalance);
             loanRepaymentScheduleDto.setOutstandingFeesBalance(outStandingFeesBalance);
             boolean isPastMaturity = loan.getLoanMaturityDate() != null
                     && loanRepaymentScheduleDto.getGracePeriod().isBefore(businessDate);
@@ -1565,8 +1567,8 @@ public class LoanRepaymentScheduleService {
             if (isPastMaturity && isNotPaid) {
                 // These balances are already net of paid amounts; subtracting paid values again
                 // produces negative row balances after partial liquidation updates.
-                loanRepaymentScheduleDto.setOutstandingInterestBalance(outStandingInterestBalance);
-                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(outStandingPenaltyBalance);
+                loanRepaymentScheduleDto.setOutstandingInterestBalance(roundedOutstandingInterestBalance);
+                loanRepaymentScheduleDto.setOutstandingPenaltyBalance(roundedOutstandingPenaltyBalance);
                 loanRepaymentScheduleDto.setOutstandingPrincialBalance(
                         safeDecimal(loanRepaymentScheduleModel.getOutstandingPrincipalBalance())
                 );
@@ -1583,7 +1585,7 @@ public class LoanRepaymentScheduleService {
             } else {
                 loanRepaymentScheduleDto.setTotalOutstandingBalance(
                         safeDecimal(loanRepaymentScheduleModel.getOutstandingPrincipalBalance()).add(outStandingFeesBalance)
-                                .add(outStandingInterestBalance).add(outStandingPenaltyBalance));
+                                .add(roundedOutstandingInterestBalance).add(roundedOutstandingPenaltyBalance));
             }
             loanRepaymentScheduleDtoList.add(loanRepaymentScheduleDto);
         }
