@@ -1798,7 +1798,8 @@ public class LoanRepaymentScheduleService {
                     schedulesToUpdate,
                     previousInterestRate,
                     newInterestRate,
-                    loan
+                    loan,
+                    recalculationStartDate
             );
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
@@ -1808,7 +1809,8 @@ public class LoanRepaymentScheduleService {
     private void updateSchedulesInterestOnly(List<LoanRepaymentScheduleModel> schedules,
                                              BigDecimal previousInterestRatePct,
                                              BigDecimal newInterestRatePct,
-                                             LoanModel loan) {
+                                             LoanModel loan,
+                                             LocalDate recalculationStartDate) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
 
@@ -1823,7 +1825,8 @@ public class LoanRepaymentScheduleService {
         log.info("Recalculating interest for loan {} using scaling factor {} (oldRate={}%, newRate={}%)",
                 loan.getLoanAccount(), scalingFactor, previousInterestRatePct, newInterestRatePct);
 
-        for (LoanRepaymentScheduleModel schedule : schedules) {
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
 
             // Soft-delete old schedule row
             schedule.setDeleted(true);
@@ -1844,6 +1847,14 @@ public class LoanRepaymentScheduleService {
             // Build the replacement schedule row
             LoanRepaymentScheduleModel newSchedule =
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
+
+            if (i == 0 && recalculationStartDate != null) {
+                int reducedPeriodInDays = (int) ChronoUnit.DAYS.between(recalculationStartDate, schedule.getDueDate());
+                if (reducedPeriodInDays > 0 && reducedPeriodInDays < schedule.getPeriodsInDay()) {
+                    newSchedule.setScheduleStartDate(recalculationStartDate);
+                    newSchedule.setPeriodsInDay(reducedPeriodInDays);
+                }
+            }
 
             log.info("New schedule for ID {} -> Principal: {}, Old Interest: {}, New Interest: {}, New Total: {}",
                     schedule.getId(), principal, oldInterest, newInterest, newTotalAmount);
@@ -1950,17 +1961,39 @@ public class LoanRepaymentScheduleService {
         newSchedule.setTotalAmount(totalAmount);
         newSchedule.setPrincipal(schedule.getPrincipal());
         newSchedule.setInterest(interest);
+        newSchedule.setFees(schedule.getFees());
+        newSchedule.setPenalty(schedule.getPenalty());
+        newSchedule.setPenaltyOnInterest(schedule.getPenaltyOnInterest());
+        newSchedule.setPenaltyOnPrincipal(schedule.getPenaltyOnPrincipal());
+        newSchedule.setInterestAccrued(schedule.getInterestAccrued());
+        newSchedule.setFeesAccrued(schedule.getFeesAccrued());
+        newSchedule.setFeesPaid(schedule.getFeesPaid());
+        newSchedule.setTaxes(schedule.getTaxes());
+        newSchedule.setTaxesPaid(schedule.getTaxesPaid());
+        newSchedule.setPenaltyPaid(schedule.getPenaltyPaid());
 
-        newSchedule.setTotalOutstandingBalance(schedule.getTotalOutstandingBalance());
-        newSchedule.setOutstandingInterestBalance(schedule.getOutstandingInterestBalance());
+        BigDecimal interestPaid = defaultZero(schedule.getInterestPaid());
+        BigDecimal outstandingInterestBalance = interest.subtract(interestPaid).max(BigDecimal.ZERO);
+
+        newSchedule.setTotalAmountPaid(defaultZero(schedule.getTotalAmountPaid()));
+        newSchedule.setPrincipalPaid(defaultZero(schedule.getPrincipalPaid()));
+        newSchedule.setInterestPaid(interestPaid);
         newSchedule.setOutstandingPenaltyBalance(schedule.getOutstandingPenaltyBalance());
         newSchedule.setOutstandingPrincipalBalance(schedule.getOutstandingPrincipalBalance());
+        newSchedule.setOutstandingInterestBalance(outstandingInterestBalance);
+        newSchedule.setTotalOutstandingBalance(
+                defaultZero(schedule.getOutstandingPrincipalBalance())
+                        .add(defaultZero(schedule.getOutstandingPenaltyBalance()))
+                        .add(outstandingInterestBalance)
+        );
         newSchedule.setScheduleStartDate(schedule.getScheduleStartDate());
         newSchedule.setDeferredInterest(schedule.getDeferredInterest());
         newSchedule.setPeriodsInDay(schedule.getPeriodsInDay());
 
         newSchedule.setOpeningPrincipalBalance(schedule.getOpeningPrincipalBalance());
         newSchedule.setPaymentStatus(schedule.getPaymentStatus());
+        newSchedule.setLoanStatus(schedule.getLoanStatus());
+        newSchedule.setDateFullyPaid(schedule.getDateFullyPaid());
         newSchedule.setCreatedBy(schedule.getCreatedBy());
         newSchedule.setCreatedById(schedule.getCreatedById());
         newSchedule.setDateCreated(schedule.getDateCreated());
@@ -1968,6 +2001,7 @@ public class LoanRepaymentScheduleService {
         newSchedule.setLastModifiedById(schedule.getLastModifiedById());
         newSchedule.setLastModifiedDate(LocalDateTime.now());
         newSchedule.setLoanId(schedule.getLoanId());
+        newSchedule.setLienId(schedule.getLienId());
         newSchedule.setCurrency(schedule.getCurrency());
         newSchedule.setTenantId(schedule.getTenantId());
         newSchedule.setDeleted(false);
