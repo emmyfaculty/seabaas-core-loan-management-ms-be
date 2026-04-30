@@ -1190,6 +1190,11 @@ public class LoanLiquidationService {
         // }
     }
 
+    void validateBulkLiquidationFunding(LoanModel loan,
+            LoanOutstandingBalanceDto loanOutstandingBalanceDto, BigDecimal prepaymentAmount) {
+        validateThatCustomerCanLiquidateLoan(loan, loanOutstandingBalanceDto, prepaymentAmount);
+    }
+
     private LoanLiquidationModel buildLoanLiquidationModel(LoanModel loanModel,
             LoanOutstandingBalanceDto loanOutstandingBalanceDto,
             UserProfileDto userProfileDto, LoanLiquidationRequestDto loanLiquidationRequestDto,

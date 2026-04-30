@@ -140,6 +140,13 @@ public class BulkLoanLiquidationAsyncProcessor {
                                 && request.getTotalOutstandingAmount() != null) {
                             validateLiquidationAmount(request.getLiquidationType(), request.getLiquidationAmount(),
                                     request.getTotalOutstandingAmount(), errors);
+                            if (errors.isEmpty()) {
+                                loanLiquidationService.validateBulkLiquidationFunding(
+                                        loan,
+                                        outstandingBalance,
+                                        request.getLiquidationAmount()
+                                );
+                            }
                         }
                     }
 
