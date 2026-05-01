@@ -82,6 +82,8 @@ public class InterestRateModificationService {
             BigDecimal newInterestRate = loanInterestRateDto.getInterestRate();
             log.info("Changing interest rate from {} to {}", oldInterestRate, newInterestRate);
 
+            validateInterestRateHasChanged(oldInterestRate, newInterestRate);
+
             LoanRequestModel loanRequestModel = buildAndPersistLoanRequestModel(loan, userProfileDto, LoanRequestType.INTEREST_RATE_MODIFICATION,
                     newInterestRate);
             // Validate new interest rate against product max limit
@@ -402,7 +404,8 @@ public class InterestRateModificationService {
     @Transactional
     @Async
     public void processBulkLoanInterestRates(List<LoanInterestRateDtoV2> rows,
-                                             BulkLoanSummaryModel summary
+                                             BulkLoanSummaryModel summary,
+                                             LoanTypesEnum loanType
     ) throws IOException {
         log.info("Starting bulk interest rate update for batchId: {} - inside validateBulkLoanInterestRates method", summary.getBatchId());
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
@@ -430,16 +433,20 @@ public class InterestRateModificationService {
                         continue;
                     }
 
+                    if (loan.getProductTypeName() == null || !loan.getProductTypeName().equalsIgnoreCase(loanType.name())) {
+                        errors.add(String.format("Product type (%s) does not match the specified loan type (%s)",
+                                loan.getProductTypeName(), loanType.name()));
+                    }
+
 
                     if (dto.getInterestRate().compareTo(loan.getInterestRate()) != 0) {
                         errors.add("Interest rate mismatch: provided " + dto.getInterestRate() + " but loan current rate is " + loan.getInterestRate());
-                        dto.setValid(false);
-                        dto.setMessage("failed");
-                        dto.setReason(String.join(";", errors));
-                        loanInterestUploadModels.add(buildRecord(dto, userProfile, summary.getBatchId(), creatorFullName, loan, LoanStatus.FAILED));
-                        invalidCount++;
-                        continue;
                     }
+
+                    if (isSameInterestRate(loan.getInterestRate(), dto.getNewInterestRate())) {
+                        errors.add("New interest rate cannot be the same as the current interest rate");
+                    }
+
                     // Validate interest rate limit and only proceed if valid
                     validateMaxProductInterestLimitForBulkLoan(loan, dto.getNewInterestRate(), errors);
 
@@ -672,6 +679,16 @@ public class InterestRateModificationService {
         log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
     }
 
+    private void validateInterestRateHasChanged(BigDecimal oldInterestRate, BigDecimal newInterestRate) {
+        if (isSameInterestRate(oldInterestRate, newInterestRate)) {
+            throw new BadRequestException("New interest rate cannot be the same as the current interest rate");
+        }
+    }
+
+    private boolean isSameInterestRate(BigDecimal oldInterestRate, BigDecimal newInterestRate) {
+        return oldInterestRate != null && newInterestRate != null && oldInterestRate.compareTo(newInterestRate) == 0;
+    }
+
     private void validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate, List<String> errors) {
         Optional<ProductModel> productOpt = getProductForLoan(loan);
 
@@ -895,18 +912,25 @@ public class InterestRateModificationService {
                 reason = "Loan account not found or not in DISBURSED status";
             }
 
+            if (requestIsValid && isSameInterestRate(loan.getInterestRate(), request.getNewInterestRate())) {
+                requestIsValid = false;
+                message = "failed";
+                reason = "New interest rate cannot be the same as the current interest rate";
+            }
+
             // Validate interest rate limit and only proceed if valid
-            if (!validateMaxProductInterestLimitForBulkLoan(loan, request.getNewInterestRate())) {
+            if (requestIsValid && !validateMaxProductInterestLimitForBulkLoan(loan, request.getNewInterestRate())) {
                 requestIsValid = false;
                 message = "failed";
                 reason = "Skipping loan account due to interest rate validation failure";
             }
 
             // Moratorium
-            LoanRateValidationResult validation =
-                    validateInterestRateChange(loan, CommonUtil.businessDate(camsService));
+            LoanRateValidationResult validation = requestIsValid
+                    ? validateInterestRateChange(loan, CommonUtil.businessDate(camsService))
+                    : new LoanRateValidationResult();
 
-            if (!validation.isValid()) {
+            if (requestIsValid && !validation.isValid()) {
                 requestIsValid = false;
                 message = validation.getMessage();
                 reason = validation.getReason();

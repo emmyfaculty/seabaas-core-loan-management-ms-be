@@ -102,7 +102,7 @@ public class InterestRateModificationController {
 
         BulkLoanSummaryModel summaryModel = loanUpdateService
                 .persistBulkLoanSummary(parsedRows, loanType.name(), batchId, file.getOriginalFilename(), file);
-        loanUpdateService.processBulkLoanInterestRates(parsedRows, summaryModel);
+        loanUpdateService.processBulkLoanInterestRates(parsedRows, summaryModel,loanType);
         return ResponseEntity.ok(loanUpdateService.getInitialValidationResponse(parsedRows, batchId));
     }
 
