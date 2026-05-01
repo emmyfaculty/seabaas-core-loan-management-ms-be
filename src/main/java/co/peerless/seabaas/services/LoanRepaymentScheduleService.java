@@ -1791,16 +1791,13 @@ public class LoanRepaymentScheduleService {
                 log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
                 break;
             }
-
 //            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
 
             updateSchedulesInterestOnly(
                     schedulesToUpdate,
                     previousInterestRate,
                     newInterestRate,
-                    loan,
-                    recalculationStartDate
-            );
+                    loan);
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
@@ -1809,8 +1806,7 @@ public class LoanRepaymentScheduleService {
     private void updateSchedulesInterestOnly(List<LoanRepaymentScheduleModel> schedules,
                                              BigDecimal previousInterestRatePct,
                                              BigDecimal newInterestRatePct,
-                                             LoanModel loan,
-                                             LocalDate recalculationStartDate) {
+                                             LoanModel loan) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
 
@@ -1825,8 +1821,7 @@ public class LoanRepaymentScheduleService {
         log.info("Recalculating interest for loan {} using scaling factor {} (oldRate={}%, newRate={}%)",
                 loan.getLoanAccount(), scalingFactor, previousInterestRatePct, newInterestRatePct);
 
-        for (int i = 0; i < schedules.size(); i++) {
-            LoanRepaymentScheduleModel schedule = schedules.get(i);
+        for (LoanRepaymentScheduleModel schedule : schedules) {
 
             // Soft-delete old schedule row
             schedule.setDeleted(true);
@@ -1847,14 +1842,6 @@ public class LoanRepaymentScheduleService {
             // Build the replacement schedule row
             LoanRepaymentScheduleModel newSchedule =
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
-
-            if (i == 0 && recalculationStartDate != null) {
-                int reducedPeriodInDays = (int) ChronoUnit.DAYS.between(recalculationStartDate, schedule.getDueDate());
-                if (reducedPeriodInDays > 0 && reducedPeriodInDays < schedule.getPeriodsInDay()) {
-                    newSchedule.setScheduleStartDate(recalculationStartDate);
-                    newSchedule.setPeriodsInDay(reducedPeriodInDays);
-                }
-            }
 
             log.info("New schedule for ID {} -> Principal: {}, Old Interest: {}, New Interest: {}, New Total: {}",
                     schedule.getId(), principal, oldInterest, newInterest, newTotalAmount);
