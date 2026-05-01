@@ -1,6 +1,6 @@
 spring:
     profiles:
-        active: ${SPRING_PROFILES_ACTIVE:dev}
+        active: ${SPRING_PROFILES_ACTIVE:${ACTIVE_PROFILE:dev}}
     elasticsearch:
         uris: ${ELASTIC_SEARCH_URL:http://172.20.150.166:9200}
         username: ${ELASTIC_SEARCH_USERNAME:bulkjour}
@@ -13,8 +13,8 @@ elasticsearch:
 logging:
     level:
         org.apache.kafka.clients.NetworkClient: ERROR
-        feign.Logger: DEBUG
-        co.peerless.seabaas.client: DEBUG
+        feign.Logger: ${LOGGING_LEVEL:DEBUG}
+        co.peerless.seabaas.client: ${LOGGING_LEVEL:DEBUG}
 isFiscalPeriodEnabled: ${ENABLE_FISCAL_PERIOD:false}
 customerEnquiryAPIKey: ${CUSTOMER_ENQUIRY_API_KEY:48372dc3-75a6-40c4-8c2f-2c6cc7aa7e63}
 postMigratedLoans: ${POST_MIGRATED_LOANS:false}

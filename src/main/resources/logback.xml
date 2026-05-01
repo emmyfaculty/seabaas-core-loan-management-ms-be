@@ -15,7 +15,7 @@
         </encoder>
     </appender>
 
-    <root level="INFO">
+    <root level="${LOGGING_LEVEL:-DEBUG}">
         <appender-ref ref="STDOUT"/>
         <appender-ref ref="ROTATE_FILE_DAILY"/>
     </root></configuration>
