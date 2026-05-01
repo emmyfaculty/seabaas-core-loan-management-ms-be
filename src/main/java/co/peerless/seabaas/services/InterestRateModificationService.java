@@ -837,7 +837,7 @@ public class InterestRateModificationService {
                     criteriaBuilder.equal(root.get("isDeleted"), false));
         }
 
-        List<LoanInterestUploadModel> items = loanInterestUploadRepository.findAll(spec);
+        List<LoanInterestUploadModel> items = loanInterestUploadRepository.findAll(spec, Sort.by(Sort.Direction.ASC, "dateCreated"));
         List<BulkInterestBatchResponse.BatchItem> responseItems = items.stream()
                 .map(BulkInterestBatchResponse.BatchItem::fromEntity)
                 .toList();
