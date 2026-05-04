@@ -13,6 +13,7 @@ import co.peerless.seabaas.dto.ProductResponseDto;
 import co.peerless.seabaas.dto.RepaymentDateDto;
 import co.peerless.seabaas.dto.request.RepaymentScheduleRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
+import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
@@ -1771,7 +1772,12 @@ public class LoanRepaymentScheduleService {
 
     private void processRepaymentSchedule(LoanModel loan,  BigDecimal previousInterestRate,
                                           BigDecimal newInterestRate) {
-        LocalDate recalculationStartDate = LocalDate.now();
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        LocalDate businessDate = LocalDate.parse(businessData.getDate());
+
         int page = 0;
         int pageSize = 100; // Set batch size
         Page<LoanRepaymentScheduleModel> schedulesPage;
@@ -1779,7 +1785,7 @@ public class LoanRepaymentScheduleService {
         do {
             // Fetch schedules in paginated batches
             schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdAndNotDuePaged(
-                    loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
+                    loan.getLoanId(), PageRequest.of(page, pageSize)
             );
 
             List<LoanRepaymentScheduleModel> schedulesToUpdate = schedulesPage.getContent();
@@ -1797,7 +1803,9 @@ public class LoanRepaymentScheduleService {
                     schedulesToUpdate,
                     previousInterestRate,
                     newInterestRate,
-                    loan);
+                    loan,
+                    businessDate,
+                    page == 0);
             log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
             page++;
         } while (!schedulesPage.isLast());
@@ -1806,7 +1814,9 @@ public class LoanRepaymentScheduleService {
     private void updateSchedulesInterestOnly(List<LoanRepaymentScheduleModel> schedules,
                                              BigDecimal previousInterestRatePct,
                                              BigDecimal newInterestRatePct,
-                                             LoanModel loan) {
+                                             LoanModel loan,
+                                             LocalDate recalculationStartDate,
+                                             boolean recalculateFirstSchedulePeriod) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
 
@@ -1821,7 +1831,8 @@ public class LoanRepaymentScheduleService {
         log.info("Recalculating interest for loan {} using scaling factor {} (oldRate={}%, newRate={}%)",
                 loan.getLoanAccount(), scalingFactor, previousInterestRatePct, newInterestRatePct);
 
-        for (LoanRepaymentScheduleModel schedule : schedules) {
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
 
             // Soft-delete old schedule row
             schedule.setDeleted(true);
@@ -1843,6 +1854,13 @@ public class LoanRepaymentScheduleService {
             LoanRepaymentScheduleModel newSchedule =
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
 
+            if (recalculateFirstSchedulePeriod && i == 0) {
+                int recalculatedPeriodDays = recalculatePeriodsInDay(recalculationStartDate, schedule.getDueDate());
+                newSchedule.setPeriodsInDay(recalculatedPeriodDays);
+                log.info("Recalculated first schedule period days for schedule ID {} to {} using change date {} and due date {}",
+                        schedule.getId(), recalculatedPeriodDays, recalculationStartDate, schedule.getDueDate());
+            }
+
             log.info("New schedule for ID {} -> Principal: {}, Old Interest: {}, New Interest: {}, New Total: {}",
                     schedule.getId(), principal, oldInterest, newInterest, newTotalAmount);
 
@@ -1858,6 +1876,14 @@ public class LoanRepaymentScheduleService {
 
     private BigDecimal defaultZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private int recalculatePeriodsInDay(LocalDate changeDate, LocalDate dueDate) {
+        if (changeDate == null || dueDate == null) {
+            return 0;
+        }
+
+        return Math.max(0, (int) ChronoUnit.DAYS.between(changeDate, dueDate));
     }
 
 
