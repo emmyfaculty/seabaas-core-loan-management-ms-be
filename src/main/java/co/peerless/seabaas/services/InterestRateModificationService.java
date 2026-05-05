@@ -526,7 +526,7 @@ public class InterestRateModificationService {
             LoanModel loan,
             LocalDate businessDate, List<String> errors) {
 
-        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
+        LocalDate loanEffectiveDate = loan.getDisburseDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
@@ -565,7 +565,7 @@ public class InterestRateModificationService {
 
         LocalDate interestRateChangeDate = businessDate;
 
-        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
+        LocalDate loanEffectiveDate = loan.getDisburseDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
