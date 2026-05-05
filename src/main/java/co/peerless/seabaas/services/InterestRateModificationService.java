@@ -531,8 +531,8 @@ public class InterestRateModificationService {
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
-        // Rule 3: Interest rate change date must be after loan effective date
-        if (!businessDate.isAfter(loanEffectiveDate)) {
+        // Rule 3: Interest rate change date must be on or after loan effective date
+        if (businessDate.isBefore(loanEffectiveDate)) {
             errors.add("Interest rate change date must be after loan effective date");
         }
 
@@ -571,8 +571,8 @@ public class InterestRateModificationService {
                 .toLocalDate();
 
 
-        // Rule 3: Interest rate change date must be after loan effective date
-        if (!interestRateChangeDate.isAfter(loanEffectiveDate)) {
+        // Rule 3: Interest rate change date must be on or after loan effective date
+        if (interestRateChangeDate.isBefore(loanEffectiveDate)) {
 
             result.setValid(false);
             result.setMessage("fail");
