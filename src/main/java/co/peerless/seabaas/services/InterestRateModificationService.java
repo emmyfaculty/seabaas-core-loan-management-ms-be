@@ -440,7 +440,7 @@ public class InterestRateModificationService {
 
 
                     if (dto.getInterestRate().compareTo(loan.getInterestRate()) != 0) {
-                        errors.add("Interest rate mismatch: provided " + dto.getInterestRate() + " but loan current rate is " + loan.getInterestRate());
+                        errors.add("Interest rate mismatch: provided interest rate is " + dto.getInterestRate() + " but loan current interest rate is " + loan.getInterestRate());
                     }
 
                     if (isSameInterestRate(loan.getInterestRate(), dto.getNewInterestRate())) {
@@ -526,13 +526,13 @@ public class InterestRateModificationService {
             LoanModel loan,
             LocalDate businessDate, List<String> errors) {
 
-        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
+        LocalDate loanEffectiveDate = loan.getDisburseDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
-        // Rule 3: Interest rate change date must be after loan effective date
-        if (!businessDate.isAfter(loanEffectiveDate)) {
+        // Rule 3: Interest rate change date must be on or after loan effective date
+        if (businessDate.isBefore(loanEffectiveDate)) {
             errors.add("Interest rate change date must be after loan effective date");
         }
 
@@ -565,14 +565,14 @@ public class InterestRateModificationService {
 
         LocalDate interestRateChangeDate = businessDate;
 
-        LocalDate loanEffectiveDate = loan.getInterestValueScheduledDate()
+        LocalDate loanEffectiveDate = loan.getDisburseDate()
                 .toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
 
-        // Rule 3: Interest rate change date must be after loan effective date
-        if (!interestRateChangeDate.isAfter(loanEffectiveDate)) {
+        // Rule 3: Interest rate change date must be on or after loan effective date
+        if (interestRateChangeDate.isBefore(loanEffectiveDate)) {
 
             result.setValid(false);
             result.setMessage("fail");
