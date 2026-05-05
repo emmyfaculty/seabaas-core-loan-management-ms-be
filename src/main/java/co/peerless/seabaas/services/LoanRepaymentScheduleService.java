@@ -18,6 +18,7 @@ import co.peerless.seabaas.dto.response.LoanRepaymentScheduleResponseDto;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
 import co.peerless.seabaas.dto.response.ResponseStatusDto;
 import co.peerless.seabaas.enums.BulletType;
+import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.InterestManagementType;
 import co.peerless.seabaas.enums.InterestValueEffectiveDateEnum;
 import co.peerless.seabaas.enums.LoanActivityState;
@@ -72,7 +73,9 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.time.temporal.ChronoUnit;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -1772,64 +1775,83 @@ public class LoanRepaymentScheduleService {
 
     private void processRepaymentSchedule(LoanModel loan,  BigDecimal previousInterestRate,
                                           BigDecimal newInterestRate) {
+        int page = 0;
+        int pageSize = 100; // Set batch size
+        Page<LoanRepaymentScheduleModel> schedulesPage;
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
         }
         LocalDate businessDate = LocalDate.parse(businessData.getDate());
-
-        int page = 0;
-        int pageSize = 100; // Set batch size
-        Page<LoanRepaymentScheduleModel> schedulesPage;
+        LocalDate recalculationStartDate = businessDate;
+        ProductResponseDto product = productDetails.retrieveProductDetails(loan.getProductId());
+        List<LoanRepaymentScheduleModel> schedulesToUpdate = new ArrayList<>();
 
         do {
             // Fetch schedules in paginated batches
             schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdAndNotDuePaged(
-                    loan.getLoanId(), PageRequest.of(page, pageSize)
+                    loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
             );
 
-            List<LoanRepaymentScheduleModel> schedulesToUpdate = schedulesPage.getContent();
+            List<LoanRepaymentScheduleModel> pageSchedules = schedulesPage.getContent();
 
             log.info("{} schedules selected for recalculation for loan account: {}",
-                    schedulesToUpdate.size(), loan.getLoanAccount());
-
-            if (schedulesToUpdate.isEmpty()) {
-                log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
-                break;
-            }
-//            updateSchedules(schedulesToUpdate, loan.getInterestRate(), loan);
-
-            updateSchedulesInterestOnly(
-                    schedulesToUpdate,
-                    previousInterestRate,
-                    newInterestRate,
-                    loan,
-                    businessDate,
-                    page == 0);
-            log.info("{} schedules selected for recalculation for loan account: {}", schedulesToUpdate.size(), loan.getLoanAccount());
+                    pageSchedules.size(), loan.getLoanAccount());
+            schedulesToUpdate.addAll(pageSchedules);
             page++;
         } while (!schedulesPage.isLast());
+
+        if (schedulesToUpdate.isEmpty()) {
+            log.info("No schedules to update for loan account: {}", loan.getLoanAccount());
+            return;
+        }
+
+        recalculateSchedulesByPattern(
+                schedulesToUpdate,
+                previousInterestRate,
+                newInterestRate,
+                loan,
+                product,
+                businessDate
+        );
+    }
+
+    private void recalculateSchedulesByPattern(List<LoanRepaymentScheduleModel> schedules,
+                                               BigDecimal previousInterestRatePct,
+                                               BigDecimal newInterestRatePct,
+                                               LoanModel loan,
+                                               ProductResponseDto product,
+                                               LocalDate recalculationStartDate) {
+        switch (loan.getRepaymentPattern()) {
+            case REDUCING_BALANCE -> updateSchedulesReducingBalance(
+                    schedules, previousInterestRatePct, newInterestRatePct, loan, product, recalculationStartDate);
+            case EQUAL_PRINCIPAL -> updateSchedulesEqualPrincipal(
+                    schedules, previousInterestRatePct, newInterestRatePct, loan, product, recalculationStartDate);
+            case FIXED -> updateSchedulesFixed(
+                    schedules, previousInterestRatePct, newInterestRatePct, loan, product, recalculationStartDate);
+            case BULLET -> updateSchedulesBullet(
+                    schedules, previousInterestRatePct, newInterestRatePct, loan, product, recalculationStartDate);
+            default -> updateSchedulesInterestOnly(
+                    schedules, previousInterestRatePct, newInterestRatePct, loan, product, recalculationStartDate, true);
+        }
     }
 
     private void updateSchedulesInterestOnly(List<LoanRepaymentScheduleModel> schedules,
                                              BigDecimal previousInterestRatePct,
                                              BigDecimal newInterestRatePct,
                                              LoanModel loan,
+                                             ProductResponseDto product,
                                              LocalDate recalculationStartDate,
                                              boolean recalculateFirstSchedulePeriod) {
         List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
 
-
-        BigDecimal previousRate = previousInterestRatePct
-                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
         BigDecimal newRate = newInterestRatePct
                 .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        String interestComputeType = (String) computeDays.get("computeType");
 
-        BigDecimal scalingFactor = newRate.divide(
-                previousRate, CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
-
-        log.info("Recalculating interest for loan {} using scaling factor {} (oldRate={}%, newRate={}%)",
-                loan.getLoanAccount(), scalingFactor, previousInterestRatePct, newInterestRatePct);
+        log.info("Recalculating interest for loan {} using product day-count {} (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), interestComputeType, previousInterestRatePct, newInterestRatePct);
 
         for (int i = 0; i < schedules.size(); i++) {
             LoanRepaymentScheduleModel schedule = schedules.get(i);
@@ -1840,10 +1862,19 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal oldInterest = defaultZero(schedule.getInterest());
             BigDecimal principal = defaultZero(schedule.getPrincipal());
+            LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
 
-            // Scale interest by the rate ratio
-            BigDecimal newInterest = oldInterest
-                    .multiply(scalingFactor)
+            if (recalculateFirstSchedulePeriod && i == 0) {
+                scheduleStartDate = recalculationStartDate;
+            }
+
+            int effectivePeriodDays = Math.max(0, (int) ChronoUnit.DAYS.between(scheduleStartDate, schedule.getDueDate()));
+            BigDecimal dayFraction = calculateDayFraction(interestComputeType, product, scheduleStartDate, schedule.getDueDate(), effectivePeriodDays);
+            BigDecimal interestBase = determineInterestBase(schedule, loan);
+
+            BigDecimal newInterest = interestBase
+                    .multiply(newRate)
+                    .multiply(dayFraction)
                     .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
 
             // New total = principal + new interest
@@ -1855,14 +1886,13 @@ public class LoanRepaymentScheduleService {
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
 
             if (recalculateFirstSchedulePeriod && i == 0) {
-                int recalculatedPeriodDays = recalculatePeriodsInDay(recalculationStartDate, schedule.getDueDate());
-                newSchedule.setPeriodsInDay(recalculatedPeriodDays);
+                newSchedule.setPeriodsInDay(effectivePeriodDays);
                 log.info("Recalculated first schedule period days for schedule ID {} to {} using change date {} and due date {}",
-                        schedule.getId(), recalculatedPeriodDays, recalculationStartDate, schedule.getDueDate());
+                        schedule.getId(), effectivePeriodDays, recalculationStartDate, schedule.getDueDate());
             }
 
-            log.info("New schedule for ID {} -> Principal: {}, Old Interest: {}, New Interest: {}, New Total: {}",
-                    schedule.getId(), principal, oldInterest, newInterest, newTotalAmount);
+            log.info("New schedule for ID {} -> Principal: {}, Interest base: {}, Old Interest: {}, New Interest: {}, New Total: {}",
+                    schedule.getId(), principal, interestBase, oldInterest, newInterest, newTotalAmount);
 
             newSchedules.add(newSchedule);
         }
@@ -1874,9 +1904,296 @@ public class LoanRepaymentScheduleService {
                 newSchedules.size(), loan.getLoanAccount());
     }
 
-    private BigDecimal defaultZero(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
+    private void updateSchedulesReducingBalance(List<LoanRepaymentScheduleModel> schedules,
+                                                BigDecimal previousInterestRatePct,
+                                                BigDecimal newInterestRatePct,
+                                                LoanModel loan,
+                                                ProductResponseDto product,
+                                                LocalDate recalculationStartDate) {
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        int daysInYear = (int) computeDays.get("year");
+        String interestComputeType = (String) computeDays.get("computeType");
+        BigDecimal ratePerAnnum = newInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        int interval = loan.getRepaymentFrequency() == LoanRepaymentFrequency.CUSTOM ? defaultCustomInterval(loan) : 1;
+        int repaymentPeriods = schedules.size();
+        int freqPerYear = calculateFrequencyPerYear(loan.getRepaymentFrequency(), loan.getCustomTenorDuration(), interval, daysInYear);
+        BigDecimal openingBalance = determineOpeningBalanceForRecalculation(schedules.get(0), loan);
+        BigDecimal ratePerPeriod = ratePerAnnum
+                .divide(BigDecimal.valueOf(freqPerYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        BigDecimal emi;
+        if (ratePerPeriod.compareTo(BigDecimal.ZERO) == 0) {
+            emi = openingBalance.divide(BigDecimal.valueOf(repaymentPeriods), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        } else {
+            BigDecimal onePlusRate = BigDecimal.ONE.add(ratePerPeriod);
+            BigDecimal onePlusRatePowerN = onePlusRate.pow(repaymentPeriods);
+            emi = openingBalance
+                    .multiply(ratePerPeriod)
+                    .multiply(onePlusRatePowerN)
+                    .divide(onePlusRatePowerN.subtract(BigDecimal.ONE), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal amortizationBalance = openingBalance;
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
+        log.info("Recalculating reducing-balance schedules for loan {} using V1-style EMI flow (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), previousInterestRatePct, newInterestRatePct);
+
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
+            schedule.setDeleted(true);
+
+            RecalculationContext context = buildRecalculationContext(
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+
+            BigDecimal interestThis = amortizationBalance
+                    .multiply(ratePerAnnum)
+                    .multiply(context.dayFraction())
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            BigDecimal principalThis = emi.subtract(interestThis);
+            if (principalThis.compareTo(BigDecimal.ZERO) < 0) {
+                principalThis = BigDecimal.ZERO;
+            }
+            if (i == schedules.size() - 1 || principalThis.compareTo(amortizationBalance) > 0) {
+                principalThis = amortizationBalance;
+            }
+
+            BigDecimal totalAmount = principalThis.add(interestThis)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            BigDecimal outstandingBalance = amortizationBalance.subtract(principalThis)
+                    .max(BigDecimal.ZERO)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            newSchedules.add(createRecalculatedSchedule(
+                    schedule,
+                    roundBigDecimalAmount(totalAmount),
+                    roundBigDecimalAmount(principalThis),
+                    roundBigDecimalAmount(interestThis),
+                    roundBigDecimalAmount(amortizationBalance),
+                    roundBigDecimalAmount(outstandingBalance),
+                    context.scheduleStartDate(),
+                    context.effectivePeriodDays()
+            ));
+
+            amortizationBalance = outstandingBalance;
+        }
+
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
     }
+
+    private void updateSchedulesEqualPrincipal(List<LoanRepaymentScheduleModel> schedules,
+                                               BigDecimal previousInterestRatePct,
+                                               BigDecimal newInterestRatePct,
+                                               LoanModel loan,
+                                               ProductResponseDto product,
+                                               LocalDate recalculationStartDate) {
+        String interestComputeType = (String) CommonUtil.getComputeDays(product).get("computeType");
+        BigDecimal ratePerAnnum = newInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        BigDecimal openingBalance = determineOpeningBalanceForRecalculation(schedules.get(0), loan);
+        BigDecimal fixedPrincipalPayment = openingBalance
+                .divide(BigDecimal.valueOf(schedules.size()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        BigDecimal amortizationBalance = openingBalance;
+        BigDecimal totalPrincipalPaid = BigDecimal.ZERO;
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
+        log.info("Recalculating equal-principal schedules for loan {} using V1-style flow (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), previousInterestRatePct, newInterestRatePct);
+
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
+            schedule.setDeleted(true);
+
+            RecalculationContext context = buildRecalculationContext(
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+
+            BigDecimal interestThis = amortizationBalance
+                    .multiply(ratePerAnnum)
+                    .multiply(context.dayFraction())
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            BigDecimal principalThis = fixedPrincipalPayment;
+            if (i == schedules.size() - 1) {
+                principalThis = openingBalance.subtract(totalPrincipalPaid);
+            }
+
+            BigDecimal totalAmount = principalThis.add(interestThis)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            BigDecimal outstandingBalance = amortizationBalance.subtract(principalThis)
+                    .max(BigDecimal.ZERO)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            newSchedules.add(createRecalculatedSchedule(
+                    schedule,
+                    roundBigDecimalAmount(totalAmount),
+                    roundBigDecimalAmount(principalThis),
+                    roundBigDecimalAmount(interestThis),
+                    roundBigDecimalAmount(amortizationBalance),
+                    roundBigDecimalAmount(outstandingBalance),
+                    context.scheduleStartDate(),
+                    context.effectivePeriodDays()
+            ));
+
+            amortizationBalance = outstandingBalance;
+            totalPrincipalPaid = totalPrincipalPaid.add(principalThis);
+        }
+
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
+    }
+
+    private void updateSchedulesFixed(List<LoanRepaymentScheduleModel> schedules,
+                                      BigDecimal previousInterestRatePct,
+                                      BigDecimal newInterestRatePct,
+                                      LoanModel loan,
+                                      ProductResponseDto product,
+                                      LocalDate recalculationStartDate) {
+        String interestComputeType = (String) CommonUtil.getComputeDays(product).get("computeType");
+        BigDecimal ratePerAnnum = newInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        BigDecimal openingBalance = determineOpeningBalanceForRecalculation(schedules.get(0), loan);
+        BigDecimal fixedPrincipalPayment = openingBalance
+                .divide(BigDecimal.valueOf(schedules.size()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        BigDecimal amortizationBalance = openingBalance;
+        BigDecimal totalPrincipalPaid = BigDecimal.ZERO;
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+
+        log.info("Recalculating fixed schedules for loan {} using V1-style flow (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), previousInterestRatePct, newInterestRatePct);
+
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
+            schedule.setDeleted(true);
+
+            RecalculationContext context = buildRecalculationContext(
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+
+            BigDecimal interestThis = openingBalance
+                    .multiply(ratePerAnnum)
+                    .multiply(context.dayFraction())
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            BigDecimal principalThis = fixedPrincipalPayment;
+            if (i == schedules.size() - 1) {
+                principalThis = openingBalance.subtract(totalPrincipalPaid);
+            }
+
+            BigDecimal totalAmount = principalThis.add(interestThis)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+            BigDecimal outstandingBalance = amortizationBalance.subtract(principalThis)
+                    .max(BigDecimal.ZERO)
+                    .setScale(CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+
+            newSchedules.add(createRecalculatedSchedule(
+                    schedule,
+                    roundBigDecimalAmount(totalAmount),
+                    roundBigDecimalAmount(principalThis),
+                    roundBigDecimalAmount(interestThis),
+                    roundBigDecimalAmount(amortizationBalance),
+                    roundBigDecimalAmount(outstandingBalance),
+                    context.scheduleStartDate(),
+                    context.effectivePeriodDays()
+            ));
+
+            amortizationBalance = outstandingBalance;
+            totalPrincipalPaid = totalPrincipalPaid.add(principalThis);
+        }
+
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
+    }
+
+    private void updateSchedulesBullet(List<LoanRepaymentScheduleModel> schedules,
+                                       BigDecimal previousInterestRatePct,
+                                       BigDecimal newInterestRatePct,
+                                       LoanModel loan,
+                                       ProductResponseDto product,
+                                       LocalDate recalculationStartDate) {
+        Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
+        int daysInYear = (int) computeDays.get("year");
+        String interestComputeType = (String) computeDays.get("computeType");
+        BigDecimal ratePerAnnum = newInterestRatePct
+                .divide(BigDecimal.valueOf(100), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+        BigDecimal openingBalance = determineOpeningBalanceForRecalculation(schedules.get(0), loan);
+
+        List<LoanRepaymentScheduleModel> newSchedules = new ArrayList<>();
+        List<RecalculationContext> contexts = new ArrayList<>();
+        long totalEffectiveDays = 0;
+        for (int i = 0; i < schedules.size(); i++) {
+            RecalculationContext context = buildRecalculationContext(
+                    schedules.get(i), product, interestComputeType, recalculationStartDate, i == 0);
+            contexts.add(context);
+            totalEffectiveDays += context.effectivePeriodDays();
+        }
+
+        BigDecimal totalInterest = openingBalance
+                .multiply(ratePerAnnum)
+                .multiply(BigDecimal.valueOf(totalEffectiveDays))
+                .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+
+        BulletType bulletType = loan.getBulletType() == null ? BulletType.INTEREST_REPAYMENT : loan.getBulletType();
+        BigDecimal principalPerPeriod = schedules.isEmpty()
+                ? BigDecimal.ZERO
+                : openingBalance.divide(BigDecimal.valueOf(schedules.size()), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_EVEN);
+        BigDecimal outstandingPrincipal = openingBalance;
+
+        log.info("Recalculating bullet schedules for loan {} using V1-style flow (oldRate={}%, newRate={}%)",
+                loan.getLoanAccount(), previousInterestRatePct, newInterestRatePct);
+
+        for (int i = 0; i < schedules.size(); i++) {
+            LoanRepaymentScheduleModel schedule = schedules.get(i);
+            schedule.setDeleted(true);
+            RecalculationContext context = contexts.get(i);
+            BigDecimal principalThis;
+            BigDecimal interestThis;
+            BigDecimal totalAmount;
+            BigDecimal openingPrincipal = outstandingPrincipal;
+            BigDecimal outstandingBalance;
+
+            switch (bulletType) {
+                case PRINCIPAL_REPAYMENT -> {
+                    principalThis = i == schedules.size() - 1 ? outstandingPrincipal : principalPerPeriod.min(outstandingPrincipal);
+                    interestThis = i == schedules.size() - 1 ? totalInterest : BigDecimal.ZERO;
+                    totalAmount = principalThis.add(interestThis);
+                    outstandingBalance = outstandingPrincipal.subtract(principalThis).max(BigDecimal.ZERO);
+                }
+                case NO_REPAYMENT -> {
+                    principalThis = i == schedules.size() - 1 ? outstandingPrincipal : BigDecimal.ZERO;
+                    interestThis = i == schedules.size() - 1 ? totalInterest : BigDecimal.ZERO;
+                    totalAmount = principalThis.add(interestThis);
+                    outstandingBalance = i == schedules.size() - 1 ? BigDecimal.ZERO : outstandingPrincipal;
+                }
+                case INTEREST_REPAYMENT -> {
+                    principalThis = i == schedules.size() - 1 ? outstandingPrincipal : BigDecimal.ZERO;
+                    interestThis = totalInterest;
+                    totalAmount = principalThis.add(interestThis);
+                    outstandingBalance = i == schedules.size() - 1 ? BigDecimal.ZERO : outstandingPrincipal;
+                }
+                default -> throw new BadRequestException("Unsupported bullet type " + bulletType);
+            }
+
+            newSchedules.add(createRecalculatedSchedule(
+                    schedule,
+                    roundBigDecimalAmount(totalAmount),
+                    roundBigDecimalAmount(principalThis),
+                    roundBigDecimalAmount(interestThis),
+                    roundBigDecimalAmount(openingPrincipal),
+                    roundBigDecimalAmount(outstandingBalance),
+                    context.scheduleStartDate(),
+                    context.effectivePeriodDays()
+            ));
+
+            outstandingPrincipal = outstandingBalance;
+        }
+
+        loanRepaymentScheduleRepository.saveAll(schedules);
+        loanRepaymentScheduleRepository.saveAll(newSchedules);
+    }
+
 
     private int recalculatePeriodsInDay(LocalDate changeDate, LocalDate dueDate) {
         if (changeDate == null || dueDate == null) {
@@ -1884,6 +2201,174 @@ public class LoanRepaymentScheduleService {
         }
 
         return Math.max(0, (int) ChronoUnit.DAYS.between(changeDate, dueDate));
+    }
+
+    private LocalDate deriveScheduleStartDate(LoanRepaymentScheduleModel schedule) {
+        if (schedule.getScheduleStartDate() != null) {
+            return schedule.getScheduleStartDate();
+        }
+
+        if (schedule.getPeriodsInDay() > 0) {
+            return schedule.getDueDate().minusDays(schedule.getPeriodsInDay());
+        }
+
+        return schedule.getDueDate();
+    }
+
+    private BigDecimal determineInterestBase(LoanRepaymentScheduleModel schedule, LoanModel loan) {
+        BigDecimal openingBalance = defaultZero(schedule.getOpeningPrincipalBalance());
+        if (openingBalance.compareTo(BigDecimal.ZERO) > 0) {
+            return openingBalance;
+        }
+
+        BigDecimal outstandingBalance = defaultZero(schedule.getOutstandingPrincipalBalance());
+        if (outstandingBalance.compareTo(BigDecimal.ZERO) > 0) {
+            return outstandingBalance;
+        }
+
+        return defaultZero(loan.getPrincipal());
+    }
+
+    private BigDecimal determineOpeningBalanceForRecalculation(LoanRepaymentScheduleModel schedule, LoanModel loan) {
+        BigDecimal openingBalance = defaultZero(schedule.getOpeningPrincipalBalance());
+        if (openingBalance.compareTo(BigDecimal.ZERO) > 0) {
+            return openingBalance;
+        }
+        return determineInterestBase(schedule, loan);
+    }
+
+    private RecalculationContext buildRecalculationContext(LoanRepaymentScheduleModel schedule,
+                                                           ProductResponseDto product,
+                                                           String interestComputeType,
+                                                           LocalDate recalculationStartDate,
+                                                           boolean recalculateFirstSchedulePeriod) {
+        LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
+        if (recalculateFirstSchedulePeriod) {
+            scheduleStartDate = recalculationStartDate;
+        }
+        int effectivePeriodDays = Math.max(0, (int) ChronoUnit.DAYS.between(scheduleStartDate, schedule.getDueDate()));
+        BigDecimal dayFraction = calculateDayFraction(
+                interestComputeType,
+                product,
+                scheduleStartDate,
+                schedule.getDueDate(),
+                effectivePeriodDays
+        );
+        return new RecalculationContext(scheduleStartDate, effectivePeriodDays, dayFraction);
+    }
+
+    private BigDecimal calculateDayFraction(String interestComputeType,
+                                            ProductResponseDto product,
+                                            LocalDate scheduleStartDate,
+                                            LocalDate scheduleEndDate,
+                                            int effectivePeriodDays) {
+        if (DayCountConvention.ACTUAL_ACTUAL.name().equals(interestComputeType)) {
+            return actualActualFraction(scheduleStartDate, scheduleEndDate);
+        }
+
+        return BigDecimal.valueOf(effectivePeriodDays)
+                .divide(getDayCountFraction(interestComputeType, product, scheduleStartDate, scheduleEndDate), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal getDayCountFraction(String interestComputeType,
+                                           ProductResponseDto product,
+                                           LocalDate scheduleStartDate,
+                                           LocalDate scheduleEndDate) {
+        return switch (DayCountConvention.valueOf(interestComputeType)) {
+            case ACTUAL_30E -> BigDecimal.valueOf(360);
+            case ACTUAL_365 -> BigDecimal.valueOf(365);
+            case ACTUAL_360 -> BigDecimal.valueOf(360);
+            case ACTUAL_ACTUAL -> BigDecimal.valueOf(resolveActualActualYearDays(scheduleStartDate, scheduleEndDate));
+        };
+    }
+
+    private int resolveActualActualYearDays(LocalDate scheduleStartDate, LocalDate scheduleEndDate) {
+        long daysBetween = ChronoUnit.DAYS.between(scheduleStartDate, scheduleEndDate);
+        LocalDate midPoint = scheduleStartDate.plusDays(Math.max(0, daysBetween / 2));
+        return midPoint.isLeapYear() ? 366 : 365;
+    }
+
+    private BigDecimal actualActualFraction(LocalDate start, LocalDate end) {
+        BigDecimal fraction = BigDecimal.ZERO;
+        LocalDate cursor = start;
+        while (cursor.isBefore(end)) {
+            int year = cursor.getYear();
+            LocalDate startOfNextYear = LocalDate.of(year + 1, Month.JANUARY, 1);
+            LocalDate subPeriodEnd = end.isBefore(startOfNextYear) ? end : startOfNextYear;
+            long daysInSubPeriod = ChronoUnit.DAYS.between(cursor, subPeriodEnd);
+            int daysInYear = Year.of(year).length();
+            fraction = fraction.add(
+                    BigDecimal.valueOf(daysInSubPeriod)
+                            .divide(BigDecimal.valueOf(daysInYear), CommonUtil.DECIMAL_RESOLUTION, RoundingMode.HALF_UP));
+            cursor = subPeriodEnd;
+        }
+
+        return fraction;
+    }
+
+    private int defaultCustomInterval(LoanModel loan) {
+        return loan.getCustomTenor() == null || loan.getCustomTenor() <= 0 ? 1 : loan.getCustomTenor();
+    }
+
+    private int calculateFrequencyPerYear(LoanRepaymentFrequency frequency,
+                                          LoanCustomTenorPeriod customUnit,
+                                          int customInterval,
+                                          int daysInYear) {
+        return switch (frequency) {
+            case DAILY -> daysInYear;
+            case WEEKLY -> 52;
+            case MONTHLY -> 12;
+            case QUARTERLY -> 4;
+            case BI_ANNUALLY -> 2;
+            case ANNUALLY -> 1;
+            case CUSTOM -> switch (customUnit) {
+                case DAYS -> Math.max(1, daysInYear / customInterval);
+                case WEEKS -> Math.max(1, 52 / customInterval);
+                case MONTHS -> Math.max(1, 12 / customInterval);
+                case QUARTERS -> Math.max(1, 4 / customInterval);
+                case YEARS -> Math.max(1, 1 / customInterval);
+                default -> throw new IllegalArgumentException("Unsupported custom unit: " + customUnit);
+            };
+        };
+    }
+
+    private LoanRepaymentScheduleModel createRecalculatedSchedule(LoanRepaymentScheduleModel schedule,
+                                                                  BigDecimal totalAmount,
+                                                                  BigDecimal principal,
+                                                                  BigDecimal interest,
+                                                                  BigDecimal openingPrincipalBalance,
+                                                                  BigDecimal outstandingPrincipalBalance,
+                                                                  LocalDate scheduleStartDate,
+                                                                  int periodsInDay) {
+        LoanRepaymentScheduleModel newSchedule = createNewSchedule(schedule, totalAmount, interest);
+        BigDecimal principalPaid = defaultZero(schedule.getPrincipalPaid());
+        BigDecimal interestPaid = defaultZero(schedule.getInterestPaid());
+        BigDecimal outstandingInterestBalance = interest.subtract(interestPaid).max(BigDecimal.ZERO);
+
+        newSchedule.setPrincipal(principal);
+        newSchedule.setOpeningPrincipalBalance(openingPrincipalBalance);
+        newSchedule.setOutstandingPrincipalBalance(outstandingPrincipalBalance);
+        newSchedule.setScheduleStartDate(scheduleStartDate);
+        newSchedule.setPeriodsInDay(periodsInDay);
+        newSchedule.setInterest(interest);
+        newSchedule.setInterestPaid(interestPaid);
+        newSchedule.setPrincipalPaid(principalPaid);
+        newSchedule.setOutstandingInterestBalance(outstandingInterestBalance);
+        newSchedule.setTotalOutstandingBalance(
+                outstandingPrincipalBalance
+                        .add(defaultZero(schedule.getOutstandingPenaltyBalance()))
+                        .add(outstandingInterestBalance)
+        );
+        return newSchedule;
+    }
+
+    private record RecalculationContext(LocalDate scheduleStartDate,
+                                        int effectivePeriodDays,
+                                        BigDecimal dayFraction) {
+    }
+
+    private BigDecimal defaultZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
 
