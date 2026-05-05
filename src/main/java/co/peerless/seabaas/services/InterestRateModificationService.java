@@ -440,7 +440,7 @@ public class InterestRateModificationService {
 
 
                     if (dto.getInterestRate().compareTo(loan.getInterestRate()) != 0) {
-                        errors.add("Interest rate mismatch: provided interest rate is " + dto.getInterestRate() + " but loan current interest rate is " + loan.getInterestRate() + "; New interest rate cannot be the same as the current interest rate");
+                        errors.add("Interest rate mismatch: provided interest rate is " + dto.getInterestRate() + " but loan current interest rate is " + loan.getInterestRate());
                     }
 
                     if (isSameInterestRate(loan.getInterestRate(), dto.getNewInterestRate())) {
