@@ -211,7 +211,7 @@ public class LoanDisbursementService {
                     (tranches == null || tranches.isEmpty())) {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  No tranches to disburse found on this tranched loan request [{}]. " +
                         "Updating the loan's Status & ApplicationStage to 'APPROVED'", loanRequest.getRequestId());
-                updateLoanRequestAndCreateLoanRecord(loanRequest, tranches, auditMetaInfoDto, loanMap);
+                updateLoanRequestAndCreateLoanRecord(loanRequest, tranches, auditMetaInfoDto, loanMap, businessDate);
                 return;
             } else {
                 log.info("LoanDisbursementService | disburseLoanInTranchesToCustomer |  initiating tranches loanRequest disbursement for loanRequest id [{}] ", loanRequest.getLoanId());
@@ -569,7 +569,7 @@ public class LoanDisbursementService {
                     if (trancheEffectiveDate != null) {
                         loanModel.setInterestValueScheduledDate(trancheEffectiveDate);
                     } else {
-                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
+                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel, businessDate);
                     }
                     if (loanRequest.getDisburseDate() == null) {
                         if (trancheEffectiveDate != null) {
@@ -666,7 +666,7 @@ public class LoanDisbursementService {
                                     ? trancheEffectiveDate
                                     : Timestamp.valueOf(businessDate.atStartOfDay()));
                         }
-                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
+                        commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel, businessDate);
                         loanRepository.save(loanModel);
                     }
                     loanRequest.setDisburseAmount(BigDecimal.valueOf(totalDisbursedAmount));
@@ -714,7 +714,7 @@ public class LoanDisbursementService {
 
     @Transactional
     public UUID updateLoanRequestAndCreateLoanRecord(LoanRequestModel loanRequest, Collection<LoanTranchModel> loanDisbursementTranches, AuditMetaInfoDto auditMetaInfoDto,
-                                                     Map<String, String> loanMap) {
+                                                     Map<String, String> loanMap, LocalDate businessDate) {
         UserProfileDto userProfile = getCurrentUserProfile();
         UUID loanId = loanRequest.getLoanId();
 
@@ -734,7 +734,7 @@ public class LoanDisbursementService {
                 if(loanRequest.getDisburseDate() != null) {
                     loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
                 }
-                commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel);
+                commonUtil.checkAndUpdateLoanLoanEffectiveDate(loanModel, businessDate);
             }
             loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
             loanModel.setIsLoanRecord(true);

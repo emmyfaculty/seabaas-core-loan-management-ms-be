@@ -2632,13 +2632,13 @@ public class CommonUtil {
     }
 
 
-    public   void checkAndUpdateLoanLoanEffectiveDate(LoanModel loanDetails) {
+    public   void checkAndUpdateLoanLoanEffectiveDate(LoanModel loanDetails, LocalDate businessDate) {
         if (loanDetails.getInterestValueScheduledDate() == null
                 && !loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.SCHEDULED_DATE)
                 && loanDetails.getInterestValueEffectiveDate().equals(InterestValueEffectiveDateEnum.ON_APPROVAL)
 
         ) {
-            loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+            loanDetails.setInterestValueScheduledDate(Timestamp.valueOf(businessDate.atStartOfDay()));
         }
     }
 
