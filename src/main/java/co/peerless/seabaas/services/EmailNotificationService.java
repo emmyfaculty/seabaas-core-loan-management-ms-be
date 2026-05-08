@@ -38,6 +38,7 @@ import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
+import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
@@ -50,6 +51,7 @@ import org.json.JSONObject;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -1490,11 +1492,7 @@ public class EmailNotificationService {
 
     private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(LoanModel loan) {
         try {
-            List<LoanRepaymentScheduleDto> repaymentSchedule = loanRepaymentScheduleRepository
-                    .findByLoanIdOrderByDueDateAsc(loan.getLoanId())
-                    .stream()
-                    .map(this::toLoanRepaymentScheduleDto)
-                    .toList();
+            List<LoanRepaymentScheduleDto> repaymentSchedule = resolveRepaymentScheduleForAttachment(loan);
 
             if (repaymentSchedule == null || repaymentSchedule.isEmpty()) {
                 log.info("EmailNotificationService | buildLoanRepaymentScheduleAttachments | No repayment schedule found for loanId={}", loan.getLoanId());
@@ -1518,6 +1516,43 @@ public class EmailNotificationService {
                     loan.getLoanId(), exception.getLocalizedMessage(), exception);
             return Collections.emptyList();
         }
+    }
+
+    private List<LoanRepaymentScheduleDto> resolveRepaymentScheduleForAttachment(LoanModel loan) {
+        List<LoanRepaymentScheduleDto> persistedSchedule = loanRepaymentScheduleRepository
+                .findByLoanIdOrderByDueDateAsc(loan.getLoanId())
+                .stream()
+                .map(this::toLoanRepaymentScheduleDto)
+                .toList();
+
+        if (persistedSchedule.size() > 1) {
+            return persistedSchedule;
+        }
+
+        try {
+            LoanModel schedulePreviewLoan = new LoanModel();
+            BeanUtils.copyProperties(loan, schedulePreviewLoan);
+            // Use preview generation path (no DB write) for richer attachment schedule.
+            schedulePreviewLoan.setLoanRequestType(null);
+
+            List<LoanRepaymentScheduleDto> projectedSchedule = repaymentScheduleService.generateLoanRepaymentSchedule(
+                    schedulePreviewLoan,
+                    true,
+                    false,
+                    false,
+                    false,
+                    zeroIfNull(loan.getPrincipal())
+            );
+
+            if (projectedSchedule != null && !projectedSchedule.isEmpty()) {
+                return projectedSchedule;
+            }
+        } catch (Exception exception) {
+            log.warn("EmailNotificationService | resolveRepaymentScheduleForAttachment | Unable to compute projected schedule for loanId={}. Falling back to persisted schedule. Reason: {}",
+                    loan.getLoanId(), exception.getLocalizedMessage());
+        }
+
+        return persistedSchedule;
     }
 
     private LoanRepaymentScheduleDto toLoanRepaymentScheduleDto(LoanRepaymentScheduleModel model) {
@@ -1567,6 +1602,9 @@ public class EmailNotificationService {
             Font bodyFont = new Font(Font.HELVETICA, 9, Font.NORMAL);
             Font headerFont = new Font(Font.HELVETICA, 9, Font.BOLD);
 
+            addLetterheadImageIfPresent(document, "static/assets/email/sterling-letterhead-header.png", Image.ALIGN_RIGHT, 220f, 55f);
+            document.add(new Paragraph(" "));
+
             Paragraph title = new Paragraph("Loan Repayment Schedule", titleFont);
             title.setAlignment(Element.ALIGN_CENTER);
             document.add(title);
@@ -1584,17 +1622,41 @@ public class EmailNotificationService {
 
             for (int index = 0; index < repaymentSchedule.size(); index++) {
                 LoanRepaymentScheduleDto schedule = repaymentSchedule.get(index);
-                addTableCell(table, bodyFont, String.valueOf(index + 1));
-                addTableCell(table, bodyFont, schedule.getDueDate() != null ? schedule.getDueDate().format(DateTimeFormatter.ISO_DATE) : "");
-                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getPrincipal())));
-                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getInterest())));
-                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getTotalAmount())));
-                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getOutstandingPrincialBalance())));
+                addTableCell(table, bodyFont, String.valueOf(index + 1), Element.ALIGN_CENTER);
+                addTableCell(table, bodyFont, schedule.getDueDate() != null ? schedule.getDueDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) : "", Element.ALIGN_CENTER);
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getPrincipal())), Element.ALIGN_RIGHT);
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getInterest())), Element.ALIGN_RIGHT);
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getTotalAmount())), Element.ALIGN_RIGHT);
+                addTableCell(table, bodyFont, CommonUtil.totalAmountFormat(zeroIfNull(schedule.getOutstandingPrincialBalance())), Element.ALIGN_RIGHT);
             }
 
             document.add(table);
+            document.add(new Paragraph(" "));
+            addLetterheadImageIfPresent(document, "static/assets/email/sterling-letterhead-footer.png", Image.ALIGN_CENTER, PageSize.A4.rotate().getWidth() - 48, 90f);
             document.close();
             return outputStream.toByteArray();
+        }
+    }
+
+    private void addLetterheadImageIfPresent(Document document, String classpathAssetPath, int alignment, float maxWidth, float maxHeight) {
+        try {
+            ClassPathResource resource = new ClassPathResource(classpathAssetPath);
+            if (!resource.exists()) {
+                return;
+            }
+
+            byte[] imageBytes;
+            try (var inputStream = resource.getInputStream()) {
+                imageBytes = inputStream.readAllBytes();
+            }
+
+            Image image = Image.getInstance(imageBytes);
+            image.setAlignment(alignment);
+            image.scaleToFit(maxWidth, maxHeight);
+            document.add(image);
+        } catch (Exception exception) {
+            log.warn("EmailNotificationService | addLetterheadImageIfPresent | Unable to load letterhead image {} due to: {}",
+                    classpathAssetPath, exception.getLocalizedMessage());
         }
     }
 
@@ -1609,8 +1671,14 @@ public class EmailNotificationService {
     }
 
     private void addTableCell(PdfPTable table, Font font, String value) {
+        addTableCell(table, font, value, Element.ALIGN_LEFT);
+    }
+
+    private void addTableCell(PdfPTable table, Font font, String value, int horizontalAlignment) {
         PdfPCell cell = new PdfPCell(new Phrase(defaultString(value), font));
         cell.setPadding(5);
+        cell.setHorizontalAlignment(horizontalAlignment);
+        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         table.addCell(cell);
     }
 
