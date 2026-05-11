@@ -1253,7 +1253,7 @@ public class CommonUtil {
                 throw new BadRequestException("Account customer ID is null for account: " + accountNo);
             }
 
-            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) && accountCustomerIdStr.equalsIgnoreCase("internal")) {
+            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) || accountCustomerIdStr.equalsIgnoreCase("internal")) {
                 return accountDetails.getBody().getValue();
             }
 

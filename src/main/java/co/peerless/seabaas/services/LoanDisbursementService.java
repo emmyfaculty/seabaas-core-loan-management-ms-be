@@ -141,6 +141,9 @@ public class LoanDisbursementService {
     @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.API_KEY}")
     private String journalPostingApiKey;
 
+    @Value("${debit-customer-account-for-tax}")
+    private boolean debitCustomerAccountForTax;
+
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
@@ -1147,9 +1150,13 @@ public class LoanDisbursementService {
                                     String deductionAccountNumber = null;
 
                                     if (chargeAndCreditEntries != null && !chargeAndCreditEntries.isEmpty()) {
-                                        // pick the first credit entry account (or better: pass the disbursement customer credit account explicitly)
+                                        // Use the existing credit entry account when the feature flag is off.
                                         deductionAccountNumber = chargeAndCreditEntries.get(0).getCreditAccountNumber();
-                                    }else{
+                                    }
+
+                                    if (debitCustomerAccountForTax) {
+                                        deductionAccountNumber = loanDetailDto.getPrimaryAccount();
+                                    } else if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
                                         deductionAccountNumber = loanDetailDto.getPrimaryAccount();
                                     }
 

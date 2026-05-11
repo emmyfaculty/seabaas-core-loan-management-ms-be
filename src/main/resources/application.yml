@@ -41,3 +41,4 @@ bulk-upload:
 # Example: https://loan-mgmt.example.com
 loan-management-base-url: ${LOAN_MANAGEMENT_BASE_URL:https://api-develop.core.bepeerless.co/loan-management}
 custom-email-notification: ${CUSTOM_EMAIL_NOTIFICATION:true}
+debit-customer-account-for-tax: ${DEBIT_CUSTOMER_ACCOUNT_FOR_TAX:false}
