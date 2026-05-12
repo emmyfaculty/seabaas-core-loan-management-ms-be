@@ -1013,8 +1013,8 @@ public class LoanDisbursementService {
                                                             TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                                                     .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                                     .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-//                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
-                                                                    .debitAccountNumber(revenueLedger)
+                                                                    .debitAccountNumber(debitCustomerAccountForTax ? loanDetailDto.getPrimaryAccount() : revenueLedger)
+//                                                                    .debitAccountNumber(revenueLedger)
                                                                     .build();
                                                             taxCreditEntries.add(taxCreditEntry);
                                                             taxDebitEntries.add(taxDebitEntry);
@@ -1149,15 +1149,16 @@ public class LoanDisbursementService {
                                     // 2) DEBIT: the account being reduced (pick ONE)
                                     String deductionAccountNumber = null;
 
+
                                     if (chargeAndCreditEntries != null && !chargeAndCreditEntries.isEmpty()) {
-                                        // Use the existing credit entry account when the feature flag is off.
+                                        // pick the first credit entry account (or better: pass the disbursement customer credit account explicitly)
                                         deductionAccountNumber = chargeAndCreditEntries.get(0).getCreditAccountNumber();
+                                    }else{
+                                        deductionAccountNumber = loanDetailDto.getPrimaryAccount();
                                     }
 
-                                    if (debitCustomerAccountForTax) {
-                                        deductionAccountNumber = loanDetailDto.getPrimaryAccount();
-                                    } else if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
-                                        deductionAccountNumber = loanDetailDto.getPrimaryAccount();
+                                    if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
+                                        throw new InternalErrorException("Unable to determine deduction account for upfront tax deduction.");
                                     }
 
                                     if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {

@@ -167,6 +167,9 @@ spring:
                             API_KEY: ${CAMS_TRANSACTION_API_KEY:1298bd13-92cb-4aa3-bdde-40c8679b5187}
                     account-api:
                         decoder: co.peerless.seabaas.client.account.retriever.AccountRetrieverDecoder
+                    account-api-wire:
+                        connectTimeout: 30000
+                        readTimeout: 30000
 
     redis:
         host: ${REDIS_CACHE_URL:localhost}

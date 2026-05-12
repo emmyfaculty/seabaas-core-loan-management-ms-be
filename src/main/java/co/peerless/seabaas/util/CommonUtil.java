@@ -6,6 +6,7 @@ import co.peerless.seabaas.client.account.management.AccountManagementClient;
 import co.peerless.seabaas.client.account.management.AccountUpdateRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverWireClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
@@ -204,6 +205,7 @@ public class CommonUtil {
     private final OverdraftContractRepository overdraftContractRepository;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final AccountRetrieverWireClient accountRetrieverWireClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final EmailNotificationsRepository emailNotificationsRepository;
@@ -975,7 +977,7 @@ public class CommonUtil {
 
     public BigDecimal getPrincipalBalance(String loanAccount) {
         try {
-            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverWireClient
                     .fetchAccountDetails(loanAccount,
                             CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 

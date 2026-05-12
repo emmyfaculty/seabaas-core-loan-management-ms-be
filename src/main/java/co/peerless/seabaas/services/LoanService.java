@@ -1936,8 +1936,6 @@ public class LoanService {
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
-                updatedLoanRequest.setCreatedById(userProfile.getId());
-                updatedLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
@@ -1990,9 +1988,6 @@ public class LoanService {
                                                   AuditMetaInfoDto auditMetaInfoDto) {
 
         Collection<LoanTranchModel> disbursements;
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        existingLoanRequest.setCreatedById(userProfile.getId());
-        existingLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
         if (shouldDeferApprovalDisbursement(existingLoanRequest)) {
             if (existingLoanRequest.getDisburseDate() != null) {
                 existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
