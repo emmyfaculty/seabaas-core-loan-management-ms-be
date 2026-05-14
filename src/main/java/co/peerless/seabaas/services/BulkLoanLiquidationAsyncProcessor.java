@@ -310,16 +310,38 @@ public class BulkLoanLiquidationAsyncProcessor {
                 loanLiquidationRequestUploadRepository.findByBatchIdAndStatus(batchId, LoanStatus.PENDING_APPROVAL);
         if (!requests.isEmpty()) {
             Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+            List<LoanLiquidationModel> liquidationsToFail = new ArrayList<>();
             requests.forEach(request -> {
                 request.setStatus(LoanStatus.FAILED);
                 request.setStatusDescription("Async bulk liquidation approval failed: " + errorMessage);
                 request.setDateUpdated(now);
+                failPendingLoanLiquidation(request).ifPresent(liquidationsToFail::add);
             });
             loanLiquidationRequestUploadRepository.saveAll(requests);
+            if (!liquidationsToFail.isEmpty()) {
+                loanLiquidationRepository.saveAll(liquidationsToFail);
+            }
             summary.setFailedCount(requests.size());
             summary.setSuccessfulCount(0);
             bulkLoanSummaryRepository.save(summary);
         }
+    }
+
+    private Optional<LoanLiquidationModel> failPendingLoanLiquidation(LoanLiquidationRequestUploadModel request) {
+        if (request.getLoanId() == null || request.getLiquidationType() == null) {
+            return Optional.empty();
+        }
+
+        return loanLiquidationRepository
+                .findByLoanIdAndStatusAndLiquidationEvent(
+                        request.getLoanId(),
+                        LiquidationStatus.PENDING_APPROVAL,
+                        request.getLiquidationType())
+                .map(liquidation -> {
+                    liquidation.setStatus(LiquidationStatus.FAILED);
+                    liquidation.setDateReviewed(LocalDateTime.now());
+                    return liquidation;
+                });
     }
 
     private void markUploadBatchAsFailed(String batchId, String errorMessage) {

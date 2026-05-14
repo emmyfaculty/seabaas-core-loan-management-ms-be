@@ -1514,10 +1514,13 @@ public class LoanService {
 
                 List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(updatedLoanModel, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
 
-                Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
-                LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
+                LocalDate dueDate = newSchedule.stream()
+                        .map(LoanRepaymentScheduleDto::getDueDate)
+                        .filter(Objects::nonNull)
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
                 Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
-                if (loanOptional.isPresent()) {
+                if (loanOptional.isPresent() && dueDate != null) {
                     LoanModel loan = loanOptional.get();
                     loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
                     loanRepository.save(loan);

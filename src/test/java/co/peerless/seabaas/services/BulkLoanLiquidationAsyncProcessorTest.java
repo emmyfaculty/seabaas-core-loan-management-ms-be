@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -130,6 +131,54 @@ class BulkLoanLiquidationAsyncProcessorTest {
         assertEquals(0, savedSummary.getFailedCount());
         assertEquals(approver, capturedPrincipal.get());
         assertEquals("system-token", capturedCredentials.get());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    @DisplayName("Should mark pending liquidation requests and loan liquidation records as failed when async approval aborts")
+    void processBulkLiquidationApprovalAsync_MarksPendingLoanLiquidationAsDeclinedOnFailure() {
+        BulkLoanSummaryModel summary = new BulkLoanSummaryModel();
+        summary.setBatchId("liq-batch-fail-001");
+        summary.setStatus(BulkUploadStatus.APPROVING.name());
+
+        UUID loanId = UUID.randomUUID();
+        LoanLiquidationRequestUploadModel request = new LoanLiquidationRequestUploadModel();
+        request.setBatchId("liq-batch-fail-001");
+        request.setLoanId(loanId);
+        request.setLoanAccount("LM0003");
+        request.setLiquidationType(LiquidationEvent.FULL_LIQUIDATION);
+        request.setStatus(LoanStatus.PENDING_APPROVAL);
+
+        LoanLiquidationModel liquidationModel = new LoanLiquidationModel();
+        liquidationModel.setLoanId(loanId);
+        liquidationModel.setStatus(LiquidationStatus.PENDING_APPROVAL);
+        liquidationModel.setLiquidationEvent(LiquidationEvent.FULL_LIQUIDATION);
+
+        UserProfileDto approver = new UserProfileDto();
+        approver.setId(UUID.randomUUID());
+        approver.setFirstname("Fail");
+        approver.setLastname("Approver");
+        approver.setPermissions(List.of("AUTHORIZE_BOOKING_OR_RESTRUCTURING_REQUEST_OR_LIQUIDATION_OR_WRITE_OFF_REQUESTS"));
+
+        when(systemUserAuthenticationService.getSystemUserToken()).thenReturn("system-token");
+        when(bulkLoanSummaryRepository.findByBatchId("liq-batch-fail-001")).thenReturn(Optional.of(summary));
+        when(loanLiquidationRequestUploadRepository.findByBatchIdAndStatus("liq-batch-fail-001", LoanStatus.PENDING_APPROVAL))
+                .thenThrow(new RuntimeException("approval lookup failed"))
+                .thenReturn(List.of(request));
+        when(loanLiquidationRepository.findByLoanIdAndStatusAndLiquidationEvent(
+                loanId, LiquidationStatus.PENDING_APPROVAL, LiquidationEvent.FULL_LIQUIDATION))
+                .thenReturn(Optional.of(liquidationModel));
+        when(loanLiquidationRequestUploadRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(loanLiquidationRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync("liq-batch-fail-001", "Approved", approver);
+
+        assertEquals(LoanStatus.FAILED, request.getStatus());
+        assertEquals(LiquidationStatus.DECLINED, liquidationModel.getStatus());
+        assertEquals(BulkUploadStatus.FAILED.name(), summary.getStatus());
+        assertEquals(1, summary.getFailedCount());
+        assertEquals(0, summary.getSuccessfulCount());
+        verify(loanLiquidationRepository, times(1)).saveAll(List.of(liquidationModel));
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 
