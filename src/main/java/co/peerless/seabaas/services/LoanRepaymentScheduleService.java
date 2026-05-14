@@ -1690,6 +1690,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleModel
                     .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
+            loanRepaymentScheduleModel.setScheduleStartDate(LoanRepaymentScheduleDto.getScheduleStartDate());
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
             if (loanDetails.getIsMoratoriumReq()) {
@@ -1792,7 +1793,7 @@ public class LoanRepaymentScheduleService {
 
         do {
             // Fetch schedules in paginated batches
-            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdAndNotDuePaged(
+            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdPaged(
                     loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
             );
 
@@ -1865,7 +1866,8 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal oldInterest = defaultZero(schedule.getInterest());
             BigDecimal principal = defaultZero(schedule.getPrincipal());
-            LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
+            LocalDate previousDueDate = i > 0 ? schedules.get(i - 1).getDueDate() : null;
+            LocalDate scheduleStartDate = deriveScheduleStartDate(schedule, previousDueDate);
 
             if (recalculateFirstSchedulePeriod && i == 0) {
                 scheduleStartDate = recalculationStartDate;
@@ -1888,6 +1890,7 @@ public class LoanRepaymentScheduleService {
             LoanRepaymentScheduleModel newSchedule =
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
 
+            newSchedule.setScheduleStartDate(scheduleStartDate);
             if (recalculateFirstSchedulePeriod && i == 0) {
                 newSchedule.setPeriodsInDay(effectivePeriodDays);
                 log.info("Recalculated first schedule period days for schedule ID {} to {} using change date {} and due date {}",
@@ -1947,7 +1950,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = amortizationBalance
                     .multiply(ratePerAnnum)
@@ -2011,7 +2015,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = amortizationBalance
                     .multiply(ratePerAnnum)
@@ -2073,7 +2078,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = openingBalance
                     .multiply(ratePerAnnum)
@@ -2128,7 +2134,8 @@ public class LoanRepaymentScheduleService {
         long totalEffectiveDays = 0;
         for (int i = 0; i < schedules.size(); i++) {
             RecalculationContext context = buildRecalculationContext(
-                    schedules.get(i), product, interestComputeType, recalculationStartDate, i == 0);
+                    schedules.get(i), product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
             contexts.add(context);
             totalEffectiveDays += context.effectivePeriodDays();
         }
@@ -2206,7 +2213,7 @@ public class LoanRepaymentScheduleService {
         return Math.max(0, (int) ChronoUnit.DAYS.between(changeDate, dueDate));
     }
 
-    private LocalDate deriveScheduleStartDate(LoanRepaymentScheduleModel schedule) {
+    private LocalDate deriveScheduleStartDate(LoanRepaymentScheduleModel schedule, LocalDate previousDueDate) {
         if (schedule.getScheduleStartDate() != null) {
             return schedule.getScheduleStartDate();
         }
@@ -2215,7 +2222,7 @@ public class LoanRepaymentScheduleService {
             return schedule.getDueDate().minusDays(schedule.getPeriodsInDay());
         }
 
-        return schedule.getDueDate();
+        return previousDueDate != null ? previousDueDate : schedule.getDueDate();
     }
 
     private BigDecimal determineInterestBase(LoanRepaymentScheduleModel schedule, LoanModel loan) {
@@ -2244,8 +2251,9 @@ public class LoanRepaymentScheduleService {
                                                            ProductResponseDto product,
                                                            String interestComputeType,
                                                            LocalDate recalculationStartDate,
-                                                           boolean recalculateFirstSchedulePeriod) {
-        LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
+                                                           boolean recalculateFirstSchedulePeriod,
+                                                           LocalDate previousDueDate) {
+        LocalDate scheduleStartDate = deriveScheduleStartDate(schedule, previousDueDate);
         if (recalculateFirstSchedulePeriod) {
             scheduleStartDate = recalculationStartDate;
         }
@@ -2474,7 +2482,11 @@ public class LoanRepaymentScheduleService {
         newSchedule.setPenaltyPaid(schedule.getPenaltyPaid());
 
         BigDecimal interestPaid = defaultZero(schedule.getInterestPaid());
-        BigDecimal outstandingInterestBalance = interest.subtract(interestPaid).max(BigDecimal.ZERO);
+        BigDecimal interestAccrued = schedule.getInterestAccrued();
+        BigDecimal outstandingInterestBase = (interestAccrued != null && interestAccrued.compareTo(BigDecimal.ZERO) > 0)
+                ? interestAccrued
+                : interest;
+        BigDecimal outstandingInterestBalance = outstandingInterestBase.subtract(interestPaid).max(BigDecimal.ZERO);
 
         newSchedule.setTotalAmountPaid(defaultZero(schedule.getTotalAmountPaid()));
         newSchedule.setPrincipalPaid(defaultZero(schedule.getPrincipalPaid()));

@@ -340,7 +340,9 @@ public class LoanService {
                     request.getCharges().addAll(derivedCharges);
                 }
 
-                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
+
+                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)
+                        && !commonUtil.isInternalAccount(request.getLoan().getAcctNo(), request.getLoan().getDisbursementAccountSource())) {
                     validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
                 }
                 boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);

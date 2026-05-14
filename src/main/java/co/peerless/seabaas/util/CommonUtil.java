@@ -2899,4 +2899,18 @@ public class CommonUtil {
         }
     }
 
+    public boolean isInternalAccount(String accountNo, DisbursementAccountSourceEnum disbursementAccountSource) {
+        if (DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT.equals(disbursementAccountSource)) {
+            return true;
+        }
+        String accessToken = getCurrentUserToken();
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                .fetchAccountDetails(accountNo, accessToken);
+        if (accountDetails.getBody() == null || accountDetails.getBody().getValue() == null) {
+            throw new BadRequestException("Unable to retrieve account details for account: " + accountNo);
+        }
+        String accountCustomerId = accountDetails.getBody().getValue().getCustomerId();
+        return "internal".equalsIgnoreCase(accountCustomerId);
+    }
+
 }
