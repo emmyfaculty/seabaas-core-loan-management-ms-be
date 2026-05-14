@@ -271,7 +271,8 @@ public class CorporateLoanService {
                 }
 //                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
 
-                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
+                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)
+                        && !commonUtil.isInternalAccount(request.getLoan().getAcctNo(), request.getLoan().getDisbursementAccountSource())) {
                     BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
                     commonUtil.customerWithinAllowedObligorLimit(
                             request.getLoan(), obligorLimit, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
@@ -959,10 +960,11 @@ public class CorporateLoanService {
             tokenMap.put("ACCESS_TOKEN", token);
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
-
-            commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
+            if (LoanRequestType.BOOKING.equals(updatedLoan.getLoanRequestType())
+                    && !commonUtil.isInternalAccount(updatedLoan.getAcctNo(), updatedLoan.getDisbursementAccountSource())) {
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
+                commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
+            }
 
             LoanResponseBodyDto loanResponse = new LoanResponseBodyDto();
             LoanDto originalLoanDto = new LoanDto();
@@ -1461,15 +1463,18 @@ public class CorporateLoanService {
             if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
 
                 ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
+                LoanDto loanDto = commonUtil.toLoanDto(request.getLoan());
+                if (LoanRequestType.BOOKING.equals(loanDto.getLoanRequestType())
+                        && !commonUtil.isInternalAccount(loanDto.getAcctNo(), loanDto.getDisbursementAccountSource())) {
+                    BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
 
-                RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
-                BeanUtils.copyProperties(request, requestDto);
+                    RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
+                    BeanUtils.copyProperties(request, requestDto);
 
-                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
+                    requestDto.setLoan(loanDto);
 
-                commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
+                    commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
+                }
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -1529,15 +1534,13 @@ public class CorporateLoanService {
         LoanRequestModel originalRecord = existingLoan;
 
         try {
-            //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
-
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
-
-            commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
-
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
+            if (LoanRequestType.BOOKING.equals(updatedLoanDto.getLoanRequestType())
+                    && !commonUtil.isInternalAccount(updatedLoanDto.getAcctNo(), updatedLoanDto.getDisbursementAccountSource())) {
+                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(), "Bearer " + token, CUSTOMER_CATEGORY);
+                commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
+            }
 
             // Capture the current state of the existing loan before updates
             LoanDto originalLoanDto = convertToLoanDto(existingLoan);

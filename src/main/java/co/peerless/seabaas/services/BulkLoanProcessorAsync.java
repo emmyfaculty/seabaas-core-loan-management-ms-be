@@ -309,13 +309,11 @@ public class BulkLoanProcessorAsync {
                     setPenaltyOnLoan(product.getResponseData(), loanDto);
 
                     try {
-                        validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
-                        boolean isInternalAccount = DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT.equals(loanDto.getDisbursementAccountSource())
-                                || "internal".equalsIgnoreCase(loanDto.getCustomerId());
-                        if (!isInternalAccount) {
+                        if (LoanRequestType.BOOKING.equals(loanDto.getLoanRequestType())
+                                && !commonUtil.isInternalAccount(loanDto.getAcctNo(), loanDto.getDisbursementAccountSource())) {
                             validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
                         }
-                    }catch (Exception exception) {
+                    } catch (Exception exception) {
                         errors.add(exception.getMessage());
                         log.info("");
 
@@ -590,9 +588,7 @@ public class BulkLoanProcessorAsync {
             final int finalApprovedCount = approvedCount;
             final int finalFailedCount = failedCount;
             bulkLoanSummaryRepository.findByBatchId(batchId).ifPresent(summary -> {
-                if (finalFailedCount == 0) {
-                    summary.setStatus(BulkUploadStatus.APPROVED.name());
-                }
+                summary.setStatus(BulkUploadStatus.APPROVED.name());
                 summary.setReviewedBy(reviewerName);
                 summary.setReviewedById(reviewerId);
                 summary.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
