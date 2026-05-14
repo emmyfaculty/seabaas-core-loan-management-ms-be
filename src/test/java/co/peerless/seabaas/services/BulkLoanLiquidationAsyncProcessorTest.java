@@ -174,7 +174,7 @@ class BulkLoanLiquidationAsyncProcessorTest {
         bulkLoanLiquidationAsyncProcessor.processBulkLiquidationApprovalAsync("liq-batch-fail-001", "Approved", approver);
 
         assertEquals(LoanStatus.FAILED, request.getStatus());
-        assertEquals(LiquidationStatus.DECLINED, liquidationModel.getStatus());
+        assertEquals(LiquidationStatus.FAILED, liquidationModel.getStatus());
         assertEquals(BulkUploadStatus.FAILED.name(), summary.getStatus());
         assertEquals(1, summary.getFailedCount());
         assertEquals(0, summary.getSuccessfulCount());

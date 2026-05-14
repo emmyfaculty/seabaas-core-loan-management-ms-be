@@ -310,6 +310,11 @@ public class BulkLoanProcessorAsync {
 
                     try {
                         validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                        boolean isInternalAccount = DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT.equals(loanDto.getDisbursementAccountSource())
+                                || "internal".equalsIgnoreCase(loanDto.getCustomerId());
+                        if (!isInternalAccount) {
+                            validateObligorLimitNew(loanDto, decodeDto.getToken(), true);
+                        }
                     }catch (Exception exception) {
                         errors.add(exception.getMessage());
                         log.info("");
