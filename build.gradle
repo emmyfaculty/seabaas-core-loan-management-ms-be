@@ -1,9 +1,10 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '3.2.5'
+	id 'org.springframework.boot' version '3.2.2'
 	id 'io.spring.dependency-management' version '1.1.4'
 	id "org.springdoc.openapi-gradle-plugin" version "1.8.0"
 }
+
 
 group = 'co.peerless.seabaas'
 version = '0.0.1-SNAPSHOT'
@@ -99,7 +100,11 @@ tasks.named('test') {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	options.debug = false
-	options.compilerArgs.add('-g:none')
+	// Local / IDE debugging needs line numbers and local variable tables.
+	// Strip debug symbols only when building with -Prelease (e.g. CI artifact).
+	if (project.hasProperty('release')) {
+		options.debug = false
+		options.compilerArgs.add('-g:none')
+	}
 	options.compilerArgs.add('-parameters')
 }

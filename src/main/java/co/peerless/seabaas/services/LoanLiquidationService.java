@@ -622,9 +622,10 @@ public class LoanLiquidationService {
             log.info("Future principal for recalculation {}", futurePrincipalForRecalculation);
 
             loanCopy.setPrincipal(roundBigDecimalAmount(futurePrincipalForRecalculation));
-            // For in-place recalculation we only want the rows that will actually be replaced.
-            int futureScheduleCount = countFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
-            loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
+            List<LoanRepaymentScheduleModel> futureSchedulesForRecalculation =
+                    getFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
+            int futureScheduleCount = futureSchedulesForRecalculation.size();
+            loanCopy.setTenorValue(futureScheduleCount);
             loanCopy.setEquityContributionRequired(false);
             loanCopy.setEquityContribution(null);
             // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
@@ -641,12 +642,11 @@ public class LoanLiquidationService {
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
                 closeOffLoan(loan, LoanRequestType.PARTIAL_LIQUIDATION);
 
-            } else if (loanCopy.getTenorValue() > 0) {
+            } else if (futureScheduleCount > 0) {
                 if (PartialLiquidationAllocationType.DEFAULT_ORDERED.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
-                    loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
+                            .generatePartialLiquidationScheduleInPlace(loanCopy, futureSchedulesForRecalculation);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -655,9 +655,8 @@ public class LoanLiquidationService {
                         );
                 } else if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for PRINCIPAL_OUTSTANDING_ONLY");
-                    loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
+                            .generatePartialLiquidationScheduleInPlace(loanCopy, futureSchedulesForRecalculation);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -868,15 +867,17 @@ public class LoanLiquidationService {
 
     private record PenaltySplitState(BigDecimal remainingPrincipalPortion, BigDecimal remainingInterestPortion) {}
 
+    /**
+     * Replaces future installment rows after partial liquidation: marks the previous rows as deleted (retained
+     * for history) and persists new rows with recalculated principal/interest amounts.
+     */
     private void updateFutureRepaymentScheduleInPlace(
             List<LoanRepaymentScheduleModel> existingSchedules,
             List<LoanRepaymentScheduleDto> recalculatedSchedule,
             UserProfileDto userProfileDto,
             boolean preserveAccruedInterest
     ) {
-        List<LoanRepaymentScheduleModel> futureSchedules = existingSchedules.stream()
-                .filter(this::isFutureScheduleForRecalculation)
-                .toList();
+        List<LoanRepaymentScheduleModel> futureSchedules = getFutureSchedulesForRecalculation(existingSchedules);
 
         if (futureSchedules.isEmpty() || recalculatedSchedule.isEmpty()) {
             return;
@@ -896,35 +897,103 @@ public class LoanLiquidationService {
         String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
         LocalDateTime now = LocalDateTime.now();
 
+        List<LoanRepaymentScheduleModel> replacements = new ArrayList<>(futureSchedules.size());
+
         for (int i = 0; i < futureSchedules.size(); i++) {
             LoanRepaymentScheduleModel existing = futureSchedules.get(i);
             LoanRepaymentScheduleDto recalculated = recalculatedSchedule.get(i);
 
-            existing.setScheduleStartDate(recalculated.getScheduleStartDate());
-            existing.setGracePeriod(recalculated.getGracePeriod());
-            existing.setPrincipal(recalculated.getPrincipal());
-            existing.setInterest(recalculated.getInterest());
-            existing.setTotalAmount(recalculated.getTotalAmount());
-            existing.setOpeningPrincipalBalance(recalculated.getOpeningPrincialBalance());
-            existing.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
-            if (!preserveAccruedInterest) {
-                existing.setInterestAccrued(recalculated.getAccuredInterest());
-            }
-            existing.setDeferredInterest(recalculated.getDeferredInterest());
-            existing.setPeriodsInDay(recalculated.getPeriodsInDay());
-            existing.setTotalOutstandingBalance(recalculated.getTotalOutstandingBalance());
+            existing.setDeleted(true);
+            existing.setDeletedDate(now);
+            existing.setDeletedById(userProfileDto.getId());
+            existing.setDeleteBy(reviewerFullName);
             existing.setLastModifiedBy(reviewerFullName);
             existing.setLastModifiedById(userProfileDto.getId());
             existing.setLastModifiedDate(now);
+
+            replacements.add(copyFutureScheduleForPartialLiquidationReplacement(
+                    existing,
+                    recalculated,
+                    preserveAccruedInterest,
+                    reviewerFullName,
+                    userProfileDto.getId(),
+                    now
+            ));
         }
 
         loanRepaymentScheduleRepository.saveAll(futureSchedules);
+        loanRepaymentScheduleRepository.saveAll(replacements);
+    }
+
+    private LoanRepaymentScheduleModel copyFutureScheduleForPartialLiquidationReplacement(
+            LoanRepaymentScheduleModel existing,
+            LoanRepaymentScheduleDto recalculated,
+            boolean preserveAccruedInterest,
+            String reviewerFullName,
+            UUID reviewerId,
+            LocalDateTime now
+    ) {
+        LoanRepaymentScheduleModel n = new LoanRepaymentScheduleModel();
+        n.setLoanId(existing.getLoanId());
+        n.setTenantId(existing.getTenantId());
+        n.setLienId(existing.getLienId());
+        n.setCurrency(existing.getCurrency());
+
+        n.setDueDate(existing.getDueDate());
+        n.setScheduleStartDate(existing.getScheduleStartDate());
+        n.setGracePeriod(existing.getGracePeriod());
+        n.setPeriodsInDay(existing.getPeriodsInDay());
+        n.setDateFullyPaid(existing.getDateFullyPaid());
+        n.setPaymentStatus(existing.getPaymentStatus());
+        n.setLoanStatus(existing.getLoanStatus());
+
+        n.setFees(existing.getFees());
+        n.setFeesAccrued(existing.getFeesAccrued());
+        n.setFeesPaid(existing.getFeesPaid());
+        n.setTaxes(existing.getTaxes());
+        n.setTaxesPaid(existing.getTaxesPaid());
+        n.setPenalty(existing.getPenalty());
+        n.setPenaltyOnInterest(existing.getPenaltyOnInterest());
+        n.setPenaltyOnPrincipal(existing.getPenaltyOnPrincipal());
+        n.setPenaltyPaid(existing.getPenaltyPaid());
+        n.setPrincipalPaid(existing.getPrincipalPaid());
+        n.setInterestPaid(existing.getInterestPaid());
+        n.setTotalAmountPaid(existing.getTotalAmountPaid());
+        n.setOutstandingInterestBalance(existing.getOutstandingInterestBalance());
+        n.setOutstandingPenaltyBalance(existing.getOutstandingPenaltyBalance());
+
+        n.setPrincipal(recalculated.getPrincipal());
+        n.setInterest(recalculated.getInterest());
+        n.setTotalAmount(recalculated.getTotalAmount());
+        n.setOpeningPrincipalBalance(recalculated.getOpeningPrincialBalance());
+        n.setOutstandingPrincipalBalance(recalculated.getOutstandingPrincialBalance());
+        if (!preserveAccruedInterest) {
+            n.setInterestAccrued(recalculated.getAccuredInterest());
+        } else {
+            n.setInterestAccrued(existing.getInterestAccrued());
+        }
+        n.setDeferredInterest(recalculated.getDeferredInterest());
+        n.setTotalOutstandingBalance(recalculated.getTotalOutstandingBalance());
+
+        n.setCreatedBy(reviewerFullName);
+        n.setCreatedById(reviewerId);
+        n.setDateCreated(now);
+        n.setLastModifiedBy(reviewerFullName);
+        n.setLastModifiedById(reviewerId);
+        n.setLastModifiedDate(now);
+        n.setDeleted(false);
+        return n;
     }
 
     private int countFutureSchedulesForRecalculation(List<LoanRepaymentScheduleModel> schedules) {
-        return (int) schedules.stream()
+        return getFutureSchedulesForRecalculation(schedules).size();
+    }
+
+    private List<LoanRepaymentScheduleModel> getFutureSchedulesForRecalculation(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
-                .count();
+                .sorted(java.util.Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                .toList();
     }
 
     private void updateDerivedOutstandingBalances(LoanRepaymentScheduleModel schedule) {
@@ -1683,6 +1752,11 @@ public class LoanLiquidationService {
             throw new LoanLiquidationException("Remaining repayment must be greater than zero", HttpStatus.BAD_REQUEST);
         }
 
+        String reviewerFullName = String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname());
+        LocalDateTime now = LocalDateTime.now();
+        List<LoanRepaymentScheduleModel> softDeleted = new ArrayList<>();
+        List<LoanRepaymentScheduleModel> replacements = new ArrayList<>();
+
         for (LoanRepaymentScheduleModel schedule : schedules) {
 
             // Exit early if no more money to apply
@@ -1699,15 +1773,15 @@ public class LoanLiquidationService {
             BigDecimal interestPaid = defaultIfNull(schedule.getInterestPaid());
             BigDecimal totalAmountPaid = defaultIfNull(schedule.getTotalAmountPaid());
             BigDecimal totalAmount = defaultIfNull(schedule.getTotalAmount());
+            BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
             boolean atLeastAPaymentWasMadeForThisSchedule = false;
 
             if (remainingPenalty.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal penaltyToApply = remainingPenalty.min(calculateInterestPortionOfOutstandingPenalty(schedule));
                 if (penaltyToApply.compareTo(BigDecimal.ZERO) > 0) {
-                    BigDecimal totalPenaltyPaid = defaultIfNull(schedule.getPenaltyPaid()).add(penaltyToApply);
+                    penaltyPaid = penaltyPaid.add(penaltyToApply);
                     totalAmountPaid = totalAmountPaid.add(penaltyToApply);
                     remainingPenalty = remainingPenalty.subtract(penaltyToApply);
-                    schedule.setPenaltyPaid(totalPenaltyPaid);
                     atLeastAPaymentWasMadeForThisSchedule = true;
                 }
             }
@@ -1732,27 +1806,88 @@ public class LoanLiquidationService {
                 continue;
             }
 
-            // Persist updates back to entity
-            schedule.setInterestPaid(interestPaid);
-            schedule.setInterestAccrued(interestAccrued);
-            schedule.setTotalAmountPaid(totalAmountPaid);
-            schedule.setLastModifiedBy(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
-            schedule.setLastModifiedById(userProfileDto.getId());
-            schedule.setLastModifiedDate(LocalDateTime.now());
+            LoanRepaymentScheduleModel replacement = copyRepaymentScheduleRowForNewVersion(schedule);
+            replacement.setPenaltyPaid(penaltyPaid);
+            replacement.setInterestPaid(interestPaid);
+            replacement.setInterestAccrued(interestAccrued);
+            replacement.setTotalAmountPaid(totalAmountPaid);
 
-            // Check if fully paid
-            //also check if lm_penalty_paid == lm_penalty
             if ((totalAmountPaid.compareTo(totalAmount) >= 0)
-                    && (defaultIfNull(schedule.getPenaltyPaid()).compareTo(defaultIfNull(schedule.getPenalty())) >= 0)) {
-                schedule.setPaymentStatus(LoanRepaymentStatus.PAID);
-                schedule.setDateFullyPaid(LocalDate.now());
+                    && (penaltyPaid.compareTo(defaultIfNull(schedule.getPenalty())) >= 0)) {
+                replacement.setPaymentStatus(LoanRepaymentStatus.PAID);
+                replacement.setDateFullyPaid(LocalDate.now());
             } else {
-                schedule.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                replacement.setPaymentStatus(LoanRepaymentStatus.PARTIALLY_PAID);
+                replacement.setDateFullyPaid(schedule.getDateFullyPaid());
             }
+
+            updateDerivedOutstandingBalances(replacement);
+
+            replacement.setCreatedBy(reviewerFullName);
+            replacement.setCreatedById(userProfileDto.getId());
+            replacement.setDateCreated(now);
+            replacement.setLastModifiedBy(reviewerFullName);
+            replacement.setLastModifiedById(userProfileDto.getId());
+            replacement.setLastModifiedDate(now);
+            replacement.setDeleted(false);
+
+            schedule.setDeleted(true);
+            schedule.setDeletedDate(now);
+            schedule.setDeletedById(userProfileDto.getId());
+            schedule.setDeleteBy(reviewerFullName);
+            schedule.setLastModifiedBy(reviewerFullName);
+            schedule.setLastModifiedById(userProfileDto.getId());
+            schedule.setLastModifiedDate(now);
+
+            softDeleted.add(schedule);
+            replacements.add(replacement);
         }
 
-        // Persist all updates in batch
-        loanRepaymentScheduleRepository.saveAll(schedules);
+        if (!softDeleted.isEmpty()) {
+            loanRepaymentScheduleRepository.saveAll(softDeleted);
+            loanRepaymentScheduleRepository.saveAll(replacements);
+        }
+    }
+
+    /**
+     * Full row copy for a new schedule version (new PK). Does not copy soft-delete or audit fields from the prior row.
+     */
+    private LoanRepaymentScheduleModel copyRepaymentScheduleRowForNewVersion(LoanRepaymentScheduleModel source) {
+        LoanRepaymentScheduleModel n = new LoanRepaymentScheduleModel();
+        n.setDueDate(source.getDueDate());
+        n.setScheduleStartDate(source.getScheduleStartDate());
+        n.setDateFullyPaid(source.getDateFullyPaid());
+        n.setGracePeriod(source.getGracePeriod());
+        n.setTotalAmount(source.getTotalAmount());
+        n.setPrincipal(source.getPrincipal());
+        n.setInterest(source.getInterest());
+        n.setFees(source.getFees());
+        n.setPenalty(source.getPenalty());
+        n.setPenaltyOnInterest(source.getPenaltyOnInterest());
+        n.setPenaltyOnPrincipal(source.getPenaltyOnPrincipal());
+        n.setTotalAmountPaid(source.getTotalAmountPaid());
+        n.setPrincipalPaid(source.getPrincipalPaid());
+        n.setInterestAccrued(source.getInterestAccrued());
+        n.setFeesAccrued(source.getFeesAccrued());
+        n.setInterestPaid(source.getInterestPaid());
+        n.setFeesPaid(source.getFeesPaid());
+        n.setTaxes(source.getTaxes());
+        n.setTaxesPaid(source.getTaxesPaid());
+        n.setPenaltyPaid(source.getPenaltyPaid());
+        n.setOpeningPrincipalBalance(source.getOpeningPrincipalBalance());
+        n.setOutstandingPrincipalBalance(source.getOutstandingPrincipalBalance());
+        n.setPaymentStatus(source.getPaymentStatus());
+        n.setLoanStatus(source.getLoanStatus());
+        n.setTenantId(source.getTenantId());
+        n.setLoanId(source.getLoanId());
+        n.setLienId(source.getLienId());
+        n.setCurrency(source.getCurrency());
+        n.setPeriodsInDay(source.getPeriodsInDay());
+        n.setDeferredInterest(source.getDeferredInterest());
+        n.setOutstandingPenaltyBalance(source.getOutstandingPenaltyBalance());
+        n.setOutstandingInterestBalance(source.getOutstandingInterestBalance());
+        n.setTotalOutstandingBalance(source.getTotalOutstandingBalance());
+        return n;
     }
 
     private BigDecimal defaultIfNull(BigDecimal value) {
