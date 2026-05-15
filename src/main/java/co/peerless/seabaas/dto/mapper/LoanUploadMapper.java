@@ -435,6 +435,11 @@ public class LoanUploadMapper {
         loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setTransactionSubSource(4);
         loanModel.setRepaymentPattern(LoanRepaymentPattern.valueOf(bulkLoanRequest.getRepaymentPattern()));
+        if (LoanRepaymentPattern.BULLET.name().equals(bulkLoanRequest.getRepaymentPattern())) {
+            loanModel.setBulletType(bulkLoanRequest.getBulletType() != null
+                    ? bulkLoanRequest.getBulletType()
+                    : BulletType.NO_REPAYMENT);
+        }
 
         return loanModel;
     }

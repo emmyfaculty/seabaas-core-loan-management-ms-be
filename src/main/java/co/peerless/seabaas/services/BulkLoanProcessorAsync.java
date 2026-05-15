@@ -22,6 +22,7 @@ import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.DayCountConvention;
 import co.peerless.seabaas.enums.DisbursementAccountSourceEnum;
@@ -610,6 +611,11 @@ public class BulkLoanProcessorAsync {
         try {
             log.info("Processing bulk loan approval for Bulk Loan Request ID: {}, Comment: {}", bulkLoanRequest.getRequestId(), comment);
 
+            if (LoanRepaymentPattern.BULLET.name().equals(bulkLoanRequest.getRepaymentPattern())
+                    && bulkLoanRequest.getBulletType() == null) {
+                bulkLoanRequest.setBulletType(BulletType.NO_REPAYMENT);
+            }
+
             String loanAccountNumber = commonUtil.generateUniqueLoanAccountNumber(bulkLoanRequest, loanRepository);
             log.info("Generated loan account number: {} for Bulk Loan Request ID: {}", loanAccountNumber, bulkLoanRequest.getRequestId());
 
@@ -636,6 +642,7 @@ public class BulkLoanProcessorAsync {
             updateRepaymentSchedulesWithLoanId(loanRepaymentScheduleModels, createdLoan.getLoanId());
             bulkLoanRequest.setLoanAccount(createdLoan.getLoanAccount());
             bulkLoanRequest.setLoanMaturityDate(createdLoan.getLoanMaturityDate());
+            bulkLoanRequest.setBulletType(createdLoan.getBulletType());
             bulkLoanRequest.setStatus(LoanStatus.APPROVED);
             bulkLoanRequest.setFailureReason(null);
             bulkLoanRequestRepository.save(bulkLoanRequest);

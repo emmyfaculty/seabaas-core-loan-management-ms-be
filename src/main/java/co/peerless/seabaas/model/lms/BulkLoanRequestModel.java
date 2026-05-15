@@ -19,6 +19,7 @@ import co.peerless.seabaas.enums.MoratoriumTypeEnum;
 import co.peerless.seabaas.enums.RepaymentAccountSourceEnum;
 import co.peerless.seabaas.enums.RequestStatusEnum;
 import co.peerless.seabaas.enums.TranchMethodEnum;
+import co.peerless.seabaas.util.converters.BulletTypeConverter;
 import co.peerless.seabaas.util.converters.MoratoriumTypeConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -434,6 +435,7 @@ public class BulkLoanRequestModel implements Serializable {
     @Column(name = "lm_insider_loan")
     private Boolean isInsiderLoan;
 
+    @Convert(converter = BulletTypeConverter.class)
     @Column(name = "lm_bullet_type")
     @Enumerated(value = EnumType.STRING)
     private BulletType bulletType;

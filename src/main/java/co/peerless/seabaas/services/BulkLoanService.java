@@ -11,6 +11,7 @@ import co.peerless.seabaas.dto.response.BulkLoanPageResponse;
 import co.peerless.seabaas.dto.response.BulkUploadStatsResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.LoanBookingType;
 import co.peerless.seabaas.enums.LoanStatus;
@@ -288,6 +289,7 @@ public class BulkLoanService {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.FIXED.name());
             } else if (normalizedPattern.equalsIgnoreCase("BULLET")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.BULLET.name());
+                bulkLoan.setBulletType(BulletType.NO_REPAYMENT);
             } else if (normalizedPattern.equalsIgnoreCase("Equal Installment (Reducing Balance)")) {
                 bulkLoan.setRepaymentPattern(LoanRepaymentPattern.REDUCING_BALANCE.name());
             } else {
@@ -342,6 +344,10 @@ public class BulkLoanService {
         bulkLoan.setInterestAccrualOption(InterestAccrualOptionEnum.ON_REQUEST_APPROVAL);
         bulkLoan.setStatus(LoanStatus.PENDING_APPROVAL);
         bulkLoan.setApplicationStage(LoanActivityState.INITIATED);
+
+        if (LoanRepaymentPattern.BULLET.name().equals(bulkLoan.getRepaymentPattern()) && bulkLoan.getBulletType() == null) {
+            bulkLoan.setBulletType(BulletType.NO_REPAYMENT);
+        }
 
         // Set created date
         bulkLoan.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));

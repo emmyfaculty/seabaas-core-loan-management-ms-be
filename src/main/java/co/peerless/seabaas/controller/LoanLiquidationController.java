@@ -437,20 +437,59 @@ public class LoanLiquidationController {
 
     @Operation(
             summary = "Soft delete one or more bulk liquidation requests",
-            description = "Soft deletes one or more request records within a bulk liquidation batch. " +
-                    "Only the initiator of the batch can delete its requests. Requests in APPROVED or REJECTED batches cannot be deleted.",
+            description = """
+                    Soft deletes one or more individual request records within a bulk liquidation batch.
+
+                    Each ID is processed independently — a failure on one does not prevent the others from being deleted.
+                    The response always returns HTTP 200 and contains two arrays:
+                    - `deleted`: IDs that were successfully soft-deleted.
+                    - `failed`: objects with the ID and the reason it could not be deleted.
+
+                    **Rules:**
+                    - Only the user who created the batch can delete its requests.
+                    - Requests belonging to a batch in `APPROVED` or `REJECTED` status cannot be deleted.
+                    - A request that has already been soft-deleted will appear in `failed`.
+
+                    **Side effect:** After each successful delete the batch summary `totalCount`, `successfulCount`,
+                    and `failedCount` are recalculated from the remaining active requests.
+
+                    **Sample request body:**
+                    ```json
+                    [
+                      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                      "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    ]
+                    ```
+
+                    **Sample response:**
+                    ```json
+                    {
+                      "deleted": ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"],
+                      "failed": [
+                        {
+                          "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "reason": "Request has already been deleted: b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                        }
+                      ]
+                    }
+                    ```
+                    """,
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Request(s) deleted successfully",
+            @ApiResponse(responseCode = "200", description = "Operation completed. Check `deleted` and `failed` arrays for per-item results.",
                     content = @Content(mediaType = "application/json")),
-            @ApiResponse(responseCode = "400", description = "Request not found, invalid status, or unauthorized",
+            @ApiResponse(responseCode = "400", description = "No request IDs provided",
                     content = @Content(mediaType = "application/json")),
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(mediaType = "application/json"))
     })
     @DeleteMapping(value = "/bulk-upload/requests", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyWrapperDto<BulkLiquidationDeleteResponse>> deleteBulkLiquidationRequest(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "List of bulk liquidation request IDs to soft-delete",
+                    required = true
+            )
             @RequestBody List<UUID> requestIds) {
         BulkLiquidationDeleteResponse result = bulkLoanLiquidationService.deleteBulkLiquidationRequests(requestIds);
         return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), result));
