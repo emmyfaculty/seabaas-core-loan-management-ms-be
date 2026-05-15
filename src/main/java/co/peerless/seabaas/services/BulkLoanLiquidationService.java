@@ -7,6 +7,7 @@ import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.request.BulkLiquidationSearchCriteria;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.response.BulkLiquidationBatchResponse;
+import co.peerless.seabaas.dto.response.BulkLiquidationDeleteResponse;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.DocumentUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -518,12 +519,38 @@ public class BulkLoanLiquidationService {
         log.info("Soft deleted bulk liquidation batch {} and {} associated request(s)", batchId, requests.size());
     }
 
-    public void deleteBulkLiquidationRequest(UUID requestId) {
+    public BulkLiquidationDeleteResponse deleteBulkLiquidationRequests(List<UUID> requestIds) {
+        if (requestIds == null || requestIds.isEmpty()) {
+            throw new BadRequestException("At least one request ID must be provided");
+        }
+        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
+        List<UUID> deleted = new ArrayList<>();
+        List<BulkLiquidationDeleteResponse.FailedItem> failed = new ArrayList<>();
+
+        for (UUID requestId : requestIds) {
+            try {
+                deleteSingleBulkLiquidationRequest(requestId, userProfile);
+                deleted.add(requestId);
+            } catch (Exception e) {
+                failed.add(BulkLiquidationDeleteResponse.FailedItem.builder()
+                        .id(requestId)
+                        .reason(e.getMessage())
+                        .build());
+            }
+        }
+
+        return BulkLiquidationDeleteResponse.builder()
+                .deleted(deleted)
+                .failed(failed)
+                .build();
+    }
+
+    private void deleteSingleBulkLiquidationRequest(UUID requestId, UserProfileDto userProfile) {
         LoanLiquidationRequestUploadModel request = loanLiquidationRequestUploadRepository.findById(requestId)
                 .orElseThrow(() -> new BadRequestException("Request not found with ID: " + requestId));
 
         if (Boolean.TRUE.equals(request.getIsDeleted())) {
-            throw new BadRequestException("Request has already been deleted");
+            throw new BadRequestException("Request has already been deleted: " + requestId);
         }
 
         BulkLoanSummaryModel summary = bulkLoanSummaryRepository.findByBatchId(request.getBatchId())
@@ -534,7 +561,6 @@ public class BulkLoanLiquidationService {
             throw new BadRequestException("Cannot delete a request from a batch in " + summary.getStatus() + " status");
         }
 
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         if (!Objects.equals(summary.getCreatedById(), userProfile.getId())) {
             throw new BadRequestException("Deletion denied! You cannot delete a request you did not initiate.");
         }
@@ -542,6 +568,15 @@ public class BulkLoanLiquidationService {
         request.setIsDeleted(true);
         request.setDateUpdated(Timestamp.valueOf(LocalDateTime.now()));
         loanLiquidationRequestUploadRepository.save(request);
+        List<LoanLiquidationRequestUploadModel> activeRequests =
+                loanLiquidationRequestUploadRepository.findByBatchIdAndIsDeleted(request.getBatchId(), false);
+        summary.setTotalCount(activeRequests.size());
+        summary.setSuccessfulCount((int) activeRequests.stream()
+                .filter(r -> LoanStatus.SUCCESSFUL.equals(r.getStatus())).count());
+        summary.setFailedCount((int) activeRequests.stream()
+                .filter(r -> LoanStatus.FAILED.equals(r.getStatus())).count());
+        bulkLoanSummaryRepository.save(summary);
+
 
         log.info("Soft deleted bulk liquidation request {} from batch {}", requestId, request.getBatchId());
     }
