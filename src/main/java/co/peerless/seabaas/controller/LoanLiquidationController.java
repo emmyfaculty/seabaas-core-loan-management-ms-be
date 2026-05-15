@@ -8,6 +8,7 @@ import co.peerless.seabaas.dto.request.LoanLiquidationRequestDto;
 import co.peerless.seabaas.dto.request.RequestReviewDto;
 import co.peerless.seabaas.dto.request.BulkLoanApprovalRequest;
 import co.peerless.seabaas.dto.response.BulkLiquidationBatchResponse;
+import co.peerless.seabaas.dto.response.BulkLiquidationDeleteResponse;
 import co.peerless.seabaas.dto.response.BulkLoanApprovalResponse;
 import co.peerless.seabaas.dto.response.LoanUploadResponse;
 import co.peerless.seabaas.dto.response.ResponseBodyWrapperDto;
@@ -435,25 +436,24 @@ public class LoanLiquidationController {
 
 
     @Operation(
-            summary = "Soft delete a bulk liquidation request",
-            description = "Soft deletes a single request record within a bulk liquidation batch. " +
+            summary = "Soft delete one or more bulk liquidation requests",
+            description = "Soft deletes one or more request records within a bulk liquidation batch. " +
                     "Only the initiator of the batch can delete its requests. Requests in APPROVED or REJECTED batches cannot be deleted.",
             security = @SecurityRequirement(name = "bearer-key")
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Request deleted successfully",
+            @ApiResponse(responseCode = "200", description = "Request(s) deleted successfully",
                     content = @Content(mediaType = "application/json")),
             @ApiResponse(responseCode = "400", description = "Request not found, invalid status, or unauthorized",
                     content = @Content(mediaType = "application/json")),
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(mediaType = "application/json"))
     })
-    @DeleteMapping(value = "/bulk-upload/request/{requestId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseBodyWrapperDto<String>> deleteBulkLiquidationRequest(
-            @PathVariable UUID requestId) {
-        bulkLoanLiquidationService.deleteBulkLiquidationRequest(requestId);
-        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(),
-                "Bulk liquidation request deleted successfully"));
+    @DeleteMapping(value = "/bulk-upload/requests", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyWrapperDto<BulkLiquidationDeleteResponse>> deleteBulkLiquidationRequest(
+            @RequestBody List<UUID> requestIds) {
+        BulkLiquidationDeleteResponse result = bulkLoanLiquidationService.deleteBulkLiquidationRequests(requestIds);
+        return ResponseEntity.ok(new ResponseBodyWrapperDto<>(createResponseStatusDto(), result));
     }
 
     @Operation(
