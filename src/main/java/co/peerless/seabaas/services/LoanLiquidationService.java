@@ -622,9 +622,10 @@ public class LoanLiquidationService {
             log.info("Future principal for recalculation {}", futurePrincipalForRecalculation);
 
             loanCopy.setPrincipal(roundBigDecimalAmount(futurePrincipalForRecalculation));
-            // For in-place recalculation we only want the rows that will actually be replaced.
-            int futureScheduleCount = countFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
-            loanCopy.setTenorValue(loanOutstandingBalanceDto.getRemainingRepaymentPeriods());
+            List<LoanRepaymentScheduleModel> futureSchedulesForRecalculation =
+                    getFutureSchedulesForRecalculation(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
+            int futureScheduleCount = futureSchedulesForRecalculation.size();
+            loanCopy.setTenorValue(futureScheduleCount);
             loanCopy.setEquityContributionRequired(false);
             loanCopy.setEquityContribution(null);
             // Preserve the existing schedule timeline: anchor on the NEXT scheduled due date (not "last due date"),
@@ -641,12 +642,11 @@ public class LoanLiquidationService {
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
                 closeOffLoan(loan, LoanRequestType.PARTIAL_LIQUIDATION);
 
-            } else if (loanCopy.getTenorValue() > 0) {
+            } else if (futureScheduleCount > 0) {
                 if (PartialLiquidationAllocationType.DEFAULT_ORDERED.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for DEFAULT_ORDERED");
-                    loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
+                            .generatePartialLiquidationScheduleInPlace(loanCopy, futureSchedulesForRecalculation);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -655,9 +655,8 @@ public class LoanLiquidationService {
                         );
                 } else if (PartialLiquidationAllocationType.PRINCIPAL_OUTSTANDING_ONLY.equals(loanLiquidationModel.getAllocationType())) {
                     log.info("LoanLiquidationService | ReviewPartialLoanLiquidation: recalculating future schedules in place for PRINCIPAL_OUTSTANDING_ONLY");
-                    loanCopy.setTenorValue(futureScheduleCount);
                     List<LoanRepaymentScheduleDto> recalculatedSchedule = loanRepaymentScheduleService
-                            .generateLoanRepaymentSchedule(loanCopy, true, true, true, false, BigDecimal.ZERO);
+                            .generatePartialLiquidationScheduleInPlace(loanCopy, futureSchedulesForRecalculation);
                     updateFutureRepaymentScheduleInPlace(
                             loanOutstandingBalanceDto.getLoanRepaymentSchedule(),
                             recalculatedSchedule,
@@ -874,9 +873,7 @@ public class LoanLiquidationService {
             UserProfileDto userProfileDto,
             boolean preserveAccruedInterest
     ) {
-        List<LoanRepaymentScheduleModel> futureSchedules = existingSchedules.stream()
-                .filter(this::isFutureScheduleForRecalculation)
-                .toList();
+        List<LoanRepaymentScheduleModel> futureSchedules = getFutureSchedulesForRecalculation(existingSchedules);
 
         if (futureSchedules.isEmpty() || recalculatedSchedule.isEmpty()) {
             return;
@@ -900,8 +897,7 @@ public class LoanLiquidationService {
             LoanRepaymentScheduleModel existing = futureSchedules.get(i);
             LoanRepaymentScheduleDto recalculated = recalculatedSchedule.get(i);
 
-            existing.setScheduleStartDate(recalculated.getScheduleStartDate());
-            existing.setGracePeriod(recalculated.getGracePeriod());
+            // Preserve existing cycle anchors (e.g. start-of-month day); only recalculate amounts.
             existing.setPrincipal(recalculated.getPrincipal());
             existing.setInterest(recalculated.getInterest());
             existing.setTotalAmount(recalculated.getTotalAmount());
@@ -911,7 +907,6 @@ public class LoanLiquidationService {
                 existing.setInterestAccrued(recalculated.getAccuredInterest());
             }
             existing.setDeferredInterest(recalculated.getDeferredInterest());
-            existing.setPeriodsInDay(recalculated.getPeriodsInDay());
             existing.setTotalOutstandingBalance(recalculated.getTotalOutstandingBalance());
             existing.setLastModifiedBy(reviewerFullName);
             existing.setLastModifiedById(userProfileDto.getId());
@@ -922,9 +917,14 @@ public class LoanLiquidationService {
     }
 
     private int countFutureSchedulesForRecalculation(List<LoanRepaymentScheduleModel> schedules) {
-        return (int) schedules.stream()
+        return getFutureSchedulesForRecalculation(schedules).size();
+    }
+
+    private List<LoanRepaymentScheduleModel> getFutureSchedulesForRecalculation(List<LoanRepaymentScheduleModel> schedules) {
+        return schedules.stream()
                 .filter(this::isFutureScheduleForRecalculation)
-                .count();
+                .sorted(java.util.Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                .toList();
     }
 
     private void updateDerivedOutstandingBalances(LoanRepaymentScheduleModel schedule) {

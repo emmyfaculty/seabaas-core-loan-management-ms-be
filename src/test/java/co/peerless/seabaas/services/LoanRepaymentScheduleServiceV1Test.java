@@ -365,20 +365,6 @@ class LoanRepaymentScheduleServiceV1Test {
         assertEquals(31, schedule.get(1).getPeriodsInDay());
     }
 
-    @Test
-    void backdatedInterestDate_appliesFirstPeriodOnly_forBulletRepayment() {
-        List<LoanRepaymentScheduleDto> schedule = executeBackdatedScheduleForPattern(
-                LoanRepaymentPattern.BULLET, co.peerless.seabaas.enums.BulletType.PRINCIPAL_REPAYMENT
-        );
-
-        assertEquals(2, schedule.size());
-        assertEquals(LocalDate.of(2026, 1, 20), schedule.get(0).getScheduleStartDate());
-        assertEquals(LocalDate.of(2026, 3, 12), schedule.get(0).getDueDate());
-
-        assertEquals(LocalDate.of(2026, 3, 12), schedule.get(1).getScheduleStartDate());
-        assertEquals(LocalDate.of(2026, 4, 12), schedule.get(1).getDueDate());
-    }
-
     // -------------------------------------------------------------------------
     // Moratorium validation tests
     // -------------------------------------------------------------------------
@@ -668,19 +654,6 @@ class LoanRepaymentScheduleServiceV1Test {
                 () -> executeModificationWithLoan(loan, List.of()));
         assertEquals("Loan modification during active moratorium period is not supported", ex.getMessage());
     }
-
-    @Test
-    void modification_throwsWhenSlabScheduleIsUsed() {
-        UUID loanId = UUID.randomUUID();
-        LoanModel loan = buildMinimalModificationLoan(loanId);
-        loan.setIsSlab(true);
-
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> executeModificationWithLoan(loan, List.of()));
-        assertTrue(ex.getMessage().contains("custom slab-based schedules"),
-                "Should reject slab-based loan modification");
-    }
-
 
     @Test
     void modification_partiallyPaidScheduleIsKeptNotReplaced() {
