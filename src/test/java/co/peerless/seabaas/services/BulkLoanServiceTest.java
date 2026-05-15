@@ -626,14 +626,24 @@ class BulkLoanServiceTest {
                 List<BulkLoanRequestModel> requests = createMockBulkLoanRequests(2, LoanStatus.PENDING);
                 requests.forEach(request -> request.setCreatedById(mockUserProfile.getId()));
 
+                BulkLoanSummaryModel summary = createMockBulkUploadSummary(testBatchId, BulkUploadStatus.VALIDATED.name());
+                summary.setTotalCount(2);
+                summary.setSuccessfulCount(2);
+                summary.setFailedCount(0);
+
                 when(bulkLoanRequestRepository.findByRequestIdIn(requestIds)).thenReturn(requests);
                 when(bulkLoanRequestRepository.saveAll(anyList())).thenReturn(requests);
+                when(bulkLoanSummaryRepository.findByBatchId(testBatchId)).thenReturn(Optional.of(summary));
+                when(bulkLoanSummaryRepository.save(any(BulkLoanSummaryModel.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
                 int deletedCount = bulkLoanService.deleteBulkLoanRequests(requestIds);
 
                 assertEquals(2, deletedCount);
                 verify(bulkLoanRequestRepository).saveAll(requests);
                 assertTrue(requests.stream().allMatch(BulkLoanRequestModel::getIsDeleted));
+                assertEquals(0, summary.getTotalCount());
+                assertEquals(0, summary.getSuccessfulCount());
+                verify(bulkLoanSummaryRepository, times(2)).save(summary);
             }
         }
 

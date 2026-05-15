@@ -96,7 +96,7 @@ public class SystemsAuditUtil {
         auditRequest.setUserActivityType(activityType);
         auditRequest.setFullName(String.format("%s %s", userProfileDto.getFirstname(), userProfileDto.getLastname()));
         auditRequest.setEndDate(getFormattedDate() );
-        auditRequest.setLastLogin(userProfileDto.getLast_login());
+        auditRequest.setLastLogin(resolveLastLogin(userProfileDto));
         auditRequest.setIpAddress(getServerIPAddress());
         auditRequest.setLocation(httpServletRequest.getLocalName());
         auditRequest.setSourceIP(getClientIpAddress(httpServletRequest));
@@ -132,6 +132,19 @@ public class SystemsAuditUtil {
     private static int generateAuditTraceNo(UserProfileDto userProfileDto, String token){
         return Math.abs(computeCheckSum(String.format("%s%s",userProfileDto,getFormattedDate())));
     }
+
+    private static String resolveLastLogin(UserProfileDto userProfileDto) {
+        if (StringUtils.isNotBlank(userProfileDto.getLast_login())) {
+            return userProfileDto.getLast_login();
+        }
+
+        if (StringUtils.isNotBlank(userProfileDto.getPrev_last_login())) {
+            return userProfileDto.getPrev_last_login();
+        }
+
+        return getFormattedDate();
+    }
+
     public static int computeCheckSum(String content){
         byte[] bytes = content.getBytes();
         Checksum crc32 = new CRC32();

@@ -141,6 +141,9 @@ public class LoanDisbursementService {
     @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.API_KEY}")
     private String journalPostingApiKey;
 
+    @Value("${debit-customer-account-for-tax}")
+    private boolean debitCustomerAccountForTax;
+
     private final LoanRepository loanRepository;
     private final LoanRequestRepository loanRequestRepository;
     private final LoanRestructuringRepository loanRestructuringRepository;
@@ -1010,8 +1013,8 @@ public class LoanDisbursementService {
                                                             TransactionJournalDto.DebitEntries taxDebitEntry = TransactionJournalDto.DebitEntries.builder()
                                                                     .debitAmount(roundBigDecimalAmount(totalPayableTax))
                                                                     .debitNarration(String.format("%s - %s applicable to  - Loan Ref: %s ", disbursementType, applicableTax.getTaxName(), loanDetailDto.getLoanAccount()))
-//                                                                    .debitAccountNumber(loanDetailDto.getPrimaryAccount())
-                                                                    .debitAccountNumber(revenueLedger)
+                                                                    .debitAccountNumber(debitCustomerAccountForTax ? loanDetailDto.getPrimaryAccount() : revenueLedger)
+//                                                                    .debitAccountNumber(revenueLedger)
                                                                     .build();
                                                             taxCreditEntries.add(taxCreditEntry);
                                                             taxDebitEntries.add(taxDebitEntry);
@@ -1146,11 +1149,16 @@ public class LoanDisbursementService {
                                     // 2) DEBIT: the account being reduced (pick ONE)
                                     String deductionAccountNumber = null;
 
+
                                     if (chargeAndCreditEntries != null && !chargeAndCreditEntries.isEmpty()) {
                                         // pick the first credit entry account (or better: pass the disbursement customer credit account explicitly)
                                         deductionAccountNumber = chargeAndCreditEntries.get(0).getCreditAccountNumber();
                                     }else{
                                         deductionAccountNumber = loanDetailDto.getPrimaryAccount();
+                                    }
+
+                                    if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {
+                                        throw new InternalErrorException("Unable to determine deduction account for upfront tax deduction.");
                                     }
 
                                     if (deductionAccountNumber == null || deductionAccountNumber.isBlank()) {

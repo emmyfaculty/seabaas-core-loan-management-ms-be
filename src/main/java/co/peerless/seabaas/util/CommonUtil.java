@@ -6,6 +6,7 @@ import co.peerless.seabaas.client.account.management.AccountManagementClient;
 import co.peerless.seabaas.client.account.management.AccountUpdateRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverClient;
+import co.peerless.seabaas.client.account.retriever.AccountRetrieverWireClient;
 import co.peerless.seabaas.client.account.retriever.AccountRetrieverResponseDto;
 import co.peerless.seabaas.client.customer.management.CustomerManagementClient;
 import co.peerless.seabaas.client.customer.management.CustomerProfileResponseDto;
@@ -204,6 +205,7 @@ public class CommonUtil {
     private final OverdraftContractRepository overdraftContractRepository;
     private final CustomerObligorLimitRepository customerObligorLimitRepository;
     private final AccountRetrieverClient accountRetrieverClient;
+    private final AccountRetrieverWireClient accountRetrieverWireClient;
     private final CustomerManagementClient customerManagementClient;
     private final ChargeService chargeService;
     private final EmailNotificationsRepository emailNotificationsRepository;
@@ -975,7 +977,7 @@ public class CommonUtil {
 
     public BigDecimal getPrincipalBalance(String loanAccount) {
         try {
-            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+            ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverWireClient
                     .fetchAccountDetails(loanAccount,
                             CommonUtil.prependBearerToAccessToken(CommonUtil.getCurrentUserToken()));
 
@@ -1253,7 +1255,7 @@ public class CommonUtil {
                 throw new BadRequestException("Account customer ID is null for account: " + accountNo);
             }
 
-            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) && accountCustomerIdStr.equalsIgnoreCase("internal")) {
+            if (disbursementAccountSource.equals(DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT) || accountCustomerIdStr.equalsIgnoreCase("internal")) {
                 return accountDetails.getBody().getValue();
             }
 
@@ -2895,6 +2897,20 @@ public class CommonUtil {
         } else if (logger instanceof org.slf4j.Logger) {
             ((org.slf4j.Logger) logger).warn(message, args);
         }
+    }
+
+    public boolean isInternalAccount(String accountNo, DisbursementAccountSourceEnum disbursementAccountSource) {
+        if (DisbursementAccountSourceEnum.SUSPENSE_ACCOUNT.equals(disbursementAccountSource)) {
+            return true;
+        }
+        String accessToken = getCurrentUserToken();
+        ResponseEntity<AccountRetrieverResponseDto> accountDetails = accountRetrieverClient
+                .fetchAccountDetails(accountNo, accessToken);
+        if (accountDetails.getBody() == null || accountDetails.getBody().getValue() == null) {
+            throw new BadRequestException("Unable to retrieve account details for account: " + accountNo);
+        }
+        String accountCustomerId = accountDetails.getBody().getValue().getCustomerId();
+        return "internal".equalsIgnoreCase(accountCustomerId);
     }
 
 }

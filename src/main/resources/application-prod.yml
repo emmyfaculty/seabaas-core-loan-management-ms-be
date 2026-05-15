@@ -174,6 +174,9 @@ spring:
                     # disable for now since it's asset debit balances are being returned as positive in simulation
                     account-api:
                         decoder: co.peerless.seabaas.client.account.retriever.AccountRetrieverDecoder
+                    account-api-wire:
+                        connectTimeout: 30000
+                        readTimeout: 30000
 
     redis:
         host: ${REDIS_CACHE_URL:localhost}

@@ -340,7 +340,9 @@ public class LoanService {
                     request.getCharges().addAll(derivedCharges);
                 }
 
-                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)) {
+
+                if (request.getLoan().getLoanRequestType().equals(LoanRequestType.BOOKING)
+                        && !commonUtil.isInternalAccount(request.getLoan().getAcctNo(), request.getLoan().getDisbursementAccountSource())) {
                     validateObligorLimitNew(request.getLoan(), token, !request.getLoan().getLoanRequestType().equals(LoanRequestType.RESTRUCTURING));
                 }
                 boolean isValidationSuccess = commonUtil.validatePortfolio(product, request.getLoan(), false);
@@ -1514,10 +1516,13 @@ public class LoanService {
 
                 List<LoanRepaymentScheduleDto> newSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(updatedLoanModel, false, true, usePartialLiquidationFeature, true, BigDecimal.ZERO);
 
-                Collection<LoanRepaymentScheduleModel> repaymentScheduleModelCollection = loanRepaymentScheduleRepository.findByLoanId(loanId);
-                LocalDate dueDate = loanDisbursementService.getLongestDueDateForLoanId(repaymentScheduleModelCollection, loanId);
+                LocalDate dueDate = newSchedule.stream()
+                        .map(LoanRepaymentScheduleDto::getDueDate)
+                        .filter(Objects::nonNull)
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
                 Optional<LoanModel> loanOptional = loanRepository.findByLoanId(loanId);
-                if (loanOptional.isPresent()) {
+                if (loanOptional.isPresent() && dueDate != null) {
                     LoanModel loan = loanOptional.get();
                     loan.setLoanMaturityDate(Timestamp.valueOf(dueDate.atStartOfDay()));
                     loanRepository.save(loan);
@@ -1642,11 +1647,10 @@ public class LoanService {
             tokenMap.put("ACCESS_TOKEN", token);
             LoanDto updatedLoan = request.getLoan();
             product = retrieveProductDetails.retrieveProductDetails(updatedLoan.getProductId());
-//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
-                    "Bearer " + token, CUSTOMER_CATEGORY);
-            commonUtil.customerWithinAllowedObligorLimit(request.getLoan(), obligorLimit, true);
+            if (LoanRequestType.BOOKING.equals(updatedLoan.getLoanRequestType())
+                    && !commonUtil.isInternalAccount(updatedLoan.getAcctNo(), updatedLoan.getDisbursementAccountSource())) {
+                validateObligorLimitNew(updatedLoan, token, true);
+            }
 
             LoanResponseBodyDto loanResponse;
             LoanDto originalLoanDto;
@@ -1936,8 +1940,6 @@ public class LoanService {
                 disbursements = commonUtil.approveAndUpdateTranches(updatedLoanRequest);
                 disbursements.forEach((disbursement) -> disbursement.setScheduledDisbursementDate(LocalDateTime.now()));
                 updatedLoanRequest.setTranches(disbursements);
-                updatedLoanRequest.setCreatedById(userProfile.getId());
-                updatedLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
                 sendLoanApprovalNotification(request, updatedLoanRequest);
                 if (request.getApprovalStatus().equals(LoanActivityState.APPROVED)) {
                     //implement equity contribution check here.
@@ -1990,9 +1992,6 @@ public class LoanService {
                                                   AuditMetaInfoDto auditMetaInfoDto) {
 
         Collection<LoanTranchModel> disbursements;
-        UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
-        existingLoanRequest.setCreatedById(userProfile.getId());
-        existingLoanRequest.setCreatedBy(userProfile.getFirstname() + " " + userProfile.getLastname());
         if (shouldDeferApprovalDisbursement(existingLoanRequest)) {
             if (existingLoanRequest.getDisburseDate() != null) {
                 existingLoanRequest.setDisburseDate(Timestamp.valueOf(existingLoanRequest.getDisburseDate().toString()));
@@ -2228,16 +2227,10 @@ public class LoanService {
             if (request.getLoan() != null && request.getLoan().getProductId() != null && !request.getLoan().getProductId().toString().isEmpty()) {
 
                 ProductResponseDto product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-//                BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-                BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
-                        "Bearer " + token, CUSTOMER_CATEGORY);
-
-                RequestBodyWrapperDto requestDto = new RequestBodyWrapperDto();
-                BeanUtils.copyProperties(request, requestDto);
-
-                requestDto.setLoan(commonUtil.toLoanDto(request.getLoan()));
-
-                commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
+                if (LoanRequestType.BOOKING.equals(request.getLoan().getLoanRequestType())
+                        && !commonUtil.isInternalAccount(request.getLoan().getAcctNo(), request.getLoan().getDisbursementAccountSource())) {
+                    validateObligorLimitNew(commonUtil.toLoanDto(request.getLoan()), token, true);
+                }
 
                 draftLoan.setProductName(product.getResponseData().getName());
             }
@@ -2300,17 +2293,12 @@ public class LoanService {
         HttpServletRequest httpServletRequest = CommonUtil.getCurrentHttpServletRequest();
 
         try {
-            //product = retrieveProductDetails.retrieveProductDetails(request.getLoan().getProductId());
-
-//            BigDecimal obligorLimit = retrieveProductDetails.retrieveGlobalObligorLimit(CUSTOMER_CATEGORY, "Bearer " + token);
-            BigDecimal obligorLimit = commonUtil.determineApplicableObligorLimit(request.getLoan().getCustomerId(),
-                    "Bearer " + token, CUSTOMER_CATEGORY);
-
             RequestBodyWrapperDto requestDto = mapper.convertValue(request, RequestBodyWrapperDto.class);
-
-            commonUtil.customerWithinAllowedObligorLimit(requestDto.getLoan(), obligorLimit, true);
-
             LoanDto updatedLoanDto = mapper.convertValue(requestDto.getLoan(), LoanDto.class);
+            if (LoanRequestType.BOOKING.equals(updatedLoanDto.getLoanRequestType())
+                    && !commonUtil.isInternalAccount(updatedLoanDto.getAcctNo(), updatedLoanDto.getDisbursementAccountSource())) {
+                validateObligorLimitNew(updatedLoanDto, token, true);
+            }
 
             // Capture the current state of the existing loan before updates
             LoanDto originalLoanDto = convertToLoanDto(existingLoan);

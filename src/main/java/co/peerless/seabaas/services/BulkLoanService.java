@@ -1471,6 +1471,22 @@ public class BulkLoanService {
 
         bulkLoanRequestRepository.saveAll(requests);
 
+        for (BulkLoanRequestModel request : requests) {
+            if (request.getBatchId() == null) {
+                continue;
+            }
+            bulkLoanSummaryRepository.findByBatchId(request.getBatchId()).ifPresent(summary -> {
+                summary.setTotalCount(Math.max(0, summary.getTotalCount() - 1));
+                if (LoanStatus.FAILED == request.getStatus() || LoanStatus.CLOSED_REJECTED == request.getStatus()) {
+                    summary.setFailedCount(Math.max(0, summary.getFailedCount() - 1));
+                } else {
+                    summary.setSuccessfulCount(Math.max(0, summary.getSuccessfulCount() - 1));
+                }
+                summary.setDateUpdated(getCurrentTimestamp());
+                bulkLoanSummaryRepository.save(summary);
+            });
+        }
+
         log.info("Successfully soft deleted {} bulk loan request(s)", requests.size());
 
         return requests.size();

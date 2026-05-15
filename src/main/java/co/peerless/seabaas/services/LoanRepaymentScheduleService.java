@@ -129,18 +129,20 @@ public class LoanRepaymentScheduleService {
     Map<String, String> changedFields = new HashMap<>();
     private final RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails;
     private final CamsService camsService;
+    private final ProductRepository productRepository;
+
 
 
     @Autowired
     public LoanRepaymentScheduleService(LoanRepository loanRepository,
-            RetrieveProductCreditFactoryDetails productDetails,
-            LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
-            AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
-            LoanTranchRepository loanTranchRepository,
-            LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
-            CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
+                                        RetrieveProductCreditFactoryDetails productDetails,
+                                        LoanRepaymentScheduleRepository loanRepaymentScheduleRepository, SystemsAuditUtil systemsAuditUtil,
+                                        AuditLogPublisherService auditLogPublisherService, LoanRequestRepository loanRequestRepository,
+                                        LoanTranchRepository loanTranchRepository,
+                                        LoanOutstandingBalanceCalculator loanOutstandingBalanceCalculator, ModelMapper modelMapper,
+                                        CommonUtil commonUtil, InterestRateHistoryRepository interestRateHistoryRepository,
                                         RetrieveProductCreditFactoryDetails retrieveProductCreditFactoryDetails,
-                                        CamsService camsService) {
+                                        CamsService camsService, ProductRepository productRepository) {
         this.loanRepository = loanRepository;
         this.loanRepaymentScheduleRepository = loanRepaymentScheduleRepository;
         this.systemsAuditUtil = systemsAuditUtil;
@@ -154,6 +156,7 @@ public class LoanRepaymentScheduleService {
         this.interestRateHistoryRepository = interestRateHistoryRepository;
         this.retrieveProductCreditFactoryDetails = retrieveProductCreditFactoryDetails;
         this.camsService = camsService;
+        this.productRepository = productRepository;
     }
 
     public LoanRepaymentScheduleDto[] generateLoanRepaymentSchedule(UUID loanId,
@@ -1687,6 +1690,7 @@ public class LoanRepaymentScheduleService {
             loanRepaymentScheduleModel
                     .setOutstandingPrincipalBalance(LoanRepaymentScheduleDto.getOutstandingPrincialBalance());
             loanRepaymentScheduleModel.setInterestAccrued(LoanRepaymentScheduleDto.getAccuredInterest());
+            loanRepaymentScheduleModel.setScheduleStartDate(LoanRepaymentScheduleDto.getScheduleStartDate());
             this.loanRepaymentScheduleRepository.save(loanRepaymentScheduleModel);
 
             if (loanDetails.getIsMoratoriumReq()) {
@@ -1789,7 +1793,7 @@ public class LoanRepaymentScheduleService {
 
         do {
             // Fetch schedules in paginated batches
-            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdAndNotDuePaged(
+            schedulesPage = loanRepaymentScheduleRepository.findUnpaidSchedulesByLoanIdPaged(
                     loan.getLoanId(), recalculationStartDate, PageRequest.of(page, pageSize)
             );
 
@@ -1862,7 +1866,8 @@ public class LoanRepaymentScheduleService {
 
             BigDecimal oldInterest = defaultZero(schedule.getInterest());
             BigDecimal principal = defaultZero(schedule.getPrincipal());
-            LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
+            LocalDate previousDueDate = i > 0 ? schedules.get(i - 1).getDueDate() : null;
+            LocalDate scheduleStartDate = deriveScheduleStartDate(schedule, previousDueDate);
 
             if (recalculateFirstSchedulePeriod && i == 0) {
                 scheduleStartDate = recalculationStartDate;
@@ -1885,6 +1890,7 @@ public class LoanRepaymentScheduleService {
             LoanRepaymentScheduleModel newSchedule =
                     createNewSchedule(schedule, roundBigDecimalAmount(newTotalAmount), roundBigDecimalAmount(newInterest));
 
+            newSchedule.setScheduleStartDate(scheduleStartDate);
             if (recalculateFirstSchedulePeriod && i == 0) {
                 newSchedule.setPeriodsInDay(effectivePeriodDays);
                 log.info("Recalculated first schedule period days for schedule ID {} to {} using change date {} and due date {}",
@@ -1944,7 +1950,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = amortizationBalance
                     .multiply(ratePerAnnum)
@@ -2008,7 +2015,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = amortizationBalance
                     .multiply(ratePerAnnum)
@@ -2070,7 +2078,8 @@ public class LoanRepaymentScheduleService {
             schedule.setDeleted(true);
 
             RecalculationContext context = buildRecalculationContext(
-                    schedule, product, interestComputeType, recalculationStartDate, i == 0);
+                    schedule, product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
 
             BigDecimal interestThis = openingBalance
                     .multiply(ratePerAnnum)
@@ -2125,7 +2134,8 @@ public class LoanRepaymentScheduleService {
         long totalEffectiveDays = 0;
         for (int i = 0; i < schedules.size(); i++) {
             RecalculationContext context = buildRecalculationContext(
-                    schedules.get(i), product, interestComputeType, recalculationStartDate, i == 0);
+                    schedules.get(i), product, interestComputeType, recalculationStartDate, i == 0,
+                    i > 0 ? schedules.get(i - 1).getDueDate() : null);
             contexts.add(context);
             totalEffectiveDays += context.effectivePeriodDays();
         }
@@ -2203,7 +2213,7 @@ public class LoanRepaymentScheduleService {
         return Math.max(0, (int) ChronoUnit.DAYS.between(changeDate, dueDate));
     }
 
-    private LocalDate deriveScheduleStartDate(LoanRepaymentScheduleModel schedule) {
+    private LocalDate deriveScheduleStartDate(LoanRepaymentScheduleModel schedule, LocalDate previousDueDate) {
         if (schedule.getScheduleStartDate() != null) {
             return schedule.getScheduleStartDate();
         }
@@ -2212,7 +2222,7 @@ public class LoanRepaymentScheduleService {
             return schedule.getDueDate().minusDays(schedule.getPeriodsInDay());
         }
 
-        return schedule.getDueDate();
+        return previousDueDate != null ? previousDueDate : schedule.getDueDate();
     }
 
     private BigDecimal determineInterestBase(LoanRepaymentScheduleModel schedule, LoanModel loan) {
@@ -2241,8 +2251,9 @@ public class LoanRepaymentScheduleService {
                                                            ProductResponseDto product,
                                                            String interestComputeType,
                                                            LocalDate recalculationStartDate,
-                                                           boolean recalculateFirstSchedulePeriod) {
-        LocalDate scheduleStartDate = deriveScheduleStartDate(schedule);
+                                                           boolean recalculateFirstSchedulePeriod,
+                                                           LocalDate previousDueDate) {
+        LocalDate scheduleStartDate = deriveScheduleStartDate(schedule, previousDueDate);
         if (recalculateFirstSchedulePeriod) {
             scheduleStartDate = recalculationStartDate;
         }
@@ -2471,7 +2482,11 @@ public class LoanRepaymentScheduleService {
         newSchedule.setPenaltyPaid(schedule.getPenaltyPaid());
 
         BigDecimal interestPaid = defaultZero(schedule.getInterestPaid());
-        BigDecimal outstandingInterestBalance = interest.subtract(interestPaid).max(BigDecimal.ZERO);
+        BigDecimal interestAccrued = schedule.getInterestAccrued();
+        BigDecimal outstandingInterestBase = (interestAccrued != null && interestAccrued.compareTo(BigDecimal.ZERO) > 0)
+                ? interestAccrued
+                : interest;
+        BigDecimal outstandingInterestBalance = outstandingInterestBase.subtract(interestPaid).max(BigDecimal.ZERO);
 
         newSchedule.setTotalAmountPaid(defaultZero(schedule.getTotalAmountPaid()));
         newSchedule.setPrincipalPaid(defaultZero(schedule.getPrincipalPaid()));
@@ -2518,6 +2533,111 @@ public class LoanRepaymentScheduleService {
         interestRateHistoryRepository.save(history);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
+
+
+    @Transactional
+    public List<LoanInterestRateDto> updateBulkLoanInterestRates(MultipartFile file) throws IOException {
+        List <LoanInterestRateDto> result = ExcelProcessingUtil.convertExcelRows(file);
+        if(result == null || result.isEmpty()){
+            log.error("No loan interest rate updates provided");
+            throw new ExcelProcessingException("No loan interest rate updates provided");
+        }
+        processBulkInterestRate(result);
+        return result;
+    }
+
+
+    @Transactional
+    @Async
+    public void processBulkInterestRate(List<LoanInterestRateDto> loanInterestRateDtos){
+
+        List<String> loanAccounts = loanInterestRateDtos.stream()
+                .map(LoanInterestRateDto::getLoanAccount)
+                .distinct()
+                .toList();
+        List<LoanModel> loans = fetchLoansByAccountNumbers(loanAccounts);
+
+        Map<String, LoanModel> loanMap = loans.stream()
+                .collect(Collectors.toMap(LoanModel::getLoanAccount, loan -> loan));
+
+        for (LoanInterestRateDto loanInterestRateDto : loanInterestRateDtos) {
+            LoanModel loan = loanMap.get(loanInterestRateDto.getLoanAccount());
+
+            if (loan == null) {
+                log.error("Loan account {} not found or not in DISBURSED status, skipping.", loanInterestRateDto.getLoanAccount());
+                continue;  // Skip this loan if not found
+            }
+
+            // Validate interest rate limit and only proceed if valid
+            if (!validateMaxProductInterestLimitForBulkLoan(loan, loanInterestRateDto.getInterestRate())) {
+                log.warn("Skipping loan account {} due to interest rate validation failure.", loan.getLoanAccount());
+                continue;
+            }
+            processAndLogInterestRateUpdate(loan, loanInterestRateDto);
+        }
+        log.info("Bulk interest rate update completed for {} loan accounts", loanInterestRateDtos.size());
+
+    }
+
+    private void processAndLogInterestRateUpdate(LoanModel loan, LoanInterestRateDto loanInterestRateDto) {
+        log.info("Processing interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
+
+        BigDecimal oldInterestRate = loan.getInterestRate();
+        updateLoanInterestRate(loan, loanInterestRateDto.getInterestRate());
+        log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
+        processRepaymentSchedule(loan, oldInterestRate, loanInterestRateDto.getInterestRate());
+//        logInterestRateHistory(loan, oldInterestRate);
+        log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
+    }
+
+    private void updateLoanInterestRate(LoanModel loan, BigDecimal newInterestRate) {
+        loan.setInterestRate(newInterestRate);
+        loanRepository.save(loan);
+        log.info("Updated interest rate for loan account: {} to {}%", loan.getLoanAccount(), newInterestRate);
+    }
+
+
+    private boolean validateMaxProductInterestLimitForBulkLoan(LoanModel loan, BigDecimal newInterestRate){
+        Optional<ProductModel> productOpt =  getProductForLoan(loan);
+
+        if (productOpt.isEmpty()) {
+            log.warn("Product (ID: {}) is inactive or not found for loan account: {}", loan.getProductId(), loan.getLoanAccount());
+            return false;
+        }
+        ProductModel product = productOpt.get();
+        log.info("Product data retrieved with max interest rate of: {}", product.getMaxInterestRate());
+
+        if(product.getMaxInterestRate() != null){
+            if (isInterestRateExceedingLimit(newInterestRate, product.getMaxInterestRate())) {
+                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(),newInterestRate, product.getMaxInterestRate());
+                return false;
+            }
+        }else {
+            if (isInterestRateExceedingLimit(newInterestRate, BigDecimal.ZERO)) {
+                log.warn("Interest rate update failed for loan account: {}. New rate {}% exceeds max allowed {}% for product",
+                        loan.getLoanAccount(),newInterestRate, BigDecimal.ZERO);
+                return false;
+            }
+        }
+        return  true;
+    }
+
+
+    private boolean isInterestRateExceedingLimit(BigDecimal newRate, BigDecimal maxRate) {
+        return newRate.compareTo(maxRate) > 0;
+    }
+
+    private Optional<ProductModel> getProductForLoan(LoanModel loan) {
+        return productRepository.findByIdAndIsActive(loan.getProductId());
+    }
+
+
+
+    private List<LoanModel> fetchLoansByAccountNumbers(List<String> loanAccounts) {
+        return loanRepository.findByLoanAccountInAndStatus(loanAccounts, LoanStatus.DISBURSED);
+    }
+
 
 
 

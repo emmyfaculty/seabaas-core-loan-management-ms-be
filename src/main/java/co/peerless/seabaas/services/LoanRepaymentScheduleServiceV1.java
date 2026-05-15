@@ -564,14 +564,15 @@ public class LoanRepaymentScheduleServiceV1 {
             }
 
             // Validate not using custom/slab schedules
-            if (!isTrancheScheduleRegeneration
-                    && loanDetails.getIsSlab() != null
-                    && loanDetails.getIsSlab()) {
-                throw new BadRequestException(
-                        "Loan modification not supported for custom slab-based schedules. " +
-                                "Use the custom date range mechanism for modifications."
-                );
-            }
+//            if (!isTrancheScheduleRegeneration
+//                    && loanDetails.getLoanRequestType().equals(LoanRequestType.MODIFICATION)
+//                    && loanDetails.getIsSlab() != null
+//                    && loanDetails.getIsSlab()) {
+//                throw new BadRequestException(
+//                        "Loan modification not supported for custom slab-based schedules. " +
+//                                "Use the custom date range mechanism for modifications."
+//                );
+//            }
 
 
             LocalDate endDate = null;

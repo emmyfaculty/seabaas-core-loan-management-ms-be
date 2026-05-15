@@ -31,8 +31,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -228,6 +231,35 @@ public class LoanScheduleController {
     public ResponseEntity<ResponseBodyWrapperDto<String>> processSingleLoanInterestRateReview(@RequestBody RequestReviewDto requestReviewDto) {
 
         return ResponseEntity.ok(loanUpdateService.reviewSingleInterestRate(requestReviewDto));
+    }
+
+
+    /**
+     * Defines an endpoint to upload Excel file containing loanAccount and interestRate.
+     *
+     * This endpoint allows the client to Upload an Excel file and  the list of repayment schedules for a specific loans uploaded.
+     * .
+     *
+     * @param file This is of type Multipart.
+     *
+     * @return A {@link ResponseEntity} containing a {@link Map<String,Object>} as the response body.
+     **/
+    @Operation(summary = "Upload Excel file", description = "Upload Excel file with columns loanAccount and interestRate and process the loan repayment schedule going forward")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful operation", content = {
+                    @Content(mediaType = "application/json", schema = @Schema(implementation = Map.class)) }),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = { @Content(schema = @Schema()) })
+    })
+    @PostMapping(value = "/upload", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> processExcel(@RequestParam(name = "file") MultipartFile file) throws IOException {
+        List<LoanInterestRateDto> result = loanRepaymentScheduleService.updateBulkLoanInterestRates(file);
+        Map<String, Object> response = new HashMap<>();
+        response.put("statusCode", "0");
+        response.put("statusDesc", "Success, File is being processed");
+        response.put("data", result);
+
+
+        return ResponseEntity.ok(response);
     }
 
 }

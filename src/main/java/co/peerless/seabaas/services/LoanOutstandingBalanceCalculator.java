@@ -181,9 +181,11 @@ public class LoanOutstandingBalanceCalculator {
         }
 
 
+        // API contract: show "principal owed" as a positive number only when the ledger balance is negative.
+        // If principal is positive (credit), expose 0 instead of the positive amount.
         totalPrincipalOwed = totalPrincipalOwed.compareTo(BigDecimal.ZERO) < 0
                 ? totalPrincipalOwed.abs()
-                : totalPrincipalOwed;
+                : BigDecimal.ZERO;
 
         totalOutstandingAmountOwed = totalInterestAccrued.add(totalPrincipalOwed).add(totalOutstandingPenalty);
 
