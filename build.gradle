@@ -100,7 +100,11 @@ tasks.named('test') {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	options.debug = false
-	options.compilerArgs.add('-g:none')
+	// Local / IDE debugging needs line numbers and local variable tables.
+	// Strip debug symbols only when building with -Prelease (e.g. CI artifact).
+	if (project.hasProperty('release')) {
+		options.debug = false
+		options.compilerArgs.add('-g:none')
+	}
 	options.compilerArgs.add('-parameters')
 }
