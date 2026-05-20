@@ -135,11 +135,11 @@ import static co.peerless.seabaas.util.DateTimeUtil.getUTCDateTimeStamp;
 @RequiredArgsConstructor
 public class LoanDisbursementService {
 
-    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.APP_ID}")
-    private String journalPostingAppId;
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.callerName}")
+    private String journalPostingCallerName;
 
-    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.API_KEY}")
-    private String journalPostingApiKey;
+    @Value("${spring.cloud.openfeign.client.config.transaction-journal-api.defaultRequestHeaders.callerid}")
+    private String journalPostingCallerId;
 
     @Value("${debit-customer-account-for-tax}")
     private boolean debitCustomerAccountForTax;
@@ -1484,8 +1484,8 @@ public class LoanDisbursementService {
             log.info("Debit account number used:{}", transactionJournalDto.getDebitEntries().get(0).getDebitAccountNumber());
             response = transactionJournalCreatorClient.createTransactionJournalEntry(
                     transactionJournalDto,
-                    journalPostingAppId,
-                    journalPostingApiKey
+                    journalPostingCallerName,
+                    journalPostingCallerId
             );
 
             JsonNode journalResponseNode = getJsonNode(response);
