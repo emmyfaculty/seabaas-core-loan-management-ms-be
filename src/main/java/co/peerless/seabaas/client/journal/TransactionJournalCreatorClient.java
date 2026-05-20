@@ -14,6 +14,6 @@ public interface TransactionJournalCreatorClient {
 
     @PostMapping(value = "${client.integrations.transaction-journal-entry-creation-uri}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> createTransactionJournalEntry(@RequestBody TransactionJournalDto transactionJournalDto,
-                                                         @RequestHeader("APP-ID") String appId,
-                                                         @RequestHeader("API-KEY") String apiKey);
+                                                         @RequestHeader("callerName") String callerName,
+                                                         @RequestHeader("callerid") String callerId);
 }
