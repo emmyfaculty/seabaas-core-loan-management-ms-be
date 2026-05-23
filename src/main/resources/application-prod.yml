@@ -285,6 +285,7 @@ notifications:
             notice-of-interest-rate-review-template: ${NOTICE_OF_INTEREST_RATE_TEMPLATE:notice-of-rate-review-non-npr}
             debit-attestation-template: ${DEBIT_ATTESTATION_TEMPLATE:attestation-of-debit}
             annual-fee-charge-template: ${ANNUAL_FEE_CHARGE_TEMPLATE:notice-of-annual-fee-charge}
+            confirmation-of-annual-fee-charge-template: ${CONFIRMATION_OF_FEE_CHARGE_TEMPLATE:confirmation-of-annual-fee-charge}
             notice-of-interest-rate-review-reason: ${NOTICE_OF_INTEREST_RATE_REASON:market conditions and operational cost adjustments}
     email-subject:
         loan-repayment-reminder-penal-charges-on-past-due-obligations-subject: ${PAST_DUE_OBLIGATION_EMAIL_SUBJECT:Loan Repayment Reminder Update - Important!}
@@ -293,6 +294,7 @@ notifications:
         loan-part-liquidation-template-subject: ${LOAN_PART_LIQUIDATION_EMAIL_SUBJECT:Notification of part Liquidation – [Facility/Account Number]}
         debit-attestation-template-subject: ${DEBIT_ATTESTATION_EMAIL_SUBJECT:Attestation of Debit - [Loan Account]}
         annual-fee-charge-template-subject: ${ANNUAL_FEE_CHARGE_EMAIL_SUBJECT:Notice of Annual Fee Charge - [Facility/Account Number]}
+        confirmation-of-annual-fee-charge-template-subject: ${CONFIRMATION_OF_FEE_CHARGE_EMAIL_SUBJECT:Notice of Fee Charge - [Facility/Account Number]}
     in-app:
         new-loans-req-msg-template: ${NEW_LOANS_REQ_MSG_TEMPLATE:Hello, you have %s new loan request assigned to you} # %s is placeholder for total number of requests assigned for review
         loans-pending-approval-msg-template: ${LOANS_PENDING_APPROVAL_MSG_TEMPLATE:Hello, %s loan request(s) have been approved.} # %s is placeholder for total number of requests assigned for approval

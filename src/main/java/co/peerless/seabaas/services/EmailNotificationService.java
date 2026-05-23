@@ -148,17 +148,23 @@ public class EmailNotificationService {
     @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
     private String partialLiquidationApprovedSubject;
 
-    @Value("${notifications.email.templateCodes.debit-attestation-template:debit-attestation}")
+    @Value("${notifications.email.templateCodes.debit-attestation-template}")
     private String debitAttestationTemplate;
 
-    @Value("${notifications.email-subject.debit-attestation-template-subject:Attestation of Debit - [Loan Account]}")
+    @Value("${notifications.email-subject.debit-attestation-template-subject}")
     private String debitAttestationSubject;
+//
+//    @Value("${notifications.email.templateCodes.annual-fee-charge-template}")
+//    private String annualFeeChargeTemplate;
+//
+//    @Value("${notifications.email-subject.annual-fee-charge-template-subject}")
+//    private String annualFeeChargeSubject;
 
-    @Value("${notifications.email.templateCodes.annual-fee-charge-template:annual-fee-charge}")
-    private String annualFeeChargeTemplate;
+    @Value("${notifications.email.templateCodes.confirmation-of-annual-fee-charge-template}")
+    private String confirmationOfFeeChargeTemplate;
 
-    @Value("${notifications.email-subject.annual-fee-charge-template-subject:Notice of Annual Fee Charge - [Facility/Account Number]}")
-    private String annualFeeChargeSubject;
+    @Value("${notifications.email-subject.confirmation-of-annual-fee-charge-template-subject}")
+    private String confirmationOfFeeChargeSubject;
 
     @Value("${custom-email-notification}")
     private boolean customEmailNotification;
@@ -1442,8 +1448,8 @@ public class EmailNotificationService {
                 EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
                 emailDto.setMedium(EMAIL_MEDIUM);
                 emailDto.setService(Constants.SYSTEM_NAME);
-                emailDto.setSubject(annualFeeChargeSubject.replace("[Facility/Account Number]", loanRequest.getLoanAccount()));
-                emailDto.setTemplateCode(annualFeeChargeTemplate);
+                emailDto.setSubject(confirmationOfFeeChargeSubject.replace("[Facility/Account Number]", loanRequest.getLoanAccount()));
+                emailDto.setTemplateCode(confirmationOfFeeChargeTemplate);
                 emailDto.setData(requestData.toMap());
                 emailDto.setRecipient(recipients.stream().map(Personalization::getAddress).reduce((a, b) -> a + "," + b).orElse(""));
 
@@ -1453,17 +1459,17 @@ public class EmailNotificationService {
                 emailDto.setMeta(meta);
 
                 try {
-                    log.info("ANNUAL FEE CHARGE EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
+                    log.info("CONFIRMATION OF FEE CHARGE EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
                 } catch (JsonProcessingException e) {
                     throw new RuntimeException(e);
                 }
 
-                logNotificationDispatch(className, loanRequest.getRequestId(), annualFeeChargeTemplate,
+                logNotificationDispatch(className, loanRequest.getRequestId(), confirmationOfFeeChargeTemplate,
                         emailDto.getSubject(), recipients, loanRequest.getEmails());
                 ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailDto);
 
                 try {
-                    log.info("ANNUAL FEE CHARGE EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                    log.info("CONFIRMATION OF FEE CHARGE EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
                 } catch (JsonProcessingException e) {
                     throw new RuntimeException(e);
                 }
