@@ -1034,6 +1034,19 @@ public class EmailNotificationService {
         }
     }
 
+    private void attachRepaymentScheduleIfPresent(EmailNotificationRequestDto.Meta meta, LoanModel loan,
+                                                  List<LoanRepaymentScheduleDto> repaymentSchedule) {
+        if (meta == null || loan == null || repaymentSchedule == null || repaymentSchedule.isEmpty()) {
+            return;
+        }
+
+        List<EmailNotificationRequestDto.Attachment> attachments =
+                buildLoanRepaymentScheduleAttachments(loan, repaymentSchedule);
+        if (attachments != null && !attachments.isEmpty()) {
+            meta.setAttachments(attachments);
+        }
+    }
+
     private List<Personalization> buildRecipients(
             String customerName,
             String relationshipOfficerEmail,
@@ -1173,7 +1186,9 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipients);
-                attachRepaymentScheduleIfPresent(meta, loan);
+                if (dto.getLiquidationType().equals(LiquidationEvent.PARTIAL_LIQUIDATION)) {
+                    attachRepaymentScheduleIfPresent(meta, loan, dto.getRepaymentSchedule());
+                }
                 emailDto.setMeta(meta);
 
                 try {
@@ -1493,7 +1508,18 @@ public class EmailNotificationService {
     private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(LoanModel loan) {
         try {
             List<LoanRepaymentScheduleDto> repaymentSchedule = resolveRepaymentScheduleForAttachment(loan);
+            return buildLoanRepaymentScheduleAttachments(loan, repaymentSchedule);
+        } catch (Exception exception) {
+            log.error("EmailNotificationService | buildLoanRepaymentScheduleAttachments | Unable to build repayment schedule attachment for loanId={} due to: {}",
+                    loan.getLoanId(), exception.getLocalizedMessage(), exception);
+            return Collections.emptyList();
+        }
+    }
 
+    private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(
+            LoanModel loan,
+            List<LoanRepaymentScheduleDto> repaymentSchedule) {
+        try {
             if (repaymentSchedule == null || repaymentSchedule.isEmpty()) {
                 log.info("EmailNotificationService | buildLoanRepaymentScheduleAttachments | No repayment schedule found for loanId={}", loan.getLoanId());
                 return Collections.emptyList();

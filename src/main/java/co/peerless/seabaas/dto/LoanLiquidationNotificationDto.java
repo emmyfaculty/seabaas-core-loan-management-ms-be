@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -23,5 +24,6 @@ public class LoanLiquidationNotificationDto {
     private BigDecimal outstandingBalance;
     private LocalDate liquidationDate;
     private LiquidationEvent liquidationType;
+    private List<LoanRepaymentScheduleDto> repaymentSchedule;
 
 }

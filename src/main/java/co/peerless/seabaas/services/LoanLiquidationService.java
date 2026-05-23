@@ -366,7 +366,8 @@ public class LoanLiquidationService {
             "Approved overdraw loan liquidation by ": "Approved full loan liquidation by ";
                 loanActivityNextAction = "CLOSED_PAID_OFF";
 
-                sendLoanLiquidationApprovalNotification(loan, repaidAmountsDto, BigDecimal.ZERO, LiquidationEvent.FULL_LIQUIDATION);
+                sendLoanLiquidationApprovalNotification(loan, repaidAmountsDto, BigDecimal.ZERO,
+                        LiquidationEvent.FULL_LIQUIDATION, List.of());
             }
 
             loanLiquidationRepository.save(loanLiquidationModel);
@@ -464,7 +465,7 @@ public class LoanLiquidationService {
                 responseMessage = result.getResponseMessage();
 
                 sendLoanLiquidationApprovalNotification(loan, result.getRepaidAmounts(), result.getRemainingOutstandingBalance(),
-                        LiquidationEvent.PARTIAL_LIQUIDATION);
+                        LiquidationEvent.PARTIAL_LIQUIDATION, result.getRepaymentSchedule());
 
                 loanActivityState = "APPROVED PARTIAL LOAN LIQUIDATION";
                 loanActivityComment = "Approved partial loan liquidation by ";
@@ -557,6 +558,7 @@ public class LoanLiquidationService {
                                                                                     LoanOutstandingBalanceDto loanOutstandingBalanceDto,
                                                                                     LocalDate businessDate) {
         RepaidAmountsDto repaidAmountsDto;
+        List<LoanRepaymentScheduleDto> notificationSchedule = List.of();
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
         if (loanLiquidationModel.getPrepaymentAmount().compareTo(loanOutstandingBalanceDto.getPastDueObligationAmount()) <= 0) {
@@ -564,6 +566,7 @@ public class LoanLiquidationService {
             repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true,
                     loanLiquidationModel, auditMetaInfoDto, "Partial loan liquidation");
             updatePDORepaymentScheduleWithPaidAmounts(loanOutstandingBalanceDto.getLoanRepaymentSchedule(), repaidAmountsDto, businessDate);
+            notificationSchedule = buildNotificationScheduleFromModels(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
             //If the partial liquidation fully liquidates the loan
             if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
@@ -596,10 +599,11 @@ public class LoanLiquidationService {
             if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
                 persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
                 closeOffLoan(loan,LoanRequestType.PARTIAL_LIQUIDATION);
+                notificationSchedule = buildNotificationScheduleFromModels(loanOutstandingBalanceDto.getLoanRepaymentSchedule());
 
             } else if (loanCopy.getTenorValue() > 0) {
                 log.info("LoanLiquidationService | ReviewPartialLoanLiquidation:  Generating repayment schedule ");
-                loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true,
+                notificationSchedule = loanRepaymentScheduleService.generateLoanRepaymentSchedule(loanCopy, false, true, true,
                         loanLiquidationModel.getIsPrincipalRepayment(), BigDecimal.ZERO);
             }
 
@@ -622,6 +626,7 @@ public class LoanLiquidationService {
                                 ? BigDecimal.ZERO
                                 : remainingOutstandingBal
                 )
+                .repaymentSchedule(notificationSchedule)
                 .responseMessage("Partial Loan Prepayment request approved.")
                 .build();
     }
@@ -637,6 +642,7 @@ public class LoanLiquidationService {
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
         List<LoanRepaymentScheduleModel> repaymentSchedule = loanOutstandingBalanceDto.getLoanRepaymentSchedule();
+        List<LoanRepaymentScheduleDto> notificationSchedule = List.of();
 
         // Principal-only: journals settle principal penalty portion + principal only (see processPayment).
         RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true,
@@ -658,6 +664,7 @@ public class LoanLiquidationService {
 
         if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
             persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
+            notificationSchedule = buildNotificationScheduleFromModels(repaymentSchedule);
         } else {
             List<LoanRepaymentScheduleModel> futureSchedulesForRecalculation =
                     getFutureSchedulesForRecalculation(repaymentSchedule, businessDate);
@@ -685,6 +692,7 @@ public class LoanLiquidationService {
                         true,
                         businessDate
                 );
+                notificationSchedule = buildNotificationScheduleFromModels(repaymentSchedule);
             }
         }
 
@@ -705,6 +713,7 @@ public class LoanLiquidationService {
                                 ? BigDecimal.ZERO
                                 : remainingOutstandingBal
                 )
+                .repaymentSchedule(notificationSchedule)
                 .responseMessage("Partial Loan Prepayment request approved.")
                 .build();
     }
@@ -731,6 +740,7 @@ public class LoanLiquidationService {
 
         BigDecimal remainingOutstandingBal = loanOutstandingBalanceDto.getTotalOutstandingAmountOwed()
                 .subtract(loanLiquidationModel.getPrepaymentAmount());
+        List<LoanRepaymentScheduleDto> notificationSchedule = List.of();
 
         // Interest-only: journals settle interest penalty portion + accrued interest only (see processPayment).
         RepaidAmountsDto repaidAmountsDto = processPayment(loanOutstandingBalanceDto, loan, true,
@@ -744,6 +754,8 @@ public class LoanLiquidationService {
         if (remainingOutstandingBal.compareTo(BigDecimal.ZERO) == 0) {
             persistLoanRepaymentSchedule(loanOutstandingBalanceDto);
         }
+        notificationSchedule = buildNotificationScheduleFromModels(
+                loanRepaymentScheduleRepository.findByLoanIdOrderByDueDateAsc(loan.getLoanId()));
 
         loanLiquidationModel.setStatus(LiquidationStatus.APPROVED);
         loanLiquidationModel.setTotalPaidPrincipal(repaidAmountsDto.getRepaidPrincipal());
@@ -762,8 +774,44 @@ public class LoanLiquidationService {
                                 ? BigDecimal.ZERO
                                 : remainingOutstandingBal
                 )
+                .repaymentSchedule(notificationSchedule)
                 .responseMessage("Partial Loan Prepayment request approved.")
                 .build();
+    }
+
+    private List<LoanRepaymentScheduleDto> buildNotificationScheduleFromModels(List<LoanRepaymentScheduleModel> schedules) {
+        if (schedules == null) {
+            return List.of();
+        }
+
+        return schedules.stream()
+                .filter(schedule -> !schedule.isDeleted())
+                .filter(schedule -> schedule.getPaymentStatus() == null || schedule.getPaymentStatus() != LoanRepaymentStatus.PAID)
+                .sorted(java.util.Comparator.comparing(LoanRepaymentScheduleModel::getDueDate))
+                .map(this::toLoanRepaymentScheduleDto)
+                .toList();
+    }
+
+    private LoanRepaymentScheduleDto toLoanRepaymentScheduleDto(LoanRepaymentScheduleModel model) {
+        LoanRepaymentScheduleDto dto = new LoanRepaymentScheduleDto();
+        dto.setId(model.getId());
+        dto.setLoanId(model.getLoanId());
+        dto.setDueDate(model.getDueDate());
+        dto.setPrincipal(model.getPrincipal());
+        dto.setInterest(model.getInterest());
+        dto.setTotalAmount(model.getTotalAmount());
+        dto.setOutstandingPrincialBalance(model.getOutstandingPrincipalBalance());
+        dto.setOpeningPrincialBalance(model.getOpeningPrincipalBalance());
+        dto.setCurrency(model.getCurrency());
+        dto.setPaymentStatus(model.getPaymentStatus());
+        dto.setLoanStatus(model.getLoanStatus());
+        dto.setScheduleStartDate(model.getScheduleStartDate());
+        dto.setGracePeriod(model.getGracePeriod());
+        dto.setPeriodsInDay(model.getPeriodsInDay());
+        dto.setDeferredInterest(model.getDeferredInterest());
+        dto.setAccuredInterest(model.getInterestAccrued());
+        dto.setTotalOutstandingBalance(model.getTotalOutstandingBalance());
+        return dto;
     }
 
 
@@ -1996,7 +2044,8 @@ public class LoanLiquidationService {
             LoanModel loan,
             RepaidAmountsDto repaidAmountsDto,
             BigDecimal remainingOutstandingBalance,
-            LiquidationEvent type) {
+            LiquidationEvent type,
+            List<LoanRepaymentScheduleDto> repaymentSchedule) {
 
         BigDecimal liquidationAmount = calculateTotalLiquidationAmount(repaidAmountsDto);
 
@@ -2013,6 +2062,7 @@ public class LoanLiquidationService {
                         .outstandingBalance(remainingOutstandingBalance)
                         .liquidationDate(LocalDate.now())
                         .liquidationType(type)
+                        .repaymentSchedule(repaymentSchedule)
                         .build();
 
         emailNotificationService.sendLoanLiquidationNotification(dto, loan);
