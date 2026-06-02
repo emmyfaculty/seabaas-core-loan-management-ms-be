@@ -1144,7 +1144,7 @@ public class EmailNotificationService {
 
                 if (customerEmails == null) {
                     log.info("{} | No recipients found for loanId={}", CLASS_NAME, dto.getLoanId());
-                    return;
+
                 }
 
                 JSONObject requestData = new JSONObject();

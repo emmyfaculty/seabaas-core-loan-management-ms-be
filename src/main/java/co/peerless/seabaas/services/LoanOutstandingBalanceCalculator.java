@@ -136,8 +136,10 @@ public class LoanOutstandingBalanceCalculator {
                                 )
                 ) {
 
-                    interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ?
-                            BigDecimal.ZERO : schedule.getInterestPaid());
+                    if(schedule.getLoanStatus() != null && schedule.getLoanStatus().equals(LoanRepaymentStatus.DUE)) {
+                        interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ?
+                                BigDecimal.ZERO : schedule.getInterestPaid());
+                    }
 
                     principalOwedPerSchedule = schedule.getPrincipal().subtract(schedule.getPrincipalPaid() == null ?
                             BigDecimal.ZERO : schedule.getPrincipalPaid());
