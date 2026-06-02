@@ -136,7 +136,7 @@ public class LoanOutstandingBalanceCalculator {
                                 )
                 ) {
 
-                    if(schedule.getLoanStatus() != null && schedule.getLoanStatus().equals(LoanRepaymentStatus.DUE)) {
+                    if(schedule.getLoanStatus() != null && !schedule.getLoanStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
                         interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ?
                                 BigDecimal.ZERO : schedule.getInterestPaid());
                     }
