@@ -148,17 +148,23 @@ public class EmailNotificationService {
     @Value("${notifications.email-subject.loan-part-liquidation-template-subject}")
     private String partialLiquidationApprovedSubject;
 
-    @Value("${notifications.email.templateCodes.debit-attestation-template:debit-attestation}")
+    @Value("${notifications.email.templateCodes.debit-attestation-template}")
     private String debitAttestationTemplate;
 
-    @Value("${notifications.email-subject.debit-attestation-template-subject:Attestation of Debit - [Loan Account]}")
+    @Value("${notifications.email-subject.debit-attestation-template-subject}")
     private String debitAttestationSubject;
+//
+//    @Value("${notifications.email.templateCodes.annual-fee-charge-template}")
+//    private String annualFeeChargeTemplate;
+//
+//    @Value("${notifications.email-subject.annual-fee-charge-template-subject}")
+//    private String annualFeeChargeSubject;
 
-    @Value("${notifications.email.templateCodes.annual-fee-charge-template:annual-fee-charge}")
-    private String annualFeeChargeTemplate;
+    @Value("${notifications.email.templateCodes.confirmation-of-annual-fee-charge-template}")
+    private String confirmationOfFeeChargeTemplate;
 
-    @Value("${notifications.email-subject.annual-fee-charge-template-subject:Notice of Annual Fee Charge - [Facility/Account Number]}")
-    private String annualFeeChargeSubject;
+    @Value("${notifications.email-subject.confirmation-of-annual-fee-charge-template-subject}")
+    private String confirmationOfFeeChargeSubject;
 
     @Value("${custom-email-notification}")
     private boolean customEmailNotification;
@@ -1034,6 +1040,19 @@ public class EmailNotificationService {
         }
     }
 
+    private void attachRepaymentScheduleIfPresent(EmailNotificationRequestDto.Meta meta, LoanModel loan,
+                                                  List<LoanRepaymentScheduleDto> repaymentSchedule) {
+        if (meta == null || loan == null || repaymentSchedule == null || repaymentSchedule.isEmpty()) {
+            return;
+        }
+
+        List<EmailNotificationRequestDto.Attachment> attachments =
+                buildLoanRepaymentScheduleAttachments(loan, repaymentSchedule);
+        if (attachments != null && !attachments.isEmpty()) {
+            meta.setAttachments(attachments);
+        }
+    }
+
     private List<Personalization> buildRecipients(
             String customerName,
             String relationshipOfficerEmail,
@@ -1125,7 +1144,7 @@ public class EmailNotificationService {
 
                 if (customerEmails == null) {
                     log.info("{} | No recipients found for loanId={}", CLASS_NAME, dto.getLoanId());
-                    return;
+
                 }
 
                 JSONObject requestData = new JSONObject();
@@ -1173,7 +1192,9 @@ public class EmailNotificationService {
 
                 EmailNotificationRequestDto.Meta meta = new EmailNotificationRequestDto.Meta();
                 meta.setPersonalizations(recipients);
-                attachRepaymentScheduleIfPresent(meta, loan);
+                if (dto.getLiquidationType().equals(LiquidationEvent.PARTIAL_LIQUIDATION)) {
+                    attachRepaymentScheduleIfPresent(meta, loan, dto.getRepaymentSchedule());
+                }
                 emailDto.setMeta(meta);
 
                 try {
@@ -1427,8 +1448,8 @@ public class EmailNotificationService {
                 EmailNotificationRequestDto emailDto = new EmailNotificationRequestDto();
                 emailDto.setMedium(EMAIL_MEDIUM);
                 emailDto.setService(Constants.SYSTEM_NAME);
-                emailDto.setSubject(annualFeeChargeSubject.replace("[Facility/Account Number]", loanRequest.getLoanAccount()));
-                emailDto.setTemplateCode(annualFeeChargeTemplate);
+                emailDto.setSubject(confirmationOfFeeChargeSubject.replace("[Facility/Account Number]", loanRequest.getLoanAccount()));
+                emailDto.setTemplateCode(confirmationOfFeeChargeTemplate);
                 emailDto.setData(requestData.toMap());
                 emailDto.setRecipient(recipients.stream().map(Personalization::getAddress).reduce((a, b) -> a + "," + b).orElse(""));
 
@@ -1438,17 +1459,17 @@ public class EmailNotificationService {
                 emailDto.setMeta(meta);
 
                 try {
-                    log.info("ANNUAL FEE CHARGE EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
+                    log.info("CONFIRMATION OF FEE CHARGE EMAIL REQUEST PAYLOAD: {}", objectMapper.writeValueAsString(emailDto));
                 } catch (JsonProcessingException e) {
                     throw new RuntimeException(e);
                 }
 
-                logNotificationDispatch(className, loanRequest.getRequestId(), annualFeeChargeTemplate,
+                logNotificationDispatch(className, loanRequest.getRequestId(), confirmationOfFeeChargeTemplate,
                         emailDto.getSubject(), recipients, loanRequest.getEmails());
                 ResponseEntity<JsonNode> response = emailNotificationSender.sendEmailNotification(emailDto);
 
                 try {
-                    log.info("ANNUAL FEE CHARGE EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
+                    log.info("CONFIRMATION OF FEE CHARGE EMAIL RESPONSE PAYLOAD: {}", objectMapper.writeValueAsString(response));
                 } catch (JsonProcessingException e) {
                     throw new RuntimeException(e);
                 }
@@ -1493,7 +1514,18 @@ public class EmailNotificationService {
     private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(LoanModel loan) {
         try {
             List<LoanRepaymentScheduleDto> repaymentSchedule = resolveRepaymentScheduleForAttachment(loan);
+            return buildLoanRepaymentScheduleAttachments(loan, repaymentSchedule);
+        } catch (Exception exception) {
+            log.error("EmailNotificationService | buildLoanRepaymentScheduleAttachments | Unable to build repayment schedule attachment for loanId={} due to: {}",
+                    loan.getLoanId(), exception.getLocalizedMessage(), exception);
+            return Collections.emptyList();
+        }
+    }
 
+    private List<EmailNotificationRequestDto.Attachment> buildLoanRepaymentScheduleAttachments(
+            LoanModel loan,
+            List<LoanRepaymentScheduleDto> repaymentSchedule) {
+        try {
             if (repaymentSchedule == null || repaymentSchedule.isEmpty()) {
                 log.info("EmailNotificationService | buildLoanRepaymentScheduleAttachments | No repayment schedule found for loanId={}", loan.getLoanId());
                 return Collections.emptyList();

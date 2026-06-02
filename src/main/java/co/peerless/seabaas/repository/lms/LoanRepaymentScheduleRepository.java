@@ -169,22 +169,23 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             """, nativeQuery = true)
     List<LoanRepaymentScheduleModel> findSchedulesDueOnBusinessDateForDisbursedLoans(@Param("businessDate") LocalDate businessDate);
 
-    @Query("""
-            SELECT s FROM LoanRepaymentScheduleModel s
+    @Query(value = """
+            SELECT lrs.*
+            FROM lm_loan_repayment_schedule lrs
             WHERE (
-                    s.paymentStatus is null
-                    OR s.paymentStatus NOT IN ('PAID', 'RESCHEDULED')
-                    OR s.loanStatus is null
-                    OR s.loanStatus <> 'NOT_DUE'
+                    lrs.lm_payment_status IS NULL
+                    OR lrs.lm_payment_status NOT IN ('PAID', 'RESCHEDULED')
+                    OR lrs.lm_loan_status IS NULL
+                    OR lrs.lm_loan_status <> 'NOT_DUE'
             )
             AND (
-                    (s.interestAccrued IS NOT NULL AND s.interestAccrued <> 0)
-                    OR (s.penalty IS NOT NULL AND s.penalty <> 0)
+                    (lrs.lm_interest_accrued IS NOT NULL AND lrs.lm_interest_accrued <> 0)
+                    OR (lrs.lm_penalty IS NOT NULL AND lrs.lm_penalty <> 0)
             )
-            AND s.loanId = :loanId
-            AND s.isDeleted = false
-            ORDER BY s.dueDate ASC
-            """)
-    Optional<List<LoanRepaymentScheduleModel>> findAllDueAndUnpaidScheduleWithInterestAccruedByLoanId( @Param("loanId") UUID loanId);
+            AND lrs.lm_loan_id = :loanId
+            AND lrs.lm_is_deleted = false
+            ORDER BY lrs.lm_due_date ASC
+            """, nativeQuery = true)
+    List<LoanRepaymentScheduleModel> findAllDueAndUnpaidScheduleWithInterestAccruedByLoanId(@Param("loanId") UUID loanId);
 
 }

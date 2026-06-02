@@ -4,7 +4,6 @@ import co.peerless.seabaas.dto.LoanOutstandingBalanceDto;
 import co.peerless.seabaas.dto.LoanRepaymentDto;
 import co.peerless.seabaas.dto.OutstandingBalPaidPerScheduleDto;
 import co.peerless.seabaas.dto.response.ChargeResponseBodyDto;
-import co.peerless.seabaas.dto.response.EocDateChangeResponse;
 import co.peerless.seabaas.dto.response.TaxResponseBodyDto;
 import co.peerless.seabaas.enums.LoanRepaymentStatus;
 import co.peerless.seabaas.model.lms.LoanModel;
@@ -76,6 +75,7 @@ public class LoanOutstandingBalanceCalculator {
         int remainingRepaymentPeriods = 0;
 
         BigDecimal totalOutstandingPenalty = BigDecimal.ZERO;
+        LocalDate businessDate = CommonUtil.businessDate(camsService);
 
         for (LoanRepaymentScheduleModel schedule : loanRepaymentSchedule) {
 
@@ -92,14 +92,14 @@ public class LoanOutstandingBalanceCalculator {
 
                 //Fetch next schedule repayment date
                 if (!seenTheNextScheduledRepayment) {
-                    nextScheduledRepayment = schedule.getDueDate().isAfter(LocalDate.now())
+                    nextScheduledRepayment = schedule.getDueDate() != null && schedule.getDueDate().isAfter(businessDate)
                             ? schedule.getDueDate() : null;
                     if (nextScheduledRepayment != null) {
                         seenTheNextScheduledRepayment = true;
                     }
                 }
 
-                if (!isScheduleExpired(schedule) && (
+                if (!isScheduleExpired(schedule, businessDate) && (
                                         schedule.getPaymentStatus() == null ||
                                                 schedule.getLoanStatus() == null ||
                                                 LoanRepaymentStatus.NOT_DUE.equals(schedule.getPaymentStatus()) ||
@@ -108,7 +108,7 @@ public class LoanOutstandingBalanceCalculator {
                     remainingRepaymentPeriods++;
                 }
 
-                if (schedule.getDueDate() != null && schedule.getDueDate().isBefore(LocalDate.now())
+                if (isScheduleExpired(schedule, businessDate)
                         && (lastDueDate == null || schedule.getDueDate().isAfter(lastDueDate))) {
                     lastDueDate = schedule.getDueDate();
                 }
@@ -123,7 +123,7 @@ public class LoanOutstandingBalanceCalculator {
 
                 LoanRepaymentStatus status = schedule.getPaymentStatus();
                 if (
-                        isScheduleExpired(schedule) ||
+                        isScheduleExpired(schedule, businessDate) ||
                                 (
                                         status != null &&
                                                 EnumSet.of(
@@ -136,8 +136,10 @@ public class LoanOutstandingBalanceCalculator {
                                 )
                 ) {
 
-                    interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ?
-                            BigDecimal.ZERO : schedule.getInterestPaid());
+                    if(schedule.getLoanStatus() != null && !schedule.getLoanStatus().equals(LoanRepaymentStatus.NOT_DUE)) {
+                        interestOwedPerSchedule = schedule.getInterest().subtract(schedule.getInterestPaid() == null ?
+                                BigDecimal.ZERO : schedule.getInterestPaid());
+                    }
 
                     principalOwedPerSchedule = schedule.getPrincipal().subtract(schedule.getPrincipalPaid() == null ?
                             BigDecimal.ZERO : schedule.getPrincipalPaid());
@@ -245,16 +247,10 @@ public class LoanOutstandingBalanceCalculator {
                 && loanModel.getMoratoriumExpiryDate().isAfter(LocalDate.now());
     }
 
-    private boolean isScheduleExpired(LoanRepaymentScheduleModel schedule) {
-
-//        return LocalDate.now().isAfter(schedule.getDueDate());
-
-        // change to use business date
-        EocDateChangeResponse.Value businessData = camsService.eocDate();
-        if (businessData == null || businessData.getDate() == null) {
-            log.error("Error retrieving business date (isScheduleExpired) ");
+    private boolean isScheduleExpired(LoanRepaymentScheduleModel schedule, LocalDate businessDate) {
+        if (schedule.getDueDate() == null || businessDate == null) {
+            return false;
         }
-        LocalDate businessDate = LocalDate.parse(businessData.getDate());
         return businessDate.isAfter(schedule.getDueDate());
     }
 
