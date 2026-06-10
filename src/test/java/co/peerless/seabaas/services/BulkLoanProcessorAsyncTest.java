@@ -485,7 +485,7 @@ class BulkLoanProcessorAsyncTest {
 
                 when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
                         .thenReturn("LOAN-001");
-                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any(), any(LocalDate.class)))
                         .thenReturn(loanModel);
                 when(loanRepository.save(any(LoanModel.class))).thenReturn(loanModel);
                 when(loanUploadRepaymentScheduleService.calculateLoanEndDate(any(LocalDate.class), anyInt(), anyString()))
@@ -520,7 +520,7 @@ class BulkLoanProcessorAsyncTest {
 
                 when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
                         .thenReturn("LOAN-001");
-                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any(), any(LocalDate.class)))
                         .thenReturn(loanModel);
                 when(loanRepository.save(any(LoanModel.class))).thenAnswer(invocation -> {
                     LoanModel savedLoan = invocation.getArgument(0);
@@ -559,7 +559,7 @@ class BulkLoanProcessorAsyncTest {
 
                 when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
                         .thenReturn("LOAN-001");
-                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any(), any(LocalDate.class)))
                         .thenReturn(loanModel);
                 when(loanRepository.save(any(LoanModel.class))).thenReturn(loanModel);
                 when(loanUploadRepaymentScheduleService.calculateLoanEndDate(any(LocalDate.class), anyInt(), anyString()))
@@ -616,7 +616,7 @@ class BulkLoanProcessorAsyncTest {
 
                 when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
                         .thenReturn(expectedLoanAccount);
-                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(eq(bulkLoanRequest), eq(expectedLoanAccount), any()))
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(eq(bulkLoanRequest), eq(expectedLoanAccount), any(), any(LocalDate.class)))
                         .thenReturn(loanModel);
                 when(loanRepository.save(any(LoanModel.class))).thenReturn(loanModel);
                 when(loanUploadRepaymentScheduleService.calculateLoanEndDate(any(LocalDate.class), anyInt(), anyString()))
@@ -635,7 +635,7 @@ class BulkLoanProcessorAsyncTest {
                         bulkLoanRequest, mockUserProfile, "Approval comment", businessDate);
 
                 verify(commonUtil).generateUniqueLoanAccountNumber(eq(bulkLoanRequest), eq(loanRepository));
-                verify(loanUploadMapper).mapBulkLoanRequestToLoanModel(eq(bulkLoanRequest), eq(expectedLoanAccount), any());
+                verify(loanUploadMapper).mapBulkLoanRequestToLoanModel(eq(bulkLoanRequest), eq(expectedLoanAccount), any(), any(LocalDate.class));
             }
         }
 
@@ -652,7 +652,7 @@ class BulkLoanProcessorAsyncTest {
 
                 when(commonUtil.generateUniqueLoanAccountNumber(any(BulkLoanRequestModel.class), eq(loanRepository)))
                         .thenReturn("LOAN-001");
-                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any()))
+                when(loanUploadMapper.mapBulkLoanRequestToLoanModel(any(BulkLoanRequestModel.class), anyString(), any(), any(LocalDate.class)))
                         .thenReturn(loanModel);
                 when(commonUtil.formulateAccountOpeningRequest(any(LoanModel.class), any(PropConfigs.class)))
                         .thenReturn(new AccountOpeningRequestDto());

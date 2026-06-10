@@ -400,7 +400,8 @@ public class LoanUploadMapper {
     public LoanModel mapBulkLoanRequestToLoanModel(
             co.peerless.seabaas.model.lms.BulkLoanRequestModel bulkLoanRequest,
             String loanAccountNumber,
-            String comment) {
+            String comment,
+            LocalDate businessDate) {
         
         LoanModel loanModel = new LoanModel();
         org.springframework.beans.BeanUtils.copyProperties(bulkLoanRequest, loanModel);
@@ -416,7 +417,7 @@ public class LoanUploadMapper {
         loanModel.setDateCreated(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setIsLoanRecord(true);
         loanModel.setIsLoanRequest(false);
-        loanModel.setInterestValueScheduledDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setInterestValueScheduledDate(Timestamp.valueOf(businessDate.atStartOfDay()));
 
         // Set reviewer details
         loanModel.setReviewedBy(loanModel.getCreatedBy());
@@ -432,7 +433,7 @@ public class LoanUploadMapper {
         loanModel.setLastModifiedBy(loanModel.getCreatedBy());
         loanModel.setLastModifiedById(loanModel.getCreatedById());
         loanModel.setLastModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
-        loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
         loanModel.setTransactionSubSource(4);
         loanModel.setRepaymentPattern(LoanRepaymentPattern.valueOf(bulkLoanRequest.getRepaymentPattern()));
         if (LoanRepaymentPattern.BULLET.name().equals(bulkLoanRequest.getRepaymentPattern())) {
