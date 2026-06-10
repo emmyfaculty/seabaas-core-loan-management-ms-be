@@ -781,7 +781,7 @@ public class BulkLoanProcessorAsync {
 
 
             loanDisbursementService.disburseLoanToCustomer(loanModel, transactionJournalDto);
-            loanModel.setDisburseDate(Timestamp.valueOf(LocalDateTime.now()));
+            loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
 
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Bulk loan disbursement completed successfully for Loan Account: {}",
                     loanModel.getLoanAccount());
