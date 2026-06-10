@@ -422,7 +422,7 @@ public class LoanUploadMapper {
         // Set reviewer details
         loanModel.setReviewedBy(loanModel.getCreatedBy());
         loanModel.setReviewedById(loanModel.getCreatedById());
-        loanModel.setBookingDate(Timestamp.valueOf(LocalDateTime.now()));
+        loanModel.setBookingDate(Timestamp.valueOf(businessDate.atStartOfDay()));
         loanModel.setInterestValueEffectiveDate(InterestValueEffectiveDateEnum.ON_APPROVAL);
         loanModel.setReviewedDate(Timestamp.valueOf(LocalDateTime.now()));
         loanModel.setReviewerBranch(CommonUtil.resolveBranchCodeWithDefault(loanModel.getCustomerBranch()));
