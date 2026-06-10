@@ -619,7 +619,7 @@ public class BulkLoanProcessorAsync {
             String loanAccountNumber = commonUtil.generateUniqueLoanAccountNumber(bulkLoanRequest, loanRepository);
             log.info("Generated loan account number: {} for Bulk Loan Request ID: {}", loanAccountNumber, bulkLoanRequest.getRequestId());
 
-            LoanModel loanModel = loanUploadMapper.mapBulkLoanRequestToLoanModel(bulkLoanRequest, loanAccountNumber, comment);
+            LoanModel loanModel = loanUploadMapper.mapBulkLoanRequestToLoanModel(bulkLoanRequest, loanAccountNumber, comment, businessDate);
             if (loanModel.getLoanId() == null) {
                 loanModel.setLoanId(UUID.randomUUID());
             }
