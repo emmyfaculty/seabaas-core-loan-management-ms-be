@@ -541,6 +541,21 @@ public class LoanLiquidationService {
                 : loanLiquidationModel.getAllocationType();
         LocalDate businessDate = CommonUtil.businessDate(camsService);
 
+        // Populate split columns for legacy schedules that have penalty but no split recorded.
+        // Runs on every liquidation before payment allocation so all three handlers see correct values.
+        List<LoanRepaymentScheduleModel> schedulesNeedingBackfill = new ArrayList<>();
+        for (LoanRepaymentScheduleModel s : loanOutstandingBalanceDto.getLoanRepaymentSchedule()) {
+            if (defaultIfNull(s.getPenalty()).compareTo(BigDecimal.ZERO) > 0
+                    && defaultIfNull(s.getPenaltyOnPrincipal()).compareTo(BigDecimal.ZERO) == 0
+                    && defaultIfNull(s.getPenaltyOnInterest()).compareTo(BigDecimal.ZERO) == 0) {
+                backfillPenaltySplit(s);
+                schedulesNeedingBackfill.add(s);
+            }
+        }
+        if (!schedulesNeedingBackfill.isEmpty()) {
+            loanRepaymentScheduleRepository.saveAll(schedulesNeedingBackfill);
+        }
+
         return switch (allocationType) {
             case DEFAULT_ORDERED -> handleDefaultOrderedPartialLiquidationApproved(
                     loanLiquidationModel, loan, userProfileDto, auditMetaInfoDto, loanOutstandingBalanceDto, businessDate);
@@ -1027,7 +1042,6 @@ public class LoanLiquidationService {
                 remainingInterest = updateComponent(schedule, remainingInterest, interest, interestPaid, schedule::setInterestPaid, true);
                 remainingPrincipal = updateComponent(schedule, remainingPrincipal, principal, principalPaid, schedule::setPrincipalPaid, true);
                 updatePaymentStatus(schedule, atLeastAPaymentWasMadeForThisSchedule);
-                backfillPenaltySplit(schedule);
             }
         }
         loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
@@ -1094,7 +1108,6 @@ public class LoanLiquidationService {
             schedule.setLastModifiedDate(now);
             updateDerivedOutstandingBalances(schedule);
             updatePaymentStatus(schedule, true);
-            backfillPenaltySplit(schedule);
         }
 
         loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
@@ -2206,7 +2219,6 @@ public class LoanLiquidationService {
             replacement.setInterestPaid(interestPaid);
             replacement.setInterestAccrued(interestAccrued);
             replacement.setTotalAmountPaid(totalAmountPaid);
-            backfillPenaltySplit(replacement);
 
             if ((totalAmountPaid.compareTo(totalAmount) >= 0)
                     && (penaltyPaid.compareTo(defaultIfNull(schedule.getPenalty())) >= 0)) {
