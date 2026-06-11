@@ -403,6 +403,11 @@ public class BulkLoanService {
         // Get user profile for created by info
         UserProfileDto userProfile = CommonUtil.getCurrentUserProfile();
         String createdBy = String.format("%s %s", userProfile.getFirstname(), userProfile.getLastname());
+        String initiatorBranch = "HQ";
+        if (userProfile.getBranch_code() != null && !userProfile.getBranch_code().isEmpty()) {
+            initiatorBranch = CommonUtil.extractBranchCode(userProfile.getBranch_code().get(0));
+        }
+        final String resolvedInitiatorBranch = initiatorBranch == null ? "HQ" : initiatorBranch;
 
         // Set batchId and other common fields on all loan requests
         bulkLoanRequests.forEach(loan -> {
@@ -410,7 +415,7 @@ public class BulkLoanService {
             loan.setTenantId(userProfile.getTenant_id());
             loan.setCreatedBy(createdBy);
             loan.setCreatedById(userProfile.getId());
-            loan.setInitiatorBranch(userProfile.getBranch());
+            loan.setInitiatorBranch(resolvedInitiatorBranch);
         });
 
         for (int i = 0; i < bulkLoanRequests.size(); i += batchSize) {

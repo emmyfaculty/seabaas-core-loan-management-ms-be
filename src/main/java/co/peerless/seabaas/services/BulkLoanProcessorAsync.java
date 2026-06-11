@@ -1,5 +1,6 @@
 package co.peerless.seabaas.services;
 
+import ch.qos.logback.core.model.processor.ProcessorException;
 import co.peerless.seabaas.client.account.opening.AccountOpeningClient;
 import co.peerless.seabaas.client.account.opening.AccountOpeningRequestDto;
 import co.peerless.seabaas.client.account.opening.AccountOpeningResponseDto;
@@ -22,6 +23,7 @@ import co.peerless.seabaas.dto.mapper.LoanUploadMapper;
 import co.peerless.seabaas.dto.request.ChargeRequestDto;
 import co.peerless.seabaas.dto.request.TransactionJournalDto;
 import co.peerless.seabaas.dto.response.EocDateChangeResponse;
+import co.peerless.seabaas.dto.response.JournalResponseStatus;
 import co.peerless.seabaas.enums.BulletType;
 import co.peerless.seabaas.enums.BulkUploadStatus;
 import co.peerless.seabaas.enums.DayCountConvention;
@@ -780,7 +782,11 @@ public class BulkLoanProcessorAsync {
             transactionJournalDto.setDebitEntries(debitEntries);
 
 
-            loanDisbursementService.disburseLoanToCustomer(loanModel, transactionJournalDto);
+            JournalResponseStatus journalResponseStatus =  loanDisbursementService.disburseLoanToCustomer(loanModel, transactionJournalDto);
+            if(!journalResponseStatus.is_posting_success()) {
+                log.error("Error processing bulk loan booking posting with id {}  response {} " ,loanModel.getRequestId(),  journalResponseStatus);
+                throw new BadRequestException(journalResponseStatus.getError_message());
+            }
             loanModel.setDisburseDate(Timestamp.valueOf(businessDate.atStartOfDay()));
 
             log.info("BulkLoanProcessorAsync | disburseBulkLoan | Bulk loan disbursement completed successfully for Loan Account: {}",
