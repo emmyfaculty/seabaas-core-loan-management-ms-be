@@ -1027,6 +1027,7 @@ public class LoanLiquidationService {
                 remainingInterest = updateComponent(schedule, remainingInterest, interest, interestPaid, schedule::setInterestPaid, true);
                 remainingPrincipal = updateComponent(schedule, remainingPrincipal, principal, principalPaid, schedule::setPrincipalPaid, true);
                 updatePaymentStatus(schedule, atLeastAPaymentWasMadeForThisSchedule);
+                backfillPenaltySplit(schedule);
             }
         }
         loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
@@ -1093,6 +1094,7 @@ public class LoanLiquidationService {
             schedule.setLastModifiedDate(now);
             updateDerivedOutstandingBalances(schedule);
             updatePaymentStatus(schedule, true);
+            backfillPenaltySplit(schedule);
         }
 
         loanRepaymentScheduleRepository.saveAll(repaymentScheduleModels);
@@ -1128,6 +1130,45 @@ public class LoanLiquidationService {
         BigDecimal penaltyOnInterest = defaultIfNull(schedule.getPenaltyOnInterest());
         BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
 
+        // Split fields not populated (legacy loans): derive from outstanding P/I ratio
+        // so that both PRINCIPAL_OUTSTANDING_ONLY and INTEREST_OUTSTANDING_ONLY
+        // allocations settle the correct share of penalty.
+        if (penaltyOnPrincipal.compareTo(BigDecimal.ZERO) == 0
+                && penaltyOnInterest.compareTo(BigDecimal.ZERO) == 0
+                && penalty.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal outstandingInterest = defaultIfNull(schedule.getInterest())
+                    .subtract(defaultIfNull(schedule.getInterestPaid())).max(BigDecimal.ZERO);
+            BigDecimal outstandingPrincipal = defaultIfNull(schedule.getPrincipal())
+                    .subtract(defaultIfNull(schedule.getPrincipalPaid())).max(BigDecimal.ZERO);
+            BigDecimal outstandingTotal = outstandingInterest.add(outstandingPrincipal);
+            if (outstandingTotal.compareTo(BigDecimal.ZERO) > 0) {
+                penaltyOnInterest = penalty.multiply(
+                        outstandingInterest.divide(outstandingTotal, 10, RoundingMode.HALF_UP));
+                penaltyOnPrincipal = penalty.subtract(penaltyOnInterest);
+            } else {
+                penaltyOnInterest = penalty;
+            }
+        }
+
+        BigDecimal safePenaltyPaid = penaltyPaid.min(penalty).max(BigDecimal.ZERO);
+        BigDecimal principalPaidPortion = safePenaltyPaid.min(penaltyOnPrincipal);
+        BigDecimal interestPaidPortion = safePenaltyPaid.subtract(principalPaidPortion)
+                .min(penaltyOnInterest)
+                .max(BigDecimal.ZERO);
+
+        BigDecimal remainingPrincipalPortion = penaltyOnPrincipal.subtract(principalPaidPortion).max(BigDecimal.ZERO);
+        BigDecimal remainingInterestPortion = penaltyOnInterest.subtract(interestPaidPortion).max(BigDecimal.ZERO);
+
+        return new PenaltySplitState(remainingPrincipalPortion, remainingInterestPortion);
+    }
+
+
+    private PenaltySplitState resolvePenaltySplitState1(LoanRepaymentScheduleModel schedule) {
+        BigDecimal penalty = defaultIfNull(schedule.getPenalty());
+        BigDecimal penaltyOnPrincipal = defaultIfNull(schedule.getPenaltyOnPrincipal());
+        BigDecimal penaltyOnInterest = defaultIfNull(schedule.getPenaltyOnInterest());
+        BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
+
 
         BigDecimal safePenaltyPaid = penaltyPaid.min(penalty).max(BigDecimal.ZERO);
         BigDecimal principalPaidPortion = safePenaltyPaid.min(penaltyOnPrincipal);
@@ -1140,6 +1181,36 @@ public class LoanLiquidationService {
     }
 
     private record PenaltySplitState(BigDecimal remainingPrincipalPortion, BigDecimal remainingInterestPortion) {}
+
+    /**
+     * Populates lm_penalty_on_interest and lm_penalty_on_principal for legacy schedules
+     * where these columns were never written by the accrual service. Safe to call on
+     * every liquidation — skipped when the split is already populated.
+     */
+    private void backfillPenaltySplit(LoanRepaymentScheduleModel schedule) {
+        BigDecimal penalty = defaultIfNull(schedule.getPenalty());
+        if (penalty.compareTo(BigDecimal.ZERO) == 0) {
+            return;
+        }
+        if (defaultIfNull(schedule.getPenaltyOnPrincipal()).compareTo(BigDecimal.ZERO) != 0
+                || defaultIfNull(schedule.getPenaltyOnInterest()).compareTo(BigDecimal.ZERO) != 0) {
+            return;
+        }
+        BigDecimal outstandingInterest = defaultIfNull(schedule.getInterest())
+                .subtract(defaultIfNull(schedule.getInterestPaid())).max(BigDecimal.ZERO);
+        BigDecimal outstandingPrincipal = defaultIfNull(schedule.getPrincipal())
+                .subtract(defaultIfNull(schedule.getPrincipalPaid())).max(BigDecimal.ZERO);
+        BigDecimal outstandingTotal = outstandingInterest.add(outstandingPrincipal);
+        if (outstandingTotal.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal interestShare = outstandingInterest.divide(outstandingTotal, 10, RoundingMode.HALF_UP);
+            BigDecimal penaltyOnInterest = penalty.multiply(interestShare).setScale(2, RoundingMode.HALF_UP);
+            schedule.setPenaltyOnInterest(penaltyOnInterest);
+            schedule.setPenaltyOnPrincipal(penalty.subtract(penaltyOnInterest));
+        } else {
+            schedule.setPenaltyOnInterest(penalty);
+            schedule.setPenaltyOnPrincipal(BigDecimal.ZERO);
+        }
+    }
 
     /**
      * Replaces future installment rows after partial liquidation: marks the previous rows as deleted (retained
@@ -2135,6 +2206,7 @@ public class LoanLiquidationService {
             replacement.setInterestPaid(interestPaid);
             replacement.setInterestAccrued(interestAccrued);
             replacement.setTotalAmountPaid(totalAmountPaid);
+            backfillPenaltySplit(replacement);
 
             if ((totalAmountPaid.compareTo(totalAmount) >= 0)
                     && (penaltyPaid.compareTo(defaultIfNull(schedule.getPenalty())) >= 0)) {
