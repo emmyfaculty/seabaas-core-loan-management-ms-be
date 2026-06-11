@@ -1128,15 +1128,6 @@ public class LoanLiquidationService {
         BigDecimal penaltyOnInterest = defaultIfNull(schedule.getPenaltyOnInterest());
         BigDecimal penaltyPaid = defaultIfNull(schedule.getPenaltyPaid());
 
-        BigDecimal expectedPenalty = penaltyOnPrincipal.add(penaltyOnInterest);
-        if (penalty.compareTo(BigDecimal.ZERO) > 0
-                && expectedPenalty.compareTo(BigDecimal.ZERO) > 0
-                && penalty.subtract(expectedPenalty).abs().compareTo(new BigDecimal("0.01")) > 0) {
-            throw new LoanLiquidationException(
-                    "Penalty split columns do not reconcile with total penalty for schedule " + schedule.getId(),
-                    HttpStatus.BAD_REQUEST
-            );
-        }
 
         BigDecimal safePenaltyPaid = penaltyPaid.min(penalty).max(BigDecimal.ZERO);
         BigDecimal principalPaidPortion = safePenaltyPaid.min(penaltyOnPrincipal);
