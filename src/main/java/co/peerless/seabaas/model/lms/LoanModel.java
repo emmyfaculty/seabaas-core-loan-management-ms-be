@@ -303,6 +303,10 @@ public class LoanModel implements LoanModelInterface, Serializable {
     @Column(name = "lm_repayment_start_date")
     private LocalDate repaymentStartDate;
 
+    @Convert(converter = co.peerless.seabaas.util.converters.RepaymentStartDateBehaviorConverter.class)
+    @Column(name = "lm_repayment_start_date_behavior")
+    private co.peerless.seabaas.enums.RepaymentStartDateBehavior repaymentStartDateBehavior;
+
     @Column(name = "lm_disbursement_account_ledger_id")
     private String disbursementAccountLedgerId;
 

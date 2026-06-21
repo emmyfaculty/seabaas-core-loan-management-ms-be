@@ -16,6 +16,9 @@ logging:
         feign.Logger: ${LOGGING_LEVEL:DEBUG}
         co.peerless.seabaas.client: ${LOGGING_LEVEL:DEBUG}
 isFiscalPeriodEnabled: ${ENABLE_FISCAL_PERIOD:false}
+lm:
+    repayment-start-date-behavior: ${REPAYMENT_START_DATE_BEHAVIOR:SHORTENED}
+    add-accrued-interest-to-interest-on-modification: ${ADD_ACCRUED_INTEREST_TO_INTEREST_ON_MODIFICATION:false}
 customerEnquiryAPIKey: ${CUSTOMER_ENQUIRY_API_KEY:48372dc3-75a6-40c4-8c2f-2c6cc7aa7e63}
 postMigratedLoans: ${POST_MIGRATED_LOANS:false}
 mergeMigratedLoans: ${MERGE_MIGRATED_LOANS:false}

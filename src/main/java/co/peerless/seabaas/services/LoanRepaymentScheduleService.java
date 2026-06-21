@@ -62,7 +62,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Async;
+
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -1777,16 +1777,21 @@ public class LoanRepaymentScheduleService {
         processRepaymentSchedule(loan, previousInterestRate, loan.getInterestRate());  // reuse your existing logic
     }
 
-    private void processRepaymentSchedule(LoanModel loan,  BigDecimal previousInterestRate,
+    private void processRepaymentSchedule(LoanModel loan, BigDecimal previousInterestRate,
                                           BigDecimal newInterestRate) {
-        int page = 0;
-        int pageSize = 100; // Set batch size
-        Page<LoanRepaymentScheduleModel> schedulesPage;
         EocDateChangeResponse.Value businessData = camsService.eocDate();
         if (businessData == null || businessData.getDate() == null) {
             throw new BadRequestException("Error retrieving business date");
         }
-        LocalDate businessDate = LocalDate.parse(businessData.getDate());
+        processRepaymentSchedule(loan, previousInterestRate, newInterestRate,
+                LocalDate.parse(businessData.getDate()));
+    }
+
+    private void processRepaymentSchedule(LoanModel loan, BigDecimal previousInterestRate,
+                                          BigDecimal newInterestRate, LocalDate businessDate) {
+        int page = 0;
+        int pageSize = 100;
+        Page<LoanRepaymentScheduleModel> schedulesPage;
         LocalDate recalculationStartDate = businessDate;
         ProductResponseDto product = productDetails.retrieveProductDetails(loan.getProductId());
         List<LoanRepaymentScheduleModel> schedulesToUpdate = new ArrayList<>();
@@ -2548,8 +2553,13 @@ public class LoanRepaymentScheduleService {
 
 
     @Transactional
-    @Async
     public void processBulkInterestRate(List<LoanInterestRateDto> loanInterestRateDtos){
+
+        EocDateChangeResponse.Value businessData = camsService.eocDate();
+        if (businessData == null || businessData.getDate() == null) {
+            throw new BadRequestException("Error retrieving business date");
+        }
+        LocalDate businessDate = LocalDate.parse(businessData.getDate());
 
         List<String> loanAccounts = loanInterestRateDtos.stream()
                 .map(LoanInterestRateDto::getLoanAccount)
@@ -2565,7 +2575,7 @@ public class LoanRepaymentScheduleService {
 
             if (loan == null) {
                 log.error("Loan account {} not found or not in DISBURSED status, skipping.", loanInterestRateDto.getLoanAccount());
-                continue;  // Skip this loan if not found
+                continue;
             }
 
             // Validate interest rate limit and only proceed if valid
@@ -2573,19 +2583,19 @@ public class LoanRepaymentScheduleService {
                 log.warn("Skipping loan account {} due to interest rate validation failure.", loan.getLoanAccount());
                 continue;
             }
-            processAndLogInterestRateUpdate(loan, loanInterestRateDto);
+            processAndLogInterestRateUpdate(loan, loanInterestRateDto, businessDate);
         }
         log.info("Bulk interest rate update completed for {} loan accounts", loanInterestRateDtos.size());
 
     }
 
-    private void processAndLogInterestRateUpdate(LoanModel loan, LoanInterestRateDto loanInterestRateDto) {
+    private void processAndLogInterestRateUpdate(LoanModel loan, LoanInterestRateDto loanInterestRateDto, LocalDate businessDate) {
         log.info("Processing interest rate update for loan account: {}", loanInterestRateDto.getLoanAccount());
 
         BigDecimal oldInterestRate = loan.getInterestRate();
         updateLoanInterestRate(loan, loanInterestRateDto.getInterestRate());
         log.info("Loan found for account: {}, Current Interest Rate: {}%, old interest rate {}%", loan.getLoanAccount(), loan.getInterestRate(), oldInterestRate);
-        processRepaymentSchedule(loan, oldInterestRate, loanInterestRateDto.getInterestRate());
+        processRepaymentSchedule(loan, oldInterestRate, loanInterestRateDto.getInterestRate(), businessDate);
 //        logInterestRateHistory(loan, oldInterestRate);
         log.info("Logged interest rate change for loan account: {}", loan.getLoanAccount());
     }
