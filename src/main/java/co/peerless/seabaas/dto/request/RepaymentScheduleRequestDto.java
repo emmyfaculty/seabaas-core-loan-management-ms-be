@@ -6,6 +6,7 @@ import co.peerless.seabaas.enums.LoanRepaymentFrequency;
 import co.peerless.seabaas.enums.LoanRepaymentPattern;
 import co.peerless.seabaas.enums.LoanTenorPeriod;
 import co.peerless.seabaas.enums.MoratoriumDuration;
+import co.peerless.seabaas.enums.RepaymentStartDateBehavior;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -52,6 +53,7 @@ public class RepaymentScheduleRequestDto {
     @NotNull(message = "isGraceReq cannot be null")
     private Boolean isGraceReq;
     private BulletType bulletType = BulletType.INTEREST_REPAYMENT;
+    private RepaymentStartDateBehavior repaymentStartDateBehavior;
     private Integer graceValue;
     private UUID loanId;
     @NotNull(message = "product id cannot be null")

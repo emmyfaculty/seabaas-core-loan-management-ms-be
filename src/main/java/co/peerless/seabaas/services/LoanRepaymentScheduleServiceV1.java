@@ -90,6 +90,12 @@ public class LoanRepaymentScheduleServiceV1 {
     @Value("${isFiscalPeriodEnabled}")
     private boolean isFiscalPeriodEnabled;
 
+    @Value("${lm.repayment-start-date-behavior:DEFAULT}")
+    private co.peerless.seabaas.enums.RepaymentStartDateBehavior defaultRepaymentStartDateBehavior;
+
+    @Value("${lm.add-accrued-interest-to-interest-on-modification:false}")
+    private boolean addAccruedInterestToInterestOnModification;
+
     Map<String, String> changedFields = new HashMap<>();
     @Autowired
     private LoggerUtil log;
@@ -507,6 +513,10 @@ public class LoanRepaymentScheduleServiceV1 {
         if (!isLoanModification && loanDetails.getInterestValueScheduledDate() != null) {
             startDate = LocalDate.from(loanDetails.getInterestValueScheduledDate().toLocalDateTime());
         }
+        if (loanDetails.getRepaymentStartDateBehavior() == null) {
+            loanDetails.setRepaymentStartDateBehavior(defaultRepaymentStartDateBehavior);
+        }
+
         ProductResponseDto product = getProduct(loanDetails);
 
         Map<String, Object> computeDays = CommonUtil.getComputeDays(product);
@@ -2136,13 +2146,16 @@ public class LoanRepaymentScheduleServiceV1 {
             // Seed with keptModels so DUE/PAID/PARTIALLY_PAID are explicitly re-saved ("moved")
             List<LoanRepaymentScheduleModel> loanRepaymentScheduleModels = new ArrayList<>(keptModels);
             for (LoanRepaymentScheduleDto dto : newEntries) {
+                BigDecimal accrued = addAccruedInterestToInterestOnModification
+                        && dto.getAccuredInterest() != null ? dto.getAccuredInterest() : BigDecimal.ZERO;
+                BigDecimal scheduledInterest = dto.getInterest() != null ? dto.getInterest() : BigDecimal.ZERO;
                 LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
                 model.setGracePeriod(dto.getGracePeriod());
                 model.setDueDate(dto.getDueDate());
                 model.setScheduleStartDate(dto.getScheduleStartDate());
-                model.setTotalAmount(dto.getTotalAmount());
+                model.setTotalAmount(dto.getTotalAmount() != null ? dto.getTotalAmount().add(accrued) : accrued);
                 model.setPrincipal(dto.getPrincipal());
-                model.setInterest(dto.getInterest());
+                model.setInterest(scheduledInterest.add(accrued));
                 model.setPaymentStatus(dto.getPaymentStatus());
                 model.setLoanStatus(dto.getLoanStatus());
                 model.setCreatedBy(dto.getCreatedBy());
@@ -2281,13 +2294,16 @@ public class LoanRepaymentScheduleServiceV1 {
 
         List<LoanRepaymentScheduleModel> models = new ArrayList<>();
         for (LoanRepaymentScheduleDto dto : newSchedule) {
+            BigDecimal accrued = addAccruedInterestToInterestOnModification
+                    && dto.getAccuredInterest() != null ? dto.getAccuredInterest() : BigDecimal.ZERO;
+            BigDecimal scheduledInterest = dto.getInterest() != null ? dto.getInterest() : BigDecimal.ZERO;
             LoanRepaymentScheduleModel model = new LoanRepaymentScheduleModel();
             model.setGracePeriod(dto.getGracePeriod());
             model.setDueDate(dto.getDueDate());
             model.setScheduleStartDate(dto.getScheduleStartDate());
-            model.setTotalAmount(dto.getTotalAmount());
+            model.setTotalAmount(dto.getTotalAmount() != null ? dto.getTotalAmount().add(accrued) : accrued);
             model.setPrincipal(dto.getPrincipal());
-            model.setInterest(dto.getInterest());
+            model.setInterest(scheduledInterest.add(accrued));
             model.setPaymentStatus(dto.getPaymentStatus());
             model.setCreatedBy(dto.getCreatedBy());
             model.setCreatedById(dto.getCreatedById());
@@ -2337,6 +2353,7 @@ public class LoanRepaymentScheduleServiceV1 {
             requestModel.setIsGraceReq(request.getIsGraceReq());
             requestModel.setGraceValue(request.getGraceValue());
             requestModel.setBulletType(request.getBulletType());
+            requestModel.setRepaymentStartDateBehavior(request.getRepaymentStartDateBehavior());
             requestModel.setProductId(request.getProductId());
             if (request.getCustomStartDate() != null) {
                 requestModel.setRepaymentStartDate(request.getCustomStartDate().toLocalDateTime().toLocalDate());
@@ -2399,6 +2416,7 @@ public class LoanRepaymentScheduleServiceV1 {
                 oldLoanRequest.setBulletType(request.getBulletType());
                 oldLoanRequest.setGraceValue(request.getGraceValue());
                 oldLoanRequest.setProductId(request.getProductId());
+                oldLoanRequest.setRepaymentStartDateBehavior(request.getRepaymentStartDateBehavior());
                 checkRepaymentPatternChange(oldLoanRequest, request);
                 oldLoanRequest.setCustomTenor(request.getCustomTenor());
                 oldLoanRequest.setCustomTenorDuration(request.getCustomTenorDuration());
@@ -2475,6 +2493,7 @@ public class LoanRepaymentScheduleServiceV1 {
         existingLoan.setBulletType(request.getBulletType());
         existingLoan.setGraceValue(request.getGraceValue());
         existingLoan.setProductId(request.getProductId());
+        existingLoan.setRepaymentStartDateBehavior(request.getRepaymentStartDateBehavior());
         checkRepaymentPatternChange(existingLoan, request);
         existingLoan.setCustomTenor(request.getCustomTenor());
         existingLoan.setCustomTenorDuration(request.getCustomTenorDuration());
