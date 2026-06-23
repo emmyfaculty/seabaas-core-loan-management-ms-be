@@ -100,6 +100,4 @@ nb-configuration.xml
 /src/main/resources/application-dev-local.yml
 /src/main/resources/application-kolo.yml
 branch_structure.json
-temp_auto_push.bat
-temp_interactive_push.bat
 .gitignore
